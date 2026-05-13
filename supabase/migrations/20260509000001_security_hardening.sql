@@ -18,7 +18,6 @@ GRANT EXECUTE ON FUNCTION public.clock_in() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.clock_out(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.start_break() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.end_break() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.call_staff(uuid, uuid, text, text, text) TO authenticated;
 
 -- 2. Add price validation to place_order — reject negative or unreasonable prices
 -- Replace place_order with server-side price lookup instead of trusting client prices
