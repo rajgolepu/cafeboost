@@ -37,9 +37,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const raw = localStorage.getItem(CART_KEY(cafe.id));
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as Record<string, unknown>[];
         // Ensure price is a number for each item
-        const valid = parsed.map((c: any) => ({ ...c, price: Number(c.price) || 0 }));
+        const valid = parsed.map((c) => ({ ...(c as unknown as CartItem), price: Number(c.price) || 0 }));
         setCart(valid);
       } else {
         setCart([]);

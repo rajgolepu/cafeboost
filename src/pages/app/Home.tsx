@@ -38,9 +38,9 @@ export default function CustomerHome() {
           .order("created_at", { ascending: false }).limit(3) : Promise.resolve({ data: [] }),
       ]);
       if (cancelled) return;
-      setM((memRes as any)?.data ?? null);
+      setM((memRes as Record<string, unknown>)?.data as unknown as LoyaltyData ?? null);
       setFeatured(((itemsRes.data as Featured[]) ?? []));
-      setRecent(((ordersRes as any)?.data as RecentOrder[]) ?? []);
+      setRecent(((ordersRes as Record<string, unknown>)?.data as RecentOrder[]) ?? []);
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -52,7 +52,7 @@ export default function CustomerHome() {
   const firstName = profile?.full_name?.split(" ")[0];
 
   const handleAdd = (f: Featured) => {
-    add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, tags: null, available: true } as any);
+    add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, tags: null, available: true } as unknown as MenuItem);
   };
 
   return (

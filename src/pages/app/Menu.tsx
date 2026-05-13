@@ -50,7 +50,7 @@ export default function CustomerMenu() {
 
   const handleAdd = (item: MenuItem) => {
     if (!item.available) { toast.error(`${item.name} is unavailable`); return; }
-    add(item as any);
+    add(item as unknown as Parameters<typeof add>[0]);
   };
 
   if (loading) return <CustomerLayout title="Menu"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;

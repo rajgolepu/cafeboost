@@ -131,7 +131,7 @@ export default function CustomerOrders() {
     if (data) {
       setOrders(data as unknown as Order[]);
       const map: Record<string, OrderItem[]> = {};
-      (data as unknown as Order[]).forEach((o) => map[o.id] = (o as any).order_items || []);
+      (data as unknown as (Order & { order_items: OrderItem[] })[]).forEach((o) => map[o.id] = o.order_items || []);
       setItems(map);
     }
     setLoading(false);

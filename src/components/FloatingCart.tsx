@@ -40,8 +40,8 @@ export function FloatingCart() {
 
   // Expose showCart method for external triggers (like reorder)
   useEffect(() => {
-    (window as any).__showCartFloating = () => setExpanded(true);
-    return () => { delete (window as any).__showCartFloating; };
+    (window as unknown as Record<string, unknown>).__showCartFloating = () => setExpanded(true);
+    return () => { delete (window as unknown as Record<string, unknown>).__showCartFloating; };
   }, []);
 
   // Auto-open cart when navigating from reorder
@@ -81,7 +81,7 @@ export function FloatingCart() {
 
       if (data) {
         setActiveOrder(data as OrderRow);
-        setOrderItems((data as any).order_items?.map((i: { name: string; quantity: number }) => ({ name: i.name, qty: i.quantity })) ?? []);
+        setOrderItems((data as unknown as { order_items?: { name: string; quantity: number }[] }).order_items?.map((i) => ({ name: i.name, qty: i.quantity })) ?? []);
       } else if (count === 0) {
         setActiveOrder(null);
         setOrderItems([]);
@@ -116,7 +116,7 @@ export function FloatingCart() {
       .subscribe();
 
     return () => { void supabase.removeChannel(sub); };
-  }, [user, cafe, count, expanded]);
+  }, [user, cafe, count, expanded, justPlacedOrder]);
 
   const hasCart = count > 0;
   const hasActiveOrder = !!activeOrder;

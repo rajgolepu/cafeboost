@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IndianRupee, ShoppingBag, TrendingUp, Users, ArrowRight, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, TrendingDown, Minus, DollarSign, Zap, Award, RefreshCw } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
+import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
@@ -64,12 +65,12 @@ function KpiTile({ label, value, sub, icon: Icon, to, pending, growthPct }: {
 }
 
 // Custom tooltip for revenue chart
-function RevTooltip({ active, payload, label }: any) {
+function RevTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ dataKey: string; color: string; value: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-popover border border-border rounded-xl shadow-xl p-3 text-xs">
       <p className="font-bold mb-1.5">{label}</p>
-      {payload.map((p: any) => (
+      {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center gap-2 text-muted-foreground">
           <span className="w-2 h-2 rounded-full" style={{ background: p.color }} />
           <span className="capitalize">{p.dataKey}:</span>
@@ -132,8 +133,9 @@ export default function Dashboard() {
   const { cafe, loading } = useOwnerCafe();
   const [range, setRange] = useState<Range>("7d");
   const [loadingStats, setLoadingStats] = useState(true);
-  const [rpcData, setRpcData] = useState<any>(null);
+  const [rpcData, setRpcData] = useState<Record<string, unknown> | null>(null);
   const navigate = useNavigate();
+  const { toast } = useToast();
   const currency = cafe?.currency ?? "INR";
 
   useEffect(() => { document.title = "Dashboard — CafeBoost"; }, []);
@@ -154,53 +156,81 @@ export default function Dashboard() {
   const fetchAnalytics = async () => {
     if (!cafe) return;
     setLoadingStats(true);
-    const { data, error } = await supabase.rpc("get_owner_analytics", {
-      _cafe_id: cafe.id,
-      _start: startDate,
-      _end: endDate,
-    });
-    if (error) { console.error("[Dashboard] analytics error:", error); }
-    else { setRpcData(data); }
-    setLoadingStats(false);
+    
+    try {
+      const { data, error } = await supabase.rpc("get_owner_analytics", {
+        _cafe_id: cafe.id,
+        _start: startDate,
+        _end: endDate,
+      });
+      if (error) { 
+        console.error("[Dashboard] analytics error:", error); 
+        toast({
+          variant: "destructive",
+          title: "Analytics Error",
+          description: "Failed to load dashboard data. Please try again later.",
+        });
+      } else { 
+        setRpcData(data); 
+      }
+    } catch (err) {
+      console.error("[Dashboard] unexpected error fetching analytics:", err);
+      toast({
+        variant: "destructive",
+        title: "Unexpected Error",
+        description: "An unexpected error occurred while loading analytics.",
+      });
+    } finally {
+      setLoadingStats(false);
+    }
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    const { error } = await supabase.rpc("refresh_cafe_analytics");
-    if (error) {
-      toast.error("Failed to refresh analytics");
-      console.error(error);
-    } else {
-      await fetchAnalytics();
-      toast.success("Analytics updated");
+    try {
+      const { error } = await supabase.rpc("refresh_cafe_analytics");
+      if (error) {
+        toast.error("Failed to refresh analytics");
+        console.error(error);
+      } else {
+        await fetchAnalytics();
+        toast.success("Analytics updated");
+      }
+    } finally {
+      setRefreshing(false);
     }
-    setRefreshing(false);
   };
 
   useEffect(() => {
     void fetchAnalytics();
   }, [cafe, startDate, endDate]);
 
-  const k = rpcData?.kpis ?? {};
-  const series: SeriesEntry[] = (rpcData?.series ?? []).map((s: any) => ({
+  const k = (rpcData?.kpis as Record<string, unknown>) ?? {};
+  const series: SeriesEntry[] = ((rpcData?.series as unknown[]) ?? []).map((s: Record<string, unknown>) => ({
     date: String(s.date).slice(0, 10),
-    orders: s.orders ?? 0,
-    revenue: s.revenue ?? 0,
+    orders: Number(s.orders ?? 0),
+    revenue: Number(s.revenue ?? 0),
   }));
-  const topItems: TopItem[] = (rpcData?.top_items ?? []).map((t: any) => ({
-    name: t.name, qty: t.qty ?? 0, revenue: t.revenue ?? 0,
+  const topItems: TopItem[] = ((rpcData?.top_items as unknown[]) ?? []).map((t: Record<string, unknown>) => ({
+    name: String(t.name), qty: Number(t.qty ?? 0), revenue: Number(t.revenue ?? 0),
   }));
-  const staffPerf: StaffEntry[] = (rpcData?.staff_performance ?? []);
-  const peakHours: PeakSlot[] = (rpcData?.peak_hours ?? []);
-  const dowData: DowEntry[] = (rpcData?.dow_pattern ?? []).map((d: any) => ({
-    ...d,
-    day_name: DOW[d.day] ?? String(d.day),
+  const staffPerf: StaffEntry[] = ((rpcData?.staff_performance as StaffEntry[]) ?? []);
+  const peakHours: PeakSlot[] = ((rpcData?.peak_hours as PeakSlot[]) ?? []);
+  const dowData: DowEntry[] = ((rpcData?.dow_pattern as unknown[]) ?? []).map((d: Record<string, unknown>) => ({
+    day: Number(d.day),
+    revenue: Number(d.revenue),
+    orders: Number(d.orders),
+    day_name: DOW[Number(d.day)] ?? String(d.day),
   }));
 
   const avgPrep = Number(rpcData?.avg_prep_time_minutes ?? 0);
   const cancelRate = Number(rpcData?.cancellation_rate ?? 0);
   const ltv = Number(rpcData?.customer_ltv ?? 0);
   const weekGrowth = Number(rpcData?.week_growth ?? 0);
+  const tableTurnover = Number(rpcData?.table_turnover_rate ?? 0);
+  const refundRate = Number(rpcData?.refund_rate ?? 0);
+  const waitlist = rpcData?.waitlist ?? { total: 0, conversion_rate: 0, no_show_rate: 0 };
+  const paymentMethods = rpcData?.revenue_by_payment_method ?? [];
 
   // Pending orders
   const [pendingCount, setPendingCount] = useState(0);
