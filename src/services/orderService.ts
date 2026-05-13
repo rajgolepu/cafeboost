@@ -21,10 +21,20 @@ export type PlaceOrderInput = {
   source?: Database["public"]["Enums"]["order_source"];
   tableNo?: string | null;
   cart: CartLine[];
+  /** Token that identifies this login session — used to count visits accurately. */
+  loginSession?: string;
 };
 
 const recentSubmits = new Map<string, number>();
 const SUBMIT_DEDUPE_MS = 4000;
+const CLEANUP_INTERVAL_MS = 60_000;
+
+setInterval(() => {
+  const cutoff = Date.now() - SUBMIT_DEDUPE_MS * 10;
+  for (const [k, t] of recentSubmits) {
+    if (t < cutoff) recentSubmits.delete(k);
+  }
+}, CLEANUP_INTERVAL_MS);
 
 function cartKey(input: PlaceOrderInput) {
   const sig = input.cart.map((c) => `${c.id}x${c.qty}`).sort().join("|");
@@ -52,6 +62,7 @@ export async function placeOrder(input: PlaceOrderInput) {
       _source: input.source ?? "app",
       _table_no: input.tableNo ?? null,
       _items: items,
+      _login_session_id: input.loginSession ?? null,
     });
     if (error) throw error;
     const r = data as { id: string; subtotal: number; tax_amount: number; total_amount: number; earned_points: number };

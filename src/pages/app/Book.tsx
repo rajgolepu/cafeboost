@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ const TIMES = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","
 export default function CustomerBook() {
   const cafe = useActiveCafe();
   const { user, profile } = useAuth();
+  const navigate = useNavigate();
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("19:00");
@@ -55,7 +57,11 @@ export default function CustomerBook() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cafe || !user) return;
+    if (!cafe) return;
+    if (!user) {
+      navigate(`/auth?mode=signup&returnTo=${encodeURIComponent("/app/book")}`);
+      return;
+    }
     if (inlineError) { toast.error(inlineError); return; }
     const customerName = (name || profile?.full_name || user.email || "Customer").trim();
     setSaving(true);
@@ -222,6 +228,7 @@ export default function CustomerBook() {
           </Button>
         </form>
       </Card>
-    </CustomerLayout>
+
+      </CustomerLayout>
   );
 }

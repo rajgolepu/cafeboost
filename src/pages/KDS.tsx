@@ -41,11 +41,20 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
       if (!pin.trim()) { toast.error("Enter the PIN"); return; }
     }
     setBusy(true);
-    const { data, error } = await supabase.rpc("kds_pair_device_v2", {
+    
+    // Stable browser identifier for server-side rate limiting
+    let pairingId = localStorage.getItem("cafeboost:kds:pairingId");
+    if (!pairingId) {
+      pairingId = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2);
+      localStorage.setItem("cafeboost:kds:pairingId", pairingId);
+    }
+
+    const { data, error } = await supabase.rpc("kds_pair_device_v3", {
         _code: mode === "code" ? code.trim() : null,
         _pin: mode === "pin" ? pin.trim() : null,
         _slug: mode === "pin" ? slug.trim().toLowerCase() : null,
         _label: label,
+        _identifier: pairingId,
       });
     setBusy(false);
     const paired = data as { token: string } | null;
@@ -210,8 +219,8 @@ export default function KDSPage() {
           <div className="flex items-center gap-1 text-xs">
             <Clock className="w-3 h-3" />
             <span className={hot ? "font-bold text-destructive" : "font-semibold"}>{minutes}m</span>
-            {o.payment_status === "paid" && <span className="ml-2 text-[10px] bg-success/15 text-success px-1.5 py-0.5 rounded font-bold">PAID</span>}
-            {o.payment_status === "pending" && <span className="ml-2 text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded font-bold">UNPAID</span>}
+            {o.payment_status === "paid" && <span className="ml-2 text-xs bg-success/15 text-success px-2 py-1 rounded font-bold">PAID</span>}
+            {o.payment_status === "pending" && <span className="ml-2 text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">UNPAID</span>}
           </div>
         </div>
         <div className="space-y-1 pt-2 border-t border-border">
