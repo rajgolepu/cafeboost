@@ -9,16 +9,16 @@ import { RequireStaff } from "@/components/RequireStaff";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/hooks/useAuth";
 import { GuestSessionGuard } from "@/components/GuestSessionGuard";
+import { CartProvider } from "@/lib/cartContext";
+import { FloatingCart } from "@/components/FloatingCart";
 
 const CustomerLanding = lazy(() => import("./pages/CustomerLanding"));
 const Landing = lazy(() => import("./pages/Landing")); // SaaS landing for cafe owners
 const Auth = lazy(() => import("./pages/Auth")); // customer auth
 const OwnerAuth = lazy(() => import("./pages/OwnerAuth"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const ClaimAccount = lazy(() => import("./pages/ClaimAccount"));
 const Discover = lazy(() => import("./pages/Discover"));
 const CafePublic = lazy(() => import("./pages/CafePublic"));
-const OwnerSetup = lazy(() => import("./pages/OwnerSetup"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const OwnerOrders = lazy(() => import("./pages/owner/Orders"));
 const OwnerBookings = lazy(() => import("./pages/owner/Bookings"));
@@ -29,7 +29,6 @@ const OwnerQR = lazy(() => import("./pages/owner/QR"));
 const OwnerStaff = lazy(() => import("./pages/owner/Staff"));
 const OwnerSettings = lazy(() => import("./pages/owner/Settings"));
 const OwnerPayments = lazy(() => import("./pages/owner/Payments"));
-const OwnerAnalytics = lazy(() => import("./pages/owner/Analytics"));
 const OwnerTableQRManagement = lazy(() => import("./pages/owner/TableQRManagement"));
 const KDSPage = lazy(() => import("./pages/KDS"));
 const StaffJoin = lazy(() => import("./pages/staff/Join"));
@@ -51,13 +50,39 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 300_000, // Increased from 120s to 300s (5 minutes) for better performance
-      gcTime: 600_000, // 10 minutes cache time (default is 5 minutes, increased for better cache)
+      staleTime: 300_000,
+      gcTime: 600_000,
       refetchOnWindowFocus: false,
       retry: 1,
     }
   },
 });
+
+const CustomerAppRoutes = () => (
+  <CartProvider>
+    <ErrorBoundary>
+      <Suspense fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        </div>
+      }>
+        <Routes>
+          <Route path="/app" element={<RequireRole role="customer"><CustomerHome /></RequireRole>} />
+          <Route path="/app/menu" element={<RequireRole role="customer"><CustomerMenu /></RequireRole>} />
+          <Route path="/app/orders" element={<RequireRole role="customer"><CustomerOrders /></RequireRole>} />
+          <Route path="/app/profile" element={<RequireRole role="customer"><CustomerProfile /></RequireRole>} />
+          <Route path="/app/rewards" element={<RequireRole role="customer"><CustomerRewards /></RequireRole>} />
+          <Route path="/app/book" element={<RequireRole role="customer"><CustomerBook /></RequireRole>} />
+          <Route path="/app/bookings" element={<RequireRole role="customer"><CustomerBookings /></RequireRole>} />
+          <Route path="/app/favorites" element={<RequireRole role="customer"><CustomerFavorites /></RequireRole>} />
+          <Route path="/app/orders/:id/invoice" element={<RequireRole role="customer"><CustomerInvoice /></RequireRole>} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+        <FloatingCart />
+      </Suspense>
+    </ErrorBoundary>
+  </CartProvider>
+);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -66,8 +91,8 @@ const App = () => (
       <Sonner position="top-right" richColors closeButton />
       <HashRouter>
         <AuthProvider>
+          <GuestSessionGuard />
           <ErrorBoundary>
-            <GuestSessionGuard />
             <Suspense fallback={
               <div className="min-h-screen flex items-center justify-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -81,14 +106,12 @@ const App = () => (
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/staff/join" element={<StaffJoin />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
-                <Route path="/claim-account" element={<ClaimAccount />} />
                 <Route path="/discover" element={<Discover />} />
                 <Route path="/cafe/:slug" element={<CafePublic />} />
                 <Route path="/cafe/:slug/table/:tableNo" element={<CafePublic />} />
 
                 {/* Owner */}
-                <Route path="/owner-setup" element={<RequireRole role="owner"><OwnerSetup /></RequireRole>} />
-                <Route path="/dashboard" element={<RequireRole role="owner"><Dashboard /></RequireRole>} />
+                                <Route path="/dashboard" element={<RequireRole role="owner"><Dashboard /></RequireRole>} />
                 <Route path="/owner/orders" element={<RequireRole role="owner"><OwnerOrders /></RequireRole>} />
                 <Route path="/owner/bookings" element={<RequireRole role="owner"><OwnerBookings /></RequireRole>} />
                 <Route path="/owner/customers" element={<RequireRole role="owner"><OwnerCustomers /></RequireRole>} />
@@ -98,7 +121,6 @@ const App = () => (
                 <Route path="/owner/table-qr" element={<RequireRole role="owner"><OwnerTableQRManagement /></RequireRole>} />
                 <Route path="/owner/staff" element={<RequireRole role="owner"><OwnerStaff /></RequireRole>} />
                 <Route path="/owner/payments" element={<RequireRole role="owner"><OwnerPayments /></RequireRole>} />
-                <Route path="/owner/analytics" element={<RequireRole role="owner"><OwnerAnalytics /></RequireRole>} />
                 <Route path="/owner/live" element={<Navigate to="/owner/orders" replace />} />
                 <Route path="/owner/settings" element={<RequireRole role="owner"><OwnerSettings /></RequireRole>} />
 
@@ -111,18 +133,8 @@ const App = () => (
                 {/* KDS — paired kitchen device, no login */}
                 <Route path="/kds" element={<KDSPage />} />
 
-                {/* Customer (includes guest/anonymous users) */}
-                <Route path="/app" element={<RequireRole role="customer"><CustomerHome /></RequireRole>} />
-                <Route path="/app/menu" element={<RequireRole role="customer"><CustomerMenu /></RequireRole>} />
-                <Route path="/app/orders" element={<RequireRole role="customer"><CustomerOrders /></RequireRole>} />
-                <Route path="/app/profile" element={<RequireRole role="customer"><CustomerProfile /></RequireRole>} />
-                <Route path="/app/rewards" element={<RequireRole role="customer"><CustomerRewards /></RequireRole>} />
-                <Route path="/app/book" element={<RequireRole role="customer"><CustomerBook /></RequireRole>} />
-                <Route path="/app/bookings" element={<RequireRole role="customer"><CustomerBookings /></RequireRole>} />
-                <Route path="/app/favorites" element={<RequireRole role="customer"><CustomerFavorites /></RequireRole>} />
-                <Route path="/app/orders/:id/invoice" element={<RequireRole role="customer"><CustomerInvoice /></RequireRole>} />
-
-                <Route path="*" element={<NotFound />} />
+                {/* Customer — wrapped with CartProvider + FloatingCart */}
+                <Route path="/*" element={<CustomerAppRoutes />} />
               </Routes>
             </Suspense>
           </ErrorBoundary>
