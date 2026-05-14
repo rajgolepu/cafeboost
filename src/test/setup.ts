@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom";
 
+// Mock window.matchMedia
 Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
@@ -12,4 +13,40 @@ Object.defineProperty(window, "matchMedia", {
     removeEventListener: () => {},
     dispatchEvent: () => {},
   }),
+});
+
+// Mock crypto.randomUUID for browsers without it
+if (!globalThis.crypto) {
+  globalThis.crypto = {} as Crypto;
+}
+if (!globalThis.crypto.randomUUID) {
+  globalThis.crypto.randomUUID = () =>
+    `test-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
+
+// Mock import.meta.env for tests
+if (!(import.meta as unknown as { env: Record<string, string> }).env) {
+  (import.meta as unknown as { env: Record<string, string> }).env = {
+    VITE_SUPABASE_URL: "http://localhost:5433",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "test-key",
+    VITE_ENVIRONMENT: "test",
+  };
+}
+
+// Suppress console errors in tests (optional - can remove to see actual errors)
+const originalError = console.error;
+beforeAll(() => {
+  console.error = (...args: unknown[]) => {
+    if (
+      typeof args[0] === "string" &&
+      args[0].includes("Warning: ReactDOM.render is no longer supported")
+    ) {
+      return;
+    }
+    originalError.call(console, ...args);
+  };
+});
+
+afterAll(() => {
+  console.error = originalError;
 });
