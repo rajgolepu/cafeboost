@@ -1,0 +1,14 @@
+pre-commit:
+  parallel: true
+  commands:
+    lint:
+      run: npm run lint
+      stage: pre-commit
+
+    typecheck:
+      run: npm run typecheck
+      stage: pre-commit
+
+    test:
+      run: npm run test
+      stage: pre-commit

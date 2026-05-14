@@ -50,3 +50,12 @@ desktop.ini
 # Windows Zone.Identifier junk
 *:Zone.Identifier
 ai-review-debate/
+
+# Testing
+coverage/
+
+# Lefthook (use npm run to install)
+.lefthook
+
+# Docker volumes
+supabase-data/

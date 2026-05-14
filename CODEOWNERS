@@ -1,0 +1,23 @@
+# Code ownership rules
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything
+* @golepu
+
+# Database migrations - require senior review
+supabase/migrations/* @golepu
+
+# Supabase edge functions - require senior review
+supabase/functions/* @golepu
+
+# CI/CD pipelines - require senior review
+.github/workflows/* @golepu
+
+# Security-related files
+.env* @golepu
+*.pem @golepu
+
+# Core architecture
+src/App.tsx @golepu
+src/integrations/supabase/client.ts @golepu
+vite.config.ts @golepu
