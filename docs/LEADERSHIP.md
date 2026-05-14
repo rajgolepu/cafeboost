@@ -38,3 +38,28 @@ CafeBoost is architected to be a **Backend-as-a-Service (BaaS)** model.
 1. **Automated Testing:** Increase coverage for transactional Edge Functions.
 2. **Read Scalability:** Implement read-replicas for public menu browsing.
 3. **Mobile Native:** Transition PWA to a Capacitor-wrapped mobile app for improved push notifications.
+
+## 6. Achieving "Perfect Staging" Isolation
+To ensure development testing never touches production data, you MUST maintain two distinct Supabase projects.
+
+### Step 1: Create a Staging Project
+1. Go to Supabase Dashboard and create a new project (e.g., \`cafeboost-staging\`).
+2. Note the **Reference ID** and the **Database Password**.
+
+### Step 2: Configure GitHub Secrets
+Ensure your repository has these distinct secrets:
+- \`STAGING_SUPABASE_PROJECT_ID\`: The ID for your staging project.
+- \`PROD_SUPABASE_PROJECT_ID\`: The ID for your production project.
+- \`SUPABASE_ACCESS_TOKEN\`: Your personal access token (shared).
+- \`SUPABASE_DB_PASSWORD\`: (Optional) If passwords differ, update \`deploy.yml\` to use \`STAGING_SUPABASE_DB_PASSWORD\`.
+
+### Step 3: Configure Vercel Environments
+In the Vercel Dashboard for this project:
+- **Production Environment:** Set \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` to the **Production** project.
+- **Preview/Development Environment:** Set them to the **Staging** project.
+
+### Step 4: The Test Flow
+1. Push to \`develop\` branch.
+2. GitHub Actions deploys the DB/Functions to **Staging**.
+3. Vercel deploys the Frontend to the **Preview URL**, connected to **Staging**.
+4. Test on the Preview URL. Only merge to \`main\` once Stage is verified.
