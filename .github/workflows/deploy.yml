@@ -1,31 +1,65 @@
-name: Deploy
+name: Deploy Infrastructure
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
 
+env:
+  NODE_VERSION: '20'
+
+# This workflow handles Supabase infrastructure (Migrations & Edge Functions).
+# Frontend deployment is handled automatically by Vercel via Git Integration.
 jobs:
-  deploy:
+  deploy-supabase-staging:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
+    if: github.ref == 'refs/heads/develop' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+    environment:
+      name: staging
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 20
+      - name: Install Supabase CLI
+        run: npm install -g supabase
 
-    - name: Install Supabase CLI
-      run: npm install -g supabase
+      - name: Deploy database migrations (staging)
+        run: supabase db push --project-ref ${{ secrets.STAGING_SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
-    - name: Deploy Edge Functions
-      run: supabase functions deploy --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
-      env:
-        SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy Edge Functions (staging)
+        run: supabase functions deploy --project-ref ${{ secrets.STAGING_SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
-    - name: Deploy Database Migrations
-      run: supabase db push --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
-      env:
-        SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  deploy-supabase-production:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        run: npm install -g supabase
+
+      - name: Deploy database migrations (production)
+        run: supabase db push --project-ref ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+      - name: Deploy Edge Functions (production)
+        run: supabase functions deploy --project-ref ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
