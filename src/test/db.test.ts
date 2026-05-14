@@ -12,6 +12,10 @@ describe('Database RPC Tests', () => {
   let testCafeId: string | null = null;
 
   beforeAll(async () => {
+    if (!supabaseUrl || !supabaseKey) {
+      console.warn('Skipping Database RPC Tests: Supabase credentials missing');
+      return;
+    }
     supabase = createClient(supabaseUrl, supabaseKey);
     // Find a valid cafe to test with
     const { data: cafe } = await supabase.from('cafes').select('id').limit(1).maybeSingle();
@@ -21,6 +25,9 @@ describe('Database RPC Tests', () => {
   });
 
   it('should be able to call get_owner_analytics without syntax errors', async () => {
+    if (!supabaseUrl || !supabaseKey) {
+      return;
+    }
     if (!testCafeId) {
       console.warn('No cafe found for testing, skipping...');
       return;
