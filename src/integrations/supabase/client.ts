@@ -11,6 +11,9 @@ function createSupabaseClient() {
     );
   }
 
+  console.log('Initializing Supabase client with URL:', SUPABASE_URL);
+  console.log('Project ID:', import.meta.env.VITE_SUPABASE_PROJECT_ID);
+
   /**
    * Tab-scoped session storage.
    *
