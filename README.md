@@ -17,6 +17,7 @@ CafeBoost is an all-in-one B2B2C SaaS platform designed to modernize cafe operat
 - **Backend:** Supabase (PostgreSQL, Auth, Realtime, Edge Functions).
 - **Mobile:** Progressive Web App (PWA) with offline-first capabilities.
 - **Strategy:** "Thick-Database" model—business logic is centralized in the database for multi-client consistency.
+- **Governance:** Strict Local -> Staging -> Production pipeline (See [COLLABORATION.md](docs/COLLABORATION.md)).
 
 ---
 
