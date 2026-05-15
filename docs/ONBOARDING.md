@@ -1,21 +1,16 @@
 # 🚀 CafeBoost - Contributor Onboarding Guide
 
-Welcome to the team! This guide will take you from a fresh clone to your first running development environment in minutes.
+Welcome to the team! This guide ensures a smooth setup for both Windows and Linux/WSL environments. Follow these steps exactly to avoid the "Ghost Configuration" issues common during environment migrations.
 
 ---
 
 ## 🛠️ Step 1: Install Global Tools
 
-Before touching the code, ensure your machine has the following "Foundation" tools installed.
-
 | Tool | Version | Purpose |
 | :--- | :--- | :--- |
 | **Node.js** | `v20+` | The engine that runs our frontend and scripts. |
-| **Docker Desktop** | `Latest` | Runs our local database and Edge Functions. **Must be running.** |
+| **Docker Desktop** | `Latest` | Runs our local database. **Must be running.** |
 | **Git** | `Latest` | Version control. |
-
-### 🪟 Windows Users (Special Note)
-We recommend using a terminal like **PowerShell** or **Git Bash**. To avoid permission errors, we use `npx` for all Supabase commands, which doesn't require global installation.
 
 ---
 
@@ -31,87 +26,79 @@ We recommend using a terminal like **PowerShell** or **Git Bash**. To avoid perm
    ```bash
    npm install
    ```
-   *Note: This also installs the Supabase CLI locally in the project to ensure version consistency.*
 
 ---
 
 ## 🗄️ Step 3: Start Local Infrastructure
-
-CafeBoost uses a "Local-First" development model. You will run a private copy of the entire Supabase stack on your machine.
 
 1. **Ensure Docker Desktop is open and running.**
 2. **Start Supabase:**
    ```bash
    npx supabase start
    ```
-   *The first time you run this, it will download several Docker images. This may take 2-5 minutes depending on your internet.*
-
-3. **Get your Keys:**
-   Once it starts, you will see a list of URLs and Keys. Keep these handy or run `npx supabase status` later to see them again.
+3. **Important for Windows Users:** If you see "Stopped services" (like `edge_runtime`), it's okay initially. If you need Edge Functions, start them with `npx supabase functions serve --no-verify-jwt`.
 
 ---
 
 ## 🔗 Step 4: Configure Environment
 
+**CRITICAL:** To avoid network resolution errors (`ERR_CONNECTION_REFUSED`), always use `127.0.0.1` instead of `localhost` on native Windows.
+
 1. **Create your local env file:**
    ```bash
-   cp .env.local.example .env.local
+   cp .env.example .env.local
    ```
 
 2. **Update `.env.local`:**
-   Open the file and fill in the values from the `npx supabase status` command:
-   - `VITE_SUPABASE_URL`: Usually `http://127.0.0.1:54321`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`: The `anon` key from the output.
+   Open the file and fill in values from `npx supabase status`:
+   - `VITE_SUPABASE_URL`: `http://127.0.0.1:54321`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`: The `anon` key.
+   - `VITE_SUPABASE_PROJECT_ID`: The project ID (e.g., `qeocxmqqhhvulfwvahdg`).
+
+3. **Check for Ghost Files:** Ensure `.env.development` or `.env` are not overriding your `.env.local` with old URLs (especially from WSL migrations).
 
 ---
 
-## ✅ Step 5: Verify & Launch
+## ✅ Step 5: Clear Browser "Ghosts" (Mandatory)
 
-1. **Run the validation script:**
-   ```bash
-   bash scripts/validate-setup.sh
-   ```
-   *This checks if your database is up, migrations are applied, and environment variables are correct.*
+If you have previously worked on this project in a different environment (like WSL), your browser **will** cache old configurations.
 
-2. **Run Tests:**
-   ```bash
-   npm run test
-   ```
+1. **Open Chrome/Edge** and go to `http://localhost:8080`.
+2. **Open DevTools (F12)** -> **Application Tab**.
+3. **Clear Site Data:** Click "Storage" in the left sidebar and then **"Clear site data"**. This wipes Service Workers and old Session Storage tokens that cause "Failed to fetch".
 
-3. **Launch the Frontend:**
+---
+
+## 🚀 Step 6: Launch
+
+1. **Local Mode:**
    ```bash
    npm run dev
    ```
-   Visit `http://localhost:8080` in your browser.
+2. **Staging Mode (Cloud):**
+   ```bash
+   npm run dev -- --mode staging
+   ```
 
 ---
 
-## 🔄 Step 6: The Workflow (CRITICAL)
+## 🆘 Common Issues & Fixes
 
-To keep our production site stable, we follow a strict **PR-First** workflow.
+### 1. "Failed to fetch" or "ERR_CONNECTION_REFUSED"
+- **Cause:** Browser is trying to hit the wrong IP/Port (often `localhost:5433` or a WSL IP).
+- **Fix:** Double-check `.env.local` uses `http://127.0.0.1:54321`. Clear browser storage (Step 5).
 
-1. **Branching:** Never work on `main` or `develop`.
-   ```bash
-   git checkout develop
-   git pull
-   git checkout -b feat/your-feature-name
-   ```
+### 2. Blank White Page
+- **Cause:** A `ReferenceError` (usually `process.env` being used instead of `import.meta.env`).
+- **Fix:** Ensure all environment variables in frontend code use `import.meta.env`.
 
-2. **Database Changes:** If you need to change the database, create a migration:
-   ```bash
-   npx supabase migration new your_change_description
-   ```
-
-3. **Submitting Work:**
-   - Push your branch to GitHub.
-   - Open a **Pull Request** to the `develop` branch.
-   - Wait for the **CI Robots** to turn green.
-   - Tag the Project Lead (@golepu) for review.
+### 3. Integrated VS Code Browser Issues
+- **Cause:** Limited network permissions.
+- **Fix:** **Always use a standalone browser** (Chrome/Edge) for the most reliable development experience.
 
 ---
 
-## 🆘 Troubleshooting
-
-- **Docker Error:** If `npx supabase start` fails, ensure Docker Desktop is open and has at least 4GB of RAM allocated.
-- **Port Conflict:** If port `54321` is taken, you may need to stop other Supabase projects or edit `supabase/config.toml`.
-- **EPERM on Windows:** If `npm install` fails with permissions, try running your terminal as Administrator just for that command.
+## 🏛️ The "Dual-Engine" Team Protocol
+- **Gemini (CTO):** Manages strategy, CLIs, and project-wide architecture.
+- **OpenClaude/Mimo (Engineer):** Manages heavy coding and refactoring.
+- **You (Partner):** Drives the vision and performs final verification.

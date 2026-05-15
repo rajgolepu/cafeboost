@@ -1,33 +1,66 @@
-# CafeBoost - Collaboration & AI Synergy Guide
+# CafeBoost - Collaboration & Branch Governance
 
-This document explains how humans and AI agents work together on CafeBoost across different machines and environments.
+This document outlines the strict operational protocols for branching, environment configuration, and our automated CI/CD pipeline.
 
-## 1. Migration: Moving to a New Machine (Windows/VPS)
-1. **Clone:** `git clone https://github.com/golepu/cafeboost.git`
-2. **Setup:** Run `bash scripts/setup.sh`.
-3. **Validate:** Run `bash scripts/validate-setup.sh`.
-4. **Local DB:** Install Docker and run `npm run supabase:start`.
-5. **Private Context:** Manually copy `~/.gemini/GEMINI.md` to your new home directory to keep your personal "Tech Lead" preferences.
+---
 
-## 2. Remote Employee Workflow (The Fork & PR Model)
-To keep the `main` and `develop` branches stable, all external contributors follow this flow:
-1. **Fork:** The employee forks the repository to their own GitHub account.
-2. **Branch:** They create a feature branch (e.g., `feat/new-ui-widget`).
-3. **Test:** They MUST run `npm run test` and `npm run typecheck` before pushing.
-4. **PR:** They open a Pull Request to your `develop` branch.
-5. **Staging Review:** 
-   - GitHub Actions will deploy their code to your **Staging** project.
-   - You review the Vercel **Preview Link** (which is safe and isolated).
-6. **Merge:** Once satisfied, you merge the PR into `develop`, and eventually into `main` for production.
+## 🏛️ 1. The Branch Commandments (Non-Negotiable)
 
-## 3. Multi-AI Agent Synergy (Gemini + Claude + Others)
-Our "Institutional Memory" system ensures different AI agents don't fight:
-- **GEMINI.md (Shared Knowledge):** This is the "Brain" of the project. Every AI agent reads this first. It contains our "Thick-DB" mandate and RLS rules.
-- **CLAUDE.md (Task Execution):** Contains Claude-specific instructions and project summaries.
-- **The Rule of Self-Documentation:** Every agent is mandated to update `GEMINI.md` or `MEMORY.md` whenever they finish a major task. This ensures the *next* agent (even if it's a different brand of AI) knows exactly what happened.
+We follow a strict "Safety-Tiered" workflow. No code reaches production without passing through every layer.
 
-## 4. Git & Branch Safety
-- **main:** Production (Stable).
-- **develop:** Staging (Where testing happens).
-- **feature/*:** Individual work.
-- **Never push directly to main.** Always go through a PR to ensure the CI/CD quality gates (Lint, Test) pass.
+| Branch | Tier | Target Environment | Rule |
+| :--- | :--- | :--- | :--- |
+| **`main`** | **Production** | Live Users | **DO NOT TOUCH.** Only for verified Milestones. Pushes are forbidden. |
+| **`develop`** | **Staging** | Pre-release Testing | Primary integration point. Automatically syncs to Staging DB. |
+| **`feat/*`** | **Preview** | Active Development | Sandbox for features. Trigger Vercel Preview URLs. |
+
+---
+
+## 🛠️ 2. Environment Configuration by Stage
+
+Every stage uses a different configuration. Use the following commands to switch:
+
+### A. Local Development (Your Machine)
+- **Branch:** `feat/your-feature`
+- **Command:** `npm run dev`
+- **Backend:** Local Docker Supabase (`127.0.0.1:54321`)
+- **Use Case:** Building and unit testing UI components and local SQL logic.
+
+### B. Staging / Integration (Cloud Testing)
+- **Branch:** `develop` (or local `feat/*` connecting to cloud)
+- **Command:** `npm run dev -- --mode staging`
+- **Backend:** Cloud Staging Project (`pyheurtjltwhoubdnsxa`)
+- **Use Case:** Testing Edge Functions, Payments, and OAuth in a real cloud environment.
+
+### C. Production (The Live App)
+- **Branch:** `main`
+- **Command:** Handled by GitHub Actions. **Manual deployment is prohibited.**
+- **Backend:** Production Cloud Project.
+- **Use Case:** Live customers.
+
+---
+
+## 🚀 3. The "Success Loop" Workflow
+
+1.  **Branching:** Always branch from `develop`.
+    ```bash
+    git checkout develop && git pull
+    git checkout -b feat/my-new-feature
+    ```
+2.  **Coding:** Use **OpenClaude/Mimo** for heavy refactoring.
+3.  **Local Test:** Verify code with `npm run test` and `npm run typecheck`.
+4.  **PR to Develop:** Push your branch and open a PR.
+    - GitHub Actions will automatically push your SQL migrations to the **Staging DB**.
+    - Vercel will give you a **Preview Link**.
+5.  **Audit:** The CTO (@golepu) or AI-Lead reviews the Staging deployment.
+6.  **Merge to Main:** Once a Milestone is reached, `develop` is merged into `main`.
+
+---
+
+## 🆘 Recovery: If you accidentally touch Main
+1.  **Stop immediately.**
+2.  Do not push.
+3.  Reset your local branch: `git reset --hard origin/main`.
+4.  Switch to a feature branch.
+
+**Remember: Production stability is our #1 metric of success.**

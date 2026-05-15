@@ -21,6 +21,9 @@ dist-ssr
 # Environment variables — NEVER push these
 .env
 .env.local
+.env.development
+.env.staging
+.env.production
 .env.*.local
 .dev.vars
 
@@ -59,3 +62,5 @@ coverage/
 
 # Docker volumes
 supabase-data/
+.vercel
+.env*.local
