@@ -1,0 +1,146 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Edge Function: razorpay-subscription-webhook
+//
+// Purpose:
+//   Receives Razorpay webhook events for subscription lifecycle:
+//     - subscription.activated   -> mark cafe_subscription.status = 'active'
+//     - subscription.charged     -> log billing event with amount
+//     - subscription.completed   -> mark cafe_subscription.status = 'cancelled'
+//                                    (subscription ran its natural course)
+//     - subscription.cancelled   -> mark cafe_subscription.status = 'cancelled'
+//     - subscription.halted      -> mark cafe_subscription.status = 'past_due'
+//     - subscription.pending     -> log only (user hasn't completed mandate)
+//
+//   Validates HMAC SHA-256 signature with constant-time comparison.
+//
+// Razorpay docs:
+//   https://razorpay.com/docs/api/payments/webhooks/
+//   https://razorpay.com/docs/payments/subscriptions/webhook-events/
+//
+// Setup:
+//   In Razorpay Dashboard -> Settings -> Webhooks -> Add Webhook:
+//     URL:  https://<your-supabase-project>.functions.supabase.co/razorpay-subscription-webhook
+//     Secret: paste a strong random string into env RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET
+//     Events: subscription.activated, subscription.charged, subscription.completed,
+//             subscription.cancelled, subscription.halted, subscription.pending
+// ═══════════════════════════════════════════════════════════════════════
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+async function hmacSha256Hex(secret: string, body: string) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+
+  const secret = Deno.env.get("RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET")!;
+  const sig = req.headers.get("x-razorpay-signature") ?? "";
+  const body = await req.text();
+  const expected = await hmacSha256Hex(secret, body);
+  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 401 });
+
+  const evt = JSON.parse(body);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  const sub = evt.payload?.subscription?.entity;
+  const payment = evt.payload?.payment?.entity;
+  const subId = sub?.id ?? payment?.subscription_id;
+
+  // Find our cafe_subscription row by razorpay_subscription_id
+  let cafeSubId: string | null = null;
+  let cafeId: string | null = null;
+  if (subId) {
+    const { data } = await admin
+      .from("cafe_subscriptions")
+      .select("id, cafe_id")
+      .eq("razorpay_subscription_id", subId)
+      .maybeSingle();
+    if (data) { cafeSubId = data.id; cafeId = data.cafe_id; }
+  }
+
+  try {
+    switch (evt.event) {
+      case "subscription.activated": {
+        if (cafeSubId) {
+          await admin
+            .from("cafe_subscriptions")
+            .update({
+              status: "active",
+              current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
+              current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
+              past_due_since: null,
+              cancelled_at: null,
+              razorpay_customer_id: sub?.customer_id ?? null,
+            })
+            .eq("id", cafeSubId);
+        }
+        break;
+      }
+
+      case "subscription.charged": {
+        if (cafeSubId) {
+          await admin
+            .from("cafe_subscriptions")
+            .update({
+              status: "active",
+              past_due_since: null,
+              current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
+              current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
+            })
+            .eq("id", cafeSubId);
+        }
+        break;
+      }
+
+      case "subscription.halted":
+      case "subscription.pending": {
+        if (cafeSubId) {
+          await admin
+            .from("cafe_subscriptions")
+            .update({ status: "past_due", past_due_since: new Date().toISOString() })
+            .eq("id", cafeSubId);
+        }
+        break;
+      }
+
+      case "subscription.completed":
+      case "subscription.cancelled": {
+        if (cafeSubId) {
+          await admin
+            .from("cafe_subscriptions")
+            .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+            .eq("id", cafeSubId);
+        }
+        break;
+      }
+    }
+
+    // Always log the event for audit
+    await admin.from("billing_events").insert({
+      cafe_id: cafeId,
+      subscription_id: cafeSubId,
+      event_type: evt.event,
+      amount_inr: payment?.amount ? Math.round(payment.amount / 100) : null,
+      razorpay_payment_id: payment?.id ?? null,
+      razorpay_subscription_id: subId ?? null,
+      raw: evt,
+    });
+
+    return new Response("ok");
+  } catch (e) {
+    console.error("subscription webhook error", e);
+    return new Response((e as Error).message, { status: 500 });
+  }
+});
