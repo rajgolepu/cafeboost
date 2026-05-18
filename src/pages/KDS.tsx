@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChefHat, CheckCircle2, Clock, Flame, Loader2, LogOut, RefreshCw, Settings as SettingsIcon, Tablet, Timer } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChefHat, CheckCircle2, Clock, Flame, Loader2, LogOut, RefreshCw, Tablet, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { kdsDevice } from "@/lib/kdsDevice";
+import { useKdsBoard } from "@/hooks/useKdsBoard";
+import { useDebouncedCallback } from "@/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
 
 type KdsItem = { name: string; quantity: number; price: number };
 type KdsOrder = {
@@ -16,11 +19,6 @@ type KdsOrder = {
   accepted_at: string | null; preparing_at: string | null; ready_at: string | null;
   wait_eta_minutes: number | null; eta_updated_at: string | null;
   items: KdsItem[] | null;
-};
-type KdsBoard = {
-  cafe: { id: string; name: string; currency: string | null; eta_presets: number[] };
-  orders: KdsOrder[];
-  device: { id: string; label: string | null };
 };
 
 const ageMin = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -112,72 +110,40 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
 }
 
 export default function KDSPage() {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(() => kdsDevice.getToken());
-  const [board, setBoard] = useState<KdsBoard | null>(null);
-  const [cafeId, setCafeId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [showEta, setShowEta] = useState<string | null>(null);
-  const tickRef = useRef<number | null>(null);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => { document.title = "KDS — Kitchen Display"; }, []);
 
-  const fetchBoard = useCallback(async (tok: string) => {
-    const { data, error } = await supabase.rpc("kds_get_orders", { _token: tok });
-    if (error) {
-      if (/Invalid KDS device/i.test(error.message)) {
-        kdsDevice.clear(); setToken(null); setCafeId(null); toast.error("Device unpaired — please pair again");
-      } else {
-        toast.error(error.message);
-      }
-      return;
-    }
-    const boardData = data as KdsBoard | null;
-    setBoard(boardData);
-    // Extract cafe_id from board data for filtered subscriptions
-    if (boardData?.cafe?.id) {
-      setCafeId(boardData.cafe.id);
-    } else {
-      setCafeId(null);
-    }
-  }, []);
+  const { data: board, isLoading: boardLoading } = useKdsBoard(token);
+  const cafeId = board?.cafe?.id;
 
-  // Effect 1: Initial fetch when token changes
-  useEffect(() => {
-    if (!token) { setLoading(false); setCafeId(null); return; }
-    setLoading(true);
-    void fetchBoard(token).finally(() => setLoading(false));
-  }, [token, fetchBoard]);
+  const invalidate = useDebouncedCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["kds-board", token] });
+  }, 500);
 
-  // Effect 2: Set up realtime subscription and polling when cafeId is available
+  // KDS uses polling instead of postgres_changes because the anon role
+  // (no authenticated user session on KDS devices) cannot see orders via RLS.
+  // The kds_get_orders RPC uses SECURITY DEFINER and works without auth.
   useEffect(() => {
     if (!token || !cafeId) return;
 
-    // Clean up any existing subscription
-    if (channelRef.current) void supabase.removeChannel(channelRef.current);
-    
-    // Create filtered subscription for orders in this specific cafe only
-    const ch = supabase.channel(`kds:${token.slice(0, 8)}`)
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "orders",
-        filter: `cafe_id=eq.${cafeId}`  // CRITICAL: Filter by cafe_id to avoid unnecessary notifications
-      }, () => void fetchBoard(token))
-      .subscribe();
-    channelRef.current = ch;
+    // Poll every 5 seconds for order updates
+    const pollInterval = setInterval(() => {
+      void queryClient.invalidateQueries({ queryKey: ["kds-board", token] });
+    }, 5_000);
 
-    // Tick every 15s — refresh board (realtime backup) AND age display.
-    tickRef.current = window.setInterval(() => {
-      void fetchBoard(token);
-    }, 15_000);
+    // Refresh age display every minute
+    const timer = setInterval(() => setTick(t => t + 1), 60_000);
 
     return () => {
-      if (tickRef.current) clearInterval(tickRef.current);
-      if (channelRef.current) void supabase.removeChannel(channelRef.current);
+      clearInterval(pollInterval);
+      clearInterval(timer);
     };
-  }, [token, cafeId, fetchBoard]);
+  }, [token, cafeId, queryClient]);
 
   const act = async (orderId: string, action: "prepare"|"ready"|"set_eta", etaMinutes?: number) => {
     if (!token) return;
@@ -186,23 +152,23 @@ export default function KDSPage() {
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
     setShowEta(null);
-    void fetchBoard(token);
+    invalidate();
   };
 
   const groups = useMemo(() => {
     const g: Record<"accepted" | "preparing" | "ready", KdsOrder[]> = { accepted: [], preparing: [], ready: [] };
     (board?.orders ?? []).forEach((o) => {
       if (o.status in g) {
-        g[o.status as keyof typeof g].push(o);
+        g[o.status as keyof typeof g].push(o as KdsOrder);
       }
     });
     return g;
   }, [board]);
 
   if (!token) return <PairingScreen onPaired={(t, l) => { kdsDevice.save(t, l); setToken(t); }} />;
-  if (loading) return <div className="min-h-screen grid place-items-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>;
+  if (boardLoading && !board) return <div className="min-h-screen grid place-items-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>;
 
-  const unpair = () => { if (!confirm("Unpair this device?")) return; kdsDevice.clear(); setToken(null); setBoard(null); setCafeId(null); };
+  const unpair = () => { if (!confirm("Unpair this device?")) return; kdsDevice.clear(); setToken(null); };
   const presets = board?.cafe.eta_presets ?? [5, 10, 15, 20, 30];
 
   const renderOrder = (o: KdsOrder) => {
@@ -289,7 +255,7 @@ export default function KDSPage() {
             <h1 className="font-display text-xl font-bold">{board?.cafe.name}</h1>
           </div>
           <span className="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground"><Tablet className="w-3 h-3" /> {board?.device.label ?? "Device"}</span>
-          <Button variant="ghost" size="sm" onClick={() => token && void fetchBoard(token)}><RefreshCw className="w-4 h-4" /></Button>
+          <Button variant="ghost" size="sm" onClick={() => invalidate()}><RefreshCw className="w-4 h-4" /></Button>
           <Button variant="ghost" size="sm" onClick={unpair}><LogOut className="w-4 h-4 mr-1" /> Unpair</Button>
         </div>
       </header>

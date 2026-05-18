@@ -147,7 +147,7 @@ export default defineConfig(() => ({
           // Core React
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           // UI component library
-          'vendor-ui': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select', '@radix-ui/react-tabs', '@radix-ui/react-toast', '@radix-ui/react-popover', '@radix-ui/react-alert-dialog'],
+          'vendor-ui': ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select', '@radix-ui/react-tabs', '@radix-ui/react-popover', '@radix-ui/react-alert-dialog'],
           // Data fetching
           'vendor-query': ['@tanstack/react-query'],
           // Supabase
@@ -155,7 +155,7 @@ export default defineConfig(() => ({
           // Charts (heavy — owner dashboard only)
           'vendor-charts': ['recharts'],
           // Date utilities
-          'vendor-date': ['date-fns', 'react-day-picker'],
+          'vendor-date': ['date-fns'],
           // Form utilities
           'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'zod'],
         }

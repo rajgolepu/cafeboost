@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_KEY = "cafeboost:active-cafe";
 
-export type ActiveCafe = { id: string; slug: string; name: string; table?: string | null } | null;
+export type ActiveCafe = { id: string; slug: string; name: string; table?: string | null; currency?: string | null } | null;
 
 let active: ActiveCafe = (() => {
   if (typeof window === "undefined") return null;

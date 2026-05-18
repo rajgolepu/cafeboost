@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PaymentDialog } from "./PaymentDialog";
+import { fmtMoney } from "@/lib/currency";
 
 type Props = {
   orderId: string;
@@ -24,7 +25,7 @@ export function PayWithUpiButton({ orderId, cafeId, cafeName, customerName, cust
     <>
       <Button size={size} variant={variant} onClick={() => setOpen(true)} className="gap-2">
         <Smartphone className="w-4 h-4" />
-        {label ?? `Pay ₹${amount.toFixed(2)}`}
+        {label ?? `Pay ${fmtMoney(amount)}`}
       </Button>
       <PaymentDialog
         open={open}

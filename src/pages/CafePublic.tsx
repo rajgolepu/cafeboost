@@ -28,7 +28,7 @@ export default function CafePublic() {
     void (async () => {
       const { data: cafe } = await supabase
         .from("cafes")
-        .select("id, slug, name, logo_url, banner_url")
+        .select("id, slug, name, logo_url, banner_url, currency")
         .eq("slug", slug)
         .maybeSingle();
 
@@ -40,6 +40,7 @@ export default function CafePublic() {
         slug: cafe.slug,
         name: cafe.name,
         table: tableNo ? decodeURIComponent(tableNo) : null,
+        currency: cafe.currency,
       });
 
       const { data: { session } } = await supabase.auth.getSession();

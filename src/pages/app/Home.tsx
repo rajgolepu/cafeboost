@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,11 @@ import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cartContext";
+import { useQuery } from "@tanstack/react-query";
+import type { Database } from "@/integrations/supabase/types";
+import { currencySymbol } from "@/lib/currency";
 
+type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
 type Featured = { id: string; name: string; price: number; description: string | null; category: string };
 type RecentOrder = { id: string; total_amount: number; status: string; created_at: string };
 
@@ -17,42 +21,52 @@ export default function CustomerHome() {
   const { user, profile } = useAuth();
   const { cart, add, inc, dec } = useCart();
   const navigate = useNavigate();
-  const [m, setM] = useState<{ loyalty_points: number; total_visits: number } | null>(null);
-  const [featured, setFeatured] = useState<Featured[]>([]);
-  const [recent, setRecent] = useState<RecentOrder[]>([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
 
-  useEffect(() => {
-    if (!cafe) return;
-    let cancelled = false;
-    void (async () => {
-      const [memRes, itemsRes, ordersRes] = await Promise.all([
-        user ? supabase.from("loyalty_memberships").select("loyalty_points, total_visits")
-          .eq("cafe_id", cafe.id).eq("customer_user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-        supabase.from("menu_items").select("id, name, price, description, category")
-          .eq("cafe_id", cafe.id).eq("available", true).limit(4),
-        user ? supabase.from("orders").select("id, total_amount, status, created_at")
-          .eq("customer_user_id", user.id).eq("cafe_id", cafe.id)
-          .order("created_at", { ascending: false }).limit(3) : Promise.resolve({ data: [] }),
-      ]);
-      if (cancelled) return;
-      setM((memRes as Record<string, unknown>)?.data as unknown as LoyaltyData ?? null);
-      setFeatured(((itemsRes.data as Featured[]) ?? []));
-      setRecent(((ordersRes as Record<string, unknown>)?.data as RecentOrder[]) ?? []);
-      setLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [cafe, user]);
+  const { data: loyalty, isLoading: loyaltyLoading } = useQuery({
+    queryKey: ["loyalty", cafe?.id, user?.id],
+    queryFn: async () => {
+      if (!cafe || !user) return null;
+      const { data } = await supabase.from("loyalty_memberships").select("loyalty_points, total_visits")
+        .eq("cafe_id", cafe.id).eq("customer_user_id", user.id).maybeSingle();
+      return data;
+    },
+    enabled: !!cafe && !!user,
+  });
+
+  const { data: featured = [], isLoading: featuredLoading } = useQuery({
+    queryKey: ["featured-items", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data } = await supabase.from("menu_items").select("id, name, price, description, category")
+        .eq("cafe_id", cafe.id).eq("available", true).limit(4);
+      return (data as Featured[]) || [];
+    },
+    enabled: !!cafe,
+  });
+
+  const { data: recent = [], isLoading: recentLoading } = useQuery({
+    queryKey: ["recent-orders", cafe?.id, user?.id],
+    queryFn: async () => {
+      if (!cafe || !user) return [];
+      const { data } = await supabase.from("orders").select("id, total_amount, status, created_at")
+        .eq("customer_user_id", user.id).eq("cafe_id", cafe.id)
+        .order("created_at", { ascending: false }).limit(3);
+      return (data as RecentOrder[]) || [];
+    },
+    enabled: !!cafe && !!user,
+  });
+
+  const loading = loyaltyLoading || featuredLoading || recentLoading;
 
   if (!cafe) return null;
-  if (loading) return <CustomerLayout><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
+  if (loading && !featured.length) return <CustomerLayout><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
 
   const firstName = profile?.full_name?.split(" ")[0];
 
   const handleAdd = (f: Featured) => {
-    add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, tags: null, available: true } as unknown as MenuItem);
+    add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, available: true } as MenuItem);
   };
 
   return (
@@ -64,18 +78,18 @@ export default function CustomerHome() {
           <p className="mt-1 text-sm opacity-80">{user ? (firstName ? `Hi ${firstName} — ` : "") + "browse the menu, book a table, or check your rewards." : "Sign in to track orders, rewards, and bookings."}</p>
         </Card>
 
-        {user && m ? (
+        {user && loyalty ? (
           <Card className="p-5 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center"><Gift className="w-5 h-5 text-accent" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Loyalty Points</p>
-                <p className="font-display text-xl font-bold">{m.loyalty_points} pts</p>
+                <p className="font-display text-xl font-bold">{loyalty.loyalty_points} pts</p>
               </div>
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground">Visits</p>
-              <p className="font-display text-lg font-bold">{m.total_visits}</p>
+              <p className="font-display text-lg font-bold">{loyalty.total_visits}</p>
             </div>
           </Card>
         ) : !user && (
@@ -122,7 +136,7 @@ export default function CustomerHome() {
                       <p className="text-xs uppercase tracking-wider text-muted-foreground">{f.category}</p>
                       <p className="text-sm font-semibold mt-1 line-clamp-1">{f.name}</p>
                       {f.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{f.description}</p>}
-                      <p className="text-sm font-bold mt-2">₹{Number(f.price).toFixed(2)}</p>
+                      <p className="text-sm font-bold mt-2">{currencySymbol(cafe?.currency)}{Number(f.price).toFixed(2)}</p>
                     </div>
                     <div className="mt-2">
                       {inCart ? (
@@ -154,7 +168,7 @@ export default function CustomerHome() {
                       <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-bold">₹{Number(r.total_amount).toFixed(2)}</p>
+                      <p className="text-sm font-bold">{currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(2)}</p>
                       <p className="text-xs text-accent-foreground capitalize">{r.status}</p>
                     </div>
                   </Card>

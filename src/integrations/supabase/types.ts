@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
   graphql_public: {
     Tables: {
       [_ in never]: never
@@ -73,7 +68,7 @@ export type Database = {
             foreignKeyName: "activity_logs_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -85,6 +80,7 @@ export type Database = {
           booking_time: string
           cafe_id: string
           checked_in_at: string | null
+          checked_out_at: string | null
           confirmed_at: string | null
           confirmed_by: string | null
           created_at: string
@@ -93,14 +89,14 @@ export type Database = {
           customer_user_id: string | null
           estimated_wait_time_minutes: number | null
           id: string
-          no_show_count: number | null
+          no_show_count: number
           notes: string | null
           persons: number
           preferred_time: string | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
           table_no: string | null
-          total_visits: number | null
+          total_visits: number
           updated_at: string
           waitlist_added_at: string | null
           waitlist_notes: string | null
@@ -114,6 +110,7 @@ export type Database = {
           booking_time: string
           cafe_id: string
           checked_in_at?: string | null
+          checked_out_at?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
@@ -122,14 +119,14 @@ export type Database = {
           customer_user_id?: string | null
           estimated_wait_time_minutes?: number | null
           id?: string
-          no_show_count?: number | null
+          no_show_count?: number
           notes?: string | null
           persons?: number
           preferred_time?: string | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
           table_no?: string | null
-          total_visits?: number | null
+          total_visits?: number
           updated_at?: string
           waitlist_added_at?: string | null
           waitlist_notes?: string | null
@@ -145,6 +142,7 @@ export type Database = {
           booking_time?: string
           cafe_id?: string
           checked_in_at?: string | null
+          checked_out_at?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
@@ -153,14 +151,14 @@ export type Database = {
           customer_user_id?: string | null
           estimated_wait_time_minutes?: number | null
           id?: string
-          no_show_count?: number | null
+          no_show_count?: number
           notes?: string | null
           persons?: number
           preferred_time?: string | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
           table_no?: string | null
-          total_visits?: number | null
+          total_visits?: number
           updated_at?: string
           waitlist_added_at?: string | null
           waitlist_notes?: string | null
@@ -182,7 +180,37 @@ export type Database = {
             foreignKeyName: "bookings_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cafe_invoice_sequences: {
+        Row: {
+          cafe_id: string
+          last_seq: number
+        }
+        Insert: {
+          cafe_id: string
+          last_seq?: number
+        }
+        Update: {
+          cafe_id?: string
+          last_seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cafe_invoice_sequences_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: true
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cafe_invoice_sequences_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: true
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -227,7 +255,22 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fk_cafe_staff_cafe"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_cafe_staff_cafe"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cafe_staff_codes: {
         Row: {
@@ -275,188 +318,200 @@ export type Database = {
           updated_at?: string
           used_count?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fk_cafe_staff_codes_cafe"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_cafe_staff_codes_cafe"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cafes: {
         Row: {
-          accept_online_orders: boolean | null
-          accept_reservations: boolean | null
+          accept_online_orders: boolean
+          accept_reservations: boolean
           address: string | null
-          allow_payment_simulation: boolean
-          analytics_enabled: boolean | null
-          auto_response_feedback: boolean | null
+          analytics_enabled: boolean
+          auto_response_feedback: boolean
           banner_url: string | null
-          cash_drawer_enabled: boolean | null
+          cash_drawer_enabled: boolean
           city: string | null
           country: string | null
           created_at: string
-          currency: string | null
-          data_retention_days: number | null
+          currency: string
+          data_retention_days: number
           description: string | null
           email: string | null
           eta_presets: number[]
-          export_enabled: boolean | null
-          feedback_enabled: boolean | null
-          feedback_thank_you_message: string | null
+          export_enabled: boolean
+          feedback_enabled: boolean
+          feedback_thank_you_message: string
           gstin: string | null
           id: string
-          kds_enabled: boolean | null
+          kds_enabled: boolean
           kds_pairing_code: string | null
           kds_pairing_code_set_at: string | null
           kds_pin_hash: string | null
-          last_invoice_number: number | null
           logo_url: string | null
-          loyalty_enabled: boolean | null
+          loyalty_enabled: boolean
           name: string
-          onboarding_completed: boolean | null
-          opening_hours: Json | null
-          operational_alerts_enabled: boolean | null
-          order_modification_window_minutes: number | null
-          order_timer_enabled: boolean | null
+          onboarding_completed: boolean
+          opening_hours: Json
+          operational_alerts_enabled: boolean
+          order_modification_window_minutes: number
+          order_timer_enabled: boolean
           owner_user_id: string | null
           phone: string | null
           points_per_currency: number
           razorpay_key_id: string | null
           razorpay_key_secret: string | null
           razorpay_mode: string
-          realtime_metrics_enabled: boolean | null
-          referral_reward_points: number | null
-          seating_capacity: number | null
+          realtime_metrics_enabled: boolean
+          referral_reward_points: number
+          seating_capacity: number
           slot_capacity: number
           slug: string
           sound_alerts_enabled: boolean
-          split_bill_enabled: boolean | null
-          staff_metrics_enabled: boolean | null
-          staff_runner_enabled: boolean | null
+          split_bill_enabled: boolean
+          staff_metrics_enabled: boolean
+          staff_runner_enabled: boolean
           state: string | null
           stuck_kitchen_minutes: number
           stuck_ready_minutes: number
           stuck_unaccepted_minutes: number
-          table_management_enabled: boolean | null
+          table_management_enabled: boolean
           table_ordering_enabled: boolean
-          table_qr_codes_enabled: boolean | null
+          table_qr_codes_enabled: boolean
           tax_rate: number
-          timezone: string | null
+          timezone: string
+          updated_at: string
         }
         Insert: {
-          accept_online_orders?: boolean | null
-          accept_reservations?: boolean | null
+          accept_online_orders?: boolean
+          accept_reservations?: boolean
           address?: string | null
-          allow_payment_simulation?: boolean
-          analytics_enabled?: boolean | null
-          auto_response_feedback?: boolean | null
+          analytics_enabled?: boolean
+          auto_response_feedback?: boolean
           banner_url?: string | null
-          cash_drawer_enabled?: boolean | null
+          cash_drawer_enabled?: boolean
           city?: string | null
           country?: string | null
           created_at?: string
-          currency?: string | null
-          data_retention_days?: number | null
+          currency?: string
+          data_retention_days?: number
           description?: string | null
           email?: string | null
           eta_presets?: number[]
-          export_enabled?: boolean | null
-          feedback_enabled?: boolean | null
-          feedback_thank_you_message?: string | null
+          export_enabled?: boolean
+          feedback_enabled?: boolean
+          feedback_thank_you_message?: string
           gstin?: string | null
           id?: string
-          kds_enabled?: boolean | null
+          kds_enabled?: boolean
           kds_pairing_code?: string | null
           kds_pairing_code_set_at?: string | null
           kds_pin_hash?: string | null
-          last_invoice_number?: number | null
           logo_url?: string | null
-          loyalty_enabled?: boolean | null
+          loyalty_enabled?: boolean
           name: string
-          onboarding_completed?: boolean | null
-          opening_hours?: Json | null
-          operational_alerts_enabled?: boolean | null
-          order_modification_window_minutes?: number | null
-          order_timer_enabled?: boolean | null
+          onboarding_completed?: boolean
+          opening_hours?: Json
+          operational_alerts_enabled?: boolean
+          order_modification_window_minutes?: number
+          order_timer_enabled?: boolean
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
           razorpay_key_id?: string | null
           razorpay_key_secret?: string | null
           razorpay_mode?: string
-          realtime_metrics_enabled?: boolean | null
-          referral_reward_points?: number | null
-          seating_capacity?: number | null
+          realtime_metrics_enabled?: boolean
+          referral_reward_points?: number
+          seating_capacity?: number
           slot_capacity?: number
           slug: string
           sound_alerts_enabled?: boolean
-          split_bill_enabled?: boolean | null
-          staff_metrics_enabled?: boolean | null
-          staff_runner_enabled?: boolean | null
+          split_bill_enabled?: boolean
+          staff_metrics_enabled?: boolean
+          staff_runner_enabled?: boolean
           state?: string | null
           stuck_kitchen_minutes?: number
           stuck_ready_minutes?: number
           stuck_unaccepted_minutes?: number
-          table_management_enabled?: boolean | null
+          table_management_enabled?: boolean
           table_ordering_enabled?: boolean
-          table_qr_codes_enabled?: boolean | null
+          table_qr_codes_enabled?: boolean
           tax_rate?: number
-          timezone?: string | null
+          timezone?: string
+          updated_at?: string
         }
         Update: {
-          accept_online_orders?: boolean | null
-          accept_reservations?: boolean | null
+          accept_online_orders?: boolean
+          accept_reservations?: boolean
           address?: string | null
-          allow_payment_simulation?: boolean
-          analytics_enabled?: boolean | null
-          auto_response_feedback?: boolean | null
+          analytics_enabled?: boolean
+          auto_response_feedback?: boolean
           banner_url?: string | null
-          cash_drawer_enabled?: boolean | null
+          cash_drawer_enabled?: boolean
           city?: string | null
           country?: string | null
           created_at?: string
-          currency?: string | null
-          data_retention_days?: number | null
+          currency?: string
+          data_retention_days?: number
           description?: string | null
           email?: string | null
           eta_presets?: number[]
-          export_enabled?: boolean | null
-          feedback_enabled?: boolean | null
-          feedback_thank_you_message?: string | null
+          export_enabled?: boolean
+          feedback_enabled?: boolean
+          feedback_thank_you_message?: string
           gstin?: string | null
           id?: string
-          kds_enabled?: boolean | null
+          kds_enabled?: boolean
           kds_pairing_code?: string | null
           kds_pairing_code_set_at?: string | null
           kds_pin_hash?: string | null
-          last_invoice_number?: number | null
           logo_url?: string | null
-          loyalty_enabled?: boolean | null
+          loyalty_enabled?: boolean
           name?: string
-          onboarding_completed?: boolean | null
-          opening_hours?: Json | null
-          operational_alerts_enabled?: boolean | null
-          order_modification_window_minutes?: number | null
-          order_timer_enabled?: boolean | null
+          onboarding_completed?: boolean
+          opening_hours?: Json
+          operational_alerts_enabled?: boolean
+          order_modification_window_minutes?: number
+          order_timer_enabled?: boolean
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
           razorpay_key_id?: string | null
           razorpay_key_secret?: string | null
           razorpay_mode?: string
-          realtime_metrics_enabled?: boolean | null
-          referral_reward_points?: number | null
-          seating_capacity?: number | null
+          realtime_metrics_enabled?: boolean
+          referral_reward_points?: number
+          seating_capacity?: number
           slot_capacity?: number
           slug?: string
           sound_alerts_enabled?: boolean
-          split_bill_enabled?: boolean | null
-          staff_metrics_enabled?: boolean | null
-          staff_runner_enabled?: boolean | null
+          split_bill_enabled?: boolean
+          staff_metrics_enabled?: boolean
+          staff_runner_enabled?: boolean
           state?: string | null
           stuck_kitchen_minutes?: number
           stuck_ready_minutes?: number
           stuck_unaccepted_minutes?: number
-          table_management_enabled?: boolean | null
+          table_management_enabled?: boolean
           table_ordering_enabled?: boolean
-          table_qr_codes_enabled?: boolean | null
+          table_qr_codes_enabled?: boolean
           tax_rate?: number
-          timezone?: string | null
+          timezone?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -497,7 +552,7 @@ export type Database = {
             foreignKeyName: "cash_collections_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -513,7 +568,7 @@ export type Database = {
         Row: {
           amount: number
           cafe_id: string
-          created_at: string | null
+          created_at: string
           created_by: string | null
           description: string | null
           id: string
@@ -528,7 +583,7 @@ export type Database = {
         Insert: {
           amount: number
           cafe_id: string
-          created_at?: string | null
+          created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
@@ -543,7 +598,7 @@ export type Database = {
         Update: {
           amount?: number
           cafe_id?: string
-          created_at?: string | null
+          created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
@@ -567,7 +622,7 @@ export type Database = {
             foreignKeyName: "cash_drawer_transactions_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -623,14 +678,7 @@ export type Database = {
             foreignKeyName: "customer_favorites_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_favorites_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -644,7 +692,7 @@ export type Database = {
       }
       customer_feedback: {
         Row: {
-          anonymous: boolean | null
+          anonymous: boolean
           booking_id: string | null
           cafe_id: string
           category: string
@@ -654,31 +702,31 @@ export type Database = {
           id: string
           order_id: string | null
           rating: number
-          responded: boolean | null
+          responded: boolean
           responded_at: string | null
           responded_by: string | null
           response: string | null
           updated_at: string
         }
         Insert: {
-          anonymous?: boolean | null
+          anonymous?: boolean
           booking_id?: string | null
           cafe_id: string
-          category: string
+          category?: string
           comments?: string | null
           created_at?: string
           customer_id: string
           id?: string
           order_id?: string | null
           rating: number
-          responded?: boolean | null
+          responded?: boolean
           responded_at?: string | null
           responded_by?: string | null
           response?: string | null
           updated_at?: string
         }
         Update: {
-          anonymous?: boolean | null
+          anonymous?: boolean
           booking_id?: string | null
           cafe_id?: string
           category?: string
@@ -688,20 +736,13 @@ export type Database = {
           id?: string
           order_id?: string | null
           rating?: number
-          responded?: boolean | null
+          responded?: boolean
           responded_at?: string | null
           responded_by?: string | null
           response?: string | null
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "customer_feedback_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "customer_feedback_cafe_id_fkey"
             columns: ["cafe_id"]
@@ -713,14 +754,7 @@ export type Database = {
             foreignKeyName: "customer_feedback_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_feedback_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -728,13 +762,6 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "orders"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_feedback_responded_by_fkey"
-            columns: ["responded_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -773,14 +800,7 @@ export type Database = {
             foreignKeyName: "customer_visits_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_visits_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -828,7 +848,49 @@ export type Database = {
             foreignKeyName: "kds_devices_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kds_pairing_attempts: {
+        Row: {
+          attempted_at: string
+          cafe_id: string | null
+          id: string
+          identifier: string
+          success: boolean
+          updated_at: string
+        }
+        Insert: {
+          attempted_at?: string
+          cafe_id?: string | null
+          id?: string
+          identifier: string
+          success?: boolean
+          updated_at?: string
+        }
+        Update: {
+          attempted_at?: string
+          cafe_id?: string | null
+          id?: string
+          identifier?: string
+          success?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kds_pairing_attempts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kds_pairing_attempts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -873,7 +935,7 @@ export type Database = {
             foreignKeyName: "loyalty_memberships_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -924,7 +986,7 @@ export type Database = {
             foreignKeyName: "loyalty_rewards_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -972,7 +1034,7 @@ export type Database = {
             foreignKeyName: "loyalty_transactions_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -989,7 +1051,7 @@ export type Database = {
           image_url: string | null
           name: string
           price: number
-          tags: string[] | null
+          tags: string[]
         }
         Insert: {
           available?: boolean
@@ -1002,7 +1064,7 @@ export type Database = {
           image_url?: string | null
           name: string
           price?: number
-          tags?: string[] | null
+          tags?: string[]
         }
         Update: {
           available?: boolean
@@ -1015,7 +1077,7 @@ export type Database = {
           image_url?: string | null
           name?: string
           price?: number
-          tags?: string[] | null
+          tags?: string[]
         }
         Relationships: [
           {
@@ -1029,7 +1091,7 @@ export type Database = {
             foreignKeyName: "menu_items_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -1080,67 +1142,7 @@ export type Database = {
             foreignKeyName: "notifications_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      operational_alerts: {
-        Row: {
-          alert_type: string
-          cafe_id: string
-          created_at: string | null
-          description: string | null
-          id: string
-          metadata: Json | null
-          resolved: boolean | null
-          resolved_at: string | null
-          resolved_by: string | null
-          severity: string
-          title: string
-          updated_at: string | null
-        }
-        Insert: {
-          alert_type: string
-          cafe_id: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          metadata?: Json | null
-          resolved?: boolean | null
-          resolved_at?: string | null
-          resolved_by?: string | null
-          severity: string
-          title: string
-          updated_at?: string | null
-        }
-        Update: {
-          alert_type?: string
-          cafe_id?: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          metadata?: Json | null
-          resolved?: boolean | null
-          resolved_at?: string | null
-          resolved_by?: string | null
-          severity?: string
-          title?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "operational_alerts_cafe_id_fkey"
-            columns: ["cafe_id"]
-            isOneToOne: false
-            referencedRelation: "cafes"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "operational_alerts_cafe_id_fkey"
-            columns: ["cafe_id"]
-            isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -1218,35 +1220,34 @@ export type Database = {
           payment_status: Database["public"]["Enums"]["payment_status"]
           prepared_by: string | null
           preparing_at: string | null
-          priority: Database["public"]["Enums"]["order_priority"] | null
+          priority: Database["public"]["Enums"]["order_priority"]
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
           razorpay_signature: string | null
           ready_at: string | null
+          ready_by: string | null
           refund_id: string | null
           refund_rejection_reason: string | null
-          refund_requested: boolean | null
-          refund_workflow_status:
-            | Database["public"]["Enums"]["refund_status"]
-            | null
-          refunded_amount: number | null
+          refund_requested: boolean
+          refund_workflow_status: Database["public"]["Enums"]["refund_status"]
+          refunded_amount: number
           refunded_at: string | null
           refunded_by: string | null
           served_at: string | null
           served_by: string | null
           source: Database["public"]["Enums"]["order_source"]
           split_parent_id: string | null
-          split_sequence: number | null
-          split_total_count: number | null
+          split_sequence: number
+          split_total_count: number
           status: Database["public"]["Enums"]["order_status"]
           subtotal: number
           table_no: string | null
           tax_amount: number
-          timer_alert_sent: boolean | null
+          timer_alert_sent: boolean
           timer_expected_seconds: number | null
           timer_paused_at: string | null
           timer_started_at: string | null
-          timer_total_seconds: number | null
+          timer_total_seconds: number
           total_amount: number
           updated_at: string
           wait_eta_minutes: number | null
@@ -1281,35 +1282,34 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           prepared_by?: string | null
           preparing_at?: string | null
-          priority?: Database["public"]["Enums"]["order_priority"] | null
+          priority?: Database["public"]["Enums"]["order_priority"]
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           razorpay_signature?: string | null
           ready_at?: string | null
+          ready_by?: string | null
           refund_id?: string | null
           refund_rejection_reason?: string | null
-          refund_requested?: boolean | null
-          refund_workflow_status?:
-            | Database["public"]["Enums"]["refund_status"]
-            | null
-          refunded_amount?: number | null
+          refund_requested?: boolean
+          refund_workflow_status?: Database["public"]["Enums"]["refund_status"]
+          refunded_amount?: number
           refunded_at?: string | null
           refunded_by?: string | null
           served_at?: string | null
           served_by?: string | null
           source?: Database["public"]["Enums"]["order_source"]
           split_parent_id?: string | null
-          split_sequence?: number | null
-          split_total_count?: number | null
+          split_sequence?: number
+          split_total_count?: number
           status?: Database["public"]["Enums"]["order_status"]
           subtotal?: number
           table_no?: string | null
           tax_amount?: number
-          timer_alert_sent?: boolean | null
+          timer_alert_sent?: boolean
           timer_expected_seconds?: number | null
           timer_paused_at?: string | null
           timer_started_at?: string | null
-          timer_total_seconds?: number | null
+          timer_total_seconds?: number
           total_amount?: number
           updated_at?: string
           wait_eta_minutes?: number | null
@@ -1344,35 +1344,34 @@ export type Database = {
           payment_status?: Database["public"]["Enums"]["payment_status"]
           prepared_by?: string | null
           preparing_at?: string | null
-          priority?: Database["public"]["Enums"]["order_priority"] | null
+          priority?: Database["public"]["Enums"]["order_priority"]
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
           razorpay_signature?: string | null
           ready_at?: string | null
+          ready_by?: string | null
           refund_id?: string | null
           refund_rejection_reason?: string | null
-          refund_requested?: boolean | null
-          refund_workflow_status?:
-            | Database["public"]["Enums"]["refund_status"]
-            | null
-          refunded_amount?: number | null
+          refund_requested?: boolean
+          refund_workflow_status?: Database["public"]["Enums"]["refund_status"]
+          refunded_amount?: number
           refunded_at?: string | null
           refunded_by?: string | null
           served_at?: string | null
           served_by?: string | null
           source?: Database["public"]["Enums"]["order_source"]
           split_parent_id?: string | null
-          split_sequence?: number | null
-          split_total_count?: number | null
+          split_sequence?: number
+          split_total_count?: number
           status?: Database["public"]["Enums"]["order_status"]
           subtotal?: number
           table_no?: string | null
           tax_amount?: number
-          timer_alert_sent?: boolean | null
+          timer_alert_sent?: boolean
           timer_expected_seconds?: number | null
           timer_paused_at?: string | null
           timer_started_at?: string | null
-          timer_total_seconds?: number | null
+          timer_total_seconds?: number
           total_amount?: number
           updated_at?: string
           wait_eta_minutes?: number | null
@@ -1389,7 +1388,7 @@ export type Database = {
             foreignKeyName: "orders_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1398,13 +1397,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "orders"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "orders_paid_collected_by_fkey"
-            columns: ["paid_collected_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["user_id"]
           },
           {
             foreignKeyName: "orders_split_parent_id_fkey"
@@ -1427,7 +1419,7 @@ export type Database = {
           raw: Json | null
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
-          status: string | null
+          status: string
         }
         Insert: {
           amount?: number | null
@@ -1440,7 +1432,7 @@ export type Database = {
           raw?: Json | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
-          status?: string | null
+          status: string
         }
         Update: {
           amount?: number | null
@@ -1453,9 +1445,31 @@ export type Database = {
           raw?: Json | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
-          status?: string | null
+          status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payment_attempts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_attempts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -1464,19 +1478,20 @@ export type Database = {
           claimed_at: string | null
           created_at: string
           email: string | null
-          favorite_cafes: string[] | null
+          favorite_cafes: string[]
           full_name: string | null
           id: string
           is_guest: boolean
           notes: string | null
           phone: string | null
-          recent_cafes: Json | null
+          recent_cafes: Json
           referral_code: string | null
-          referral_count: number | null
+          referral_count: number
           referred_by: string | null
           role: Database["public"]["Enums"]["app_role"]
           tags: string[]
-          total_referral_rewards: number | null
+          total_referral_rewards: number
+          updated_at: string
           user_id: string
         }
         Insert: {
@@ -1485,19 +1500,20 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           email?: string | null
-          favorite_cafes?: string[] | null
+          favorite_cafes?: string[]
           full_name?: string | null
           id?: string
           is_guest?: boolean
           notes?: string | null
           phone?: string | null
-          recent_cafes?: Json | null
+          recent_cafes?: Json
           referral_code?: string | null
-          referral_count?: number | null
+          referral_count?: number
           referred_by?: string | null
           role?: Database["public"]["Enums"]["app_role"]
           tags?: string[]
-          total_referral_rewards?: number | null
+          total_referral_rewards?: number
+          updated_at?: string
           user_id: string
         }
         Update: {
@@ -1506,19 +1522,20 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           email?: string | null
-          favorite_cafes?: string[] | null
+          favorite_cafes?: string[]
           full_name?: string | null
           id?: string
           is_guest?: boolean
           notes?: string | null
           phone?: string | null
-          recent_cafes?: Json | null
+          recent_cafes?: Json
           referral_code?: string | null
-          referral_count?: number | null
+          referral_count?: number
           referred_by?: string | null
           role?: Database["public"]["Enums"]["app_role"]
           tags?: string[]
-          total_referral_rewards?: number | null
+          total_referral_rewards?: number
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -1533,7 +1550,7 @@ export type Database = {
             foreignKeyName: "profiles_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1554,7 +1571,7 @@ export type Database = {
           referred_id: string
           referrer_id: string
           reward_awarded_at: string | null
-          reward_points: number | null
+          reward_points: number
           status: string
         }
         Insert: {
@@ -1565,7 +1582,7 @@ export type Database = {
           referred_id: string
           referrer_id: string
           reward_awarded_at?: string | null
-          reward_points?: number | null
+          reward_points?: number
           status?: string
         }
         Update: {
@@ -1576,7 +1593,7 @@ export type Database = {
           referred_id?: string
           referrer_id?: string
           reward_awarded_at?: string | null
-          reward_points?: number | null
+          reward_points?: number
           status?: string
         }
         Relationships: [
@@ -1591,7 +1608,7 @@ export type Database = {
             foreignKeyName: "referrals_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1659,7 +1676,7 @@ export type Database = {
             foreignKeyName: "reward_redemptions_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1674,7 +1691,7 @@ export type Database = {
       security_audit_log: {
         Row: {
           cafe_id: string | null
-          created_at: string | null
+          created_at: string
           details: Json | null
           event_type: string
           id: string
@@ -1684,7 +1701,7 @@ export type Database = {
         }
         Insert: {
           cafe_id?: string | null
-          created_at?: string | null
+          created_at?: string
           details?: Json | null
           event_type: string
           id?: string
@@ -1694,7 +1711,7 @@ export type Database = {
         }
         Update: {
           cafe_id?: string | null
-          created_at?: string | null
+          created_at?: string
           details?: Json | null
           event_type?: string
           id?: string
@@ -1714,14 +1731,14 @@ export type Database = {
             foreignKeyName: "security_audit_log_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
       }
       split_bills: {
         Row: {
-          created_at: string | null
+          created_at: string
           created_by: string | null
           id: string
           original_order_id: string
@@ -1730,7 +1747,7 @@ export type Database = {
           split_type: string
         }
         Insert: {
-          created_at?: string | null
+          created_at?: string
           created_by?: string | null
           id?: string
           original_order_id: string
@@ -1739,7 +1756,7 @@ export type Database = {
           split_type: string
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
           created_by?: string | null
           id?: string
           original_order_id?: string
@@ -1748,13 +1765,6 @@ export type Database = {
           split_type?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "split_bills_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "split_bills_original_order_id_fkey"
             columns: ["original_order_id"]
@@ -1801,6 +1811,20 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "staff_breaks_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_breaks_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "staff_breaks_shift_id_fkey"
             columns: ["shift_id"]
             isOneToOne: false
@@ -1812,7 +1836,7 @@ export type Database = {
       staff_performance_snapshots: {
         Row: {
           cafe_id: string
-          created_at: string | null
+          created_at: string
           id: string
           metrics: Json
           snapshot_date: string
@@ -1820,7 +1844,7 @@ export type Database = {
         }
         Insert: {
           cafe_id: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           metrics?: Json
           snapshot_date: string
@@ -1828,7 +1852,7 @@ export type Database = {
         }
         Update: {
           cafe_id?: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           metrics?: Json
           snapshot_date?: string
@@ -1846,7 +1870,7 @@ export type Database = {
             foreignKeyName: "staff_performance_snapshots_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1889,13 +1913,28 @@ export type Database = {
           total_break_seconds?: number
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "staff_shifts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_shifts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tables: {
         Row: {
           cafe_id: string
           capacity: number
-          created_at: string | null
+          created_at: string
           current_booking_id: string | null
           current_order_id: string | null
           id: string
@@ -1903,15 +1942,15 @@ export type Database = {
           notes: string | null
           qr_code_generated_at: string | null
           qr_code_url: string | null
-          status: Database["public"]["Enums"]["table_status"] | null
+          status: Database["public"]["Enums"]["table_status"]
           table_name: string | null
           table_number: string
-          updated_at: string | null
+          updated_at: string
         }
         Insert: {
           cafe_id: string
           capacity?: number
-          created_at?: string | null
+          created_at?: string
           current_booking_id?: string | null
           current_order_id?: string | null
           id?: string
@@ -1919,15 +1958,15 @@ export type Database = {
           notes?: string | null
           qr_code_generated_at?: string | null
           qr_code_url?: string | null
-          status?: Database["public"]["Enums"]["table_status"] | null
+          status?: Database["public"]["Enums"]["table_status"]
           table_name?: string | null
           table_number: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Update: {
           cafe_id?: string
           capacity?: number
-          created_at?: string | null
+          created_at?: string
           current_booking_id?: string | null
           current_order_id?: string | null
           id?: string
@@ -1935,10 +1974,10 @@ export type Database = {
           notes?: string | null
           qr_code_generated_at?: string | null
           qr_code_url?: string | null
-          status?: Database["public"]["Enums"]["table_status"] | null
+          status?: Database["public"]["Enums"]["table_status"]
           table_name?: string | null
           table_number?: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
@@ -1952,7 +1991,7 @@ export type Database = {
             foreignKeyName: "tables_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
           {
@@ -1994,21 +2033,186 @@ export type Database = {
       }
     }
     Views: {
-      cafe_daily_metrics: {
+      cafes_safe: {
         Row: {
-          avg_order_value: number | null
+          accept_online_orders: boolean | null
+          accept_reservations: boolean | null
+          address: string | null
+          analytics_enabled: boolean | null
+          auto_response_feedback: boolean | null
+          banner_url: string | null
+          cash_drawer_enabled: boolean | null
+          city: string | null
+          country: string | null
+          created_at: string | null
+          currency: string | null
+          data_retention_days: number | null
+          description: string | null
+          email: string | null
+          eta_presets: number[] | null
+          export_enabled: boolean | null
+          feedback_enabled: boolean | null
+          feedback_thank_you_message: string | null
+          gstin: string | null
+          id: string | null
+          kds_enabled: boolean | null
+          kds_pairing_code_set_at: string | null
+          logo_url: string | null
+          loyalty_enabled: boolean | null
+          name: string | null
+          onboarding_completed: boolean | null
+          opening_hours: Json | null
+          operational_alerts_enabled: boolean | null
+          order_modification_window_minutes: number | null
+          order_timer_enabled: boolean | null
+          owner_user_id: string | null
+          phone: string | null
+          points_per_currency: number | null
+          razorpay_key_id: string | null
+          razorpay_mode: string | null
+          realtime_metrics_enabled: boolean | null
+          referral_reward_points: number | null
+          seating_capacity: number | null
+          slot_capacity: number | null
+          slug: string | null
+          sound_alerts_enabled: boolean | null
+          split_bill_enabled: boolean | null
+          staff_metrics_enabled: boolean | null
+          staff_runner_enabled: boolean | null
+          state: string | null
+          stuck_kitchen_minutes: number | null
+          stuck_ready_minutes: number | null
+          stuck_unaccepted_minutes: number | null
+          table_management_enabled: boolean | null
+          table_ordering_enabled: boolean | null
+          table_qr_codes_enabled: boolean | null
+          tax_rate: number | null
+          timezone: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          accept_online_orders?: boolean | null
+          accept_reservations?: boolean | null
+          address?: string | null
+          analytics_enabled?: boolean | null
+          auto_response_feedback?: boolean | null
+          banner_url?: string | null
+          cash_drawer_enabled?: boolean | null
+          city?: string | null
+          country?: string | null
+          created_at?: string | null
+          currency?: string | null
+          data_retention_days?: number | null
+          description?: string | null
+          email?: string | null
+          eta_presets?: number[] | null
+          export_enabled?: boolean | null
+          feedback_enabled?: boolean | null
+          feedback_thank_you_message?: string | null
+          gstin?: string | null
+          id?: string | null
+          kds_enabled?: boolean | null
+          kds_pairing_code_set_at?: string | null
+          logo_url?: string | null
+          loyalty_enabled?: boolean | null
+          name?: string | null
+          onboarding_completed?: boolean | null
+          opening_hours?: Json | null
+          operational_alerts_enabled?: boolean | null
+          order_modification_window_minutes?: number | null
+          order_timer_enabled?: boolean | null
+          owner_user_id?: string | null
+          phone?: string | null
+          points_per_currency?: number | null
+          razorpay_key_id?: string | null
+          razorpay_mode?: string | null
+          realtime_metrics_enabled?: boolean | null
+          referral_reward_points?: number | null
+          seating_capacity?: number | null
+          slot_capacity?: number | null
+          slug?: string | null
+          sound_alerts_enabled?: boolean | null
+          split_bill_enabled?: boolean | null
+          staff_metrics_enabled?: boolean | null
+          staff_runner_enabled?: boolean | null
+          state?: string | null
+          stuck_kitchen_minutes?: number | null
+          stuck_ready_minutes?: number | null
+          stuck_unaccepted_minutes?: number | null
+          table_management_enabled?: boolean | null
+          table_ordering_enabled?: boolean | null
+          table_qr_codes_enabled?: boolean | null
+          tax_rate?: number | null
+          timezone?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          accept_online_orders?: boolean | null
+          accept_reservations?: boolean | null
+          address?: string | null
+          analytics_enabled?: boolean | null
+          auto_response_feedback?: boolean | null
+          banner_url?: string | null
+          cash_drawer_enabled?: boolean | null
+          city?: string | null
+          country?: string | null
+          created_at?: string | null
+          currency?: string | null
+          data_retention_days?: number | null
+          description?: string | null
+          email?: string | null
+          eta_presets?: number[] | null
+          export_enabled?: boolean | null
+          feedback_enabled?: boolean | null
+          feedback_thank_you_message?: string | null
+          gstin?: string | null
+          id?: string | null
+          kds_enabled?: boolean | null
+          kds_pairing_code_set_at?: string | null
+          logo_url?: string | null
+          loyalty_enabled?: boolean | null
+          name?: string | null
+          onboarding_completed?: boolean | null
+          opening_hours?: Json | null
+          operational_alerts_enabled?: boolean | null
+          order_modification_window_minutes?: number | null
+          order_timer_enabled?: boolean | null
+          owner_user_id?: string | null
+          phone?: string | null
+          points_per_currency?: number | null
+          razorpay_key_id?: string | null
+          razorpay_mode?: string | null
+          realtime_metrics_enabled?: boolean | null
+          referral_reward_points?: number | null
+          seating_capacity?: number | null
+          slot_capacity?: number | null
+          slug?: string | null
+          sound_alerts_enabled?: boolean | null
+          split_bill_enabled?: boolean | null
+          staff_metrics_enabled?: boolean | null
+          staff_runner_enabled?: boolean | null
+          state?: string | null
+          stuck_kitchen_minutes?: number | null
+          stuck_ready_minutes?: number | null
+          stuck_unaccepted_minutes?: number | null
+          table_management_enabled?: boolean | null
+          table_ordering_enabled?: boolean | null
+          table_qr_codes_enabled?: boolean | null
+          tax_rate?: number | null
+          timezone?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      mv_cafe_daily_stats: {
+        Row: {
+          avg_ticket: number | null
           cafe_id: string | null
           cancelled_orders: number | null
-          completed_bookings: number | null
-          metric_date: string | null
-          no_show_bookings: number | null
-          successful_payments: number | null
-          total_bookings: number | null
+          paid_orders: number | null
+          revenue: number | null
+          stat_date: string | null
           total_orders: number | null
-          total_payments: number | null
-          total_refund_amount: number | null
-          total_refunds: number | null
-          total_revenue: number | null
           unique_customers: number | null
         }
         Relationships: [
@@ -2023,100 +2227,10 @@ export type Database = {
             foreignKeyName: "orders_cafe_id_fkey"
             columns: ["cafe_id"]
             isOneToOne: false
-            referencedRelation: "cafes_public"
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
-      }
-      cafes_public: {
-        Row: {
-          accept_online_orders: boolean | null
-          accept_reservations: boolean | null
-          address: string | null
-          banner_url: string | null
-          city: string | null
-          country: string | null
-          created_at: string | null
-          currency: string | null
-          description: string | null
-          id: string | null
-          logo_url: string | null
-          loyalty_enabled: boolean | null
-          name: string | null
-          opening_hours: Json | null
-          seating_capacity: number | null
-          sensitive_data_redacted: string | null
-          slot_capacity: number | null
-          slug: string | null
-          sound_alerts_enabled: boolean | null
-          state: string | null
-          table_ordering_enabled: boolean | null
-          timezone: string | null
-        }
-        Insert: {
-          accept_online_orders?: boolean | null
-          accept_reservations?: boolean | null
-          address?: string | null
-          banner_url?: string | null
-          city?: string | null
-          country?: string | null
-          created_at?: string | null
-          currency?: string | null
-          description?: string | null
-          id?: string | null
-          logo_url?: string | null
-          loyalty_enabled?: boolean | null
-          name?: string | null
-          opening_hours?: Json | null
-          seating_capacity?: number | null
-          sensitive_data_redacted?: never
-          slot_capacity?: number | null
-          slug?: string | null
-          sound_alerts_enabled?: boolean | null
-          state?: string | null
-          table_ordering_enabled?: boolean | null
-          timezone?: string | null
-        }
-        Update: {
-          accept_online_orders?: boolean | null
-          accept_reservations?: boolean | null
-          address?: string | null
-          banner_url?: string | null
-          city?: string | null
-          country?: string | null
-          created_at?: string | null
-          currency?: string | null
-          description?: string | null
-          id?: string | null
-          logo_url?: string | null
-          loyalty_enabled?: boolean | null
-          name?: string | null
-          opening_hours?: Json | null
-          seating_capacity?: number | null
-          sensitive_data_redacted?: never
-          slot_capacity?: number | null
-          slug?: string | null
-          sound_alerts_enabled?: boolean | null
-          state?: string | null
-          table_ordering_enabled?: boolean | null
-          timezone?: string | null
-        }
-        Relationships: []
-      }
-      staff_performance_metrics: {
-        Row: {
-          avg_order_time_minutes: number | null
-          bookings_handled: number | null
-          cafe_id: string | null
-          first_activity: string | null
-          full_name: string | null
-          last_activity: string | null
-          orders_handled: number | null
-          role: Database["public"]["Enums"]["app_role"] | null
-          total_revenue_handled: number | null
-          user_id: string | null
-        }
-        Relationships: []
       }
     }
     Functions: {
@@ -2150,50 +2264,38 @@ export type Database = {
         }
         Returns: Json
       }
+      apply_referral_code: {
+        Args: { _code: string; _referred_id: string }
+        Returns: Json
+      }
       approve_redemption: {
         Args: { _redemption_id: string }
         Returns: undefined
       }
-      approve_redemption_by_code: {
-        Args: { _cafe_id: string; _code: string }
-        Returns: Json
+      calculate_staff_efficiency_score: {
+        Args: {
+          p_avg_prep_time_seconds: number
+          p_customer_satisfaction: number
+          p_orders_processed: number
+        }
+        Returns: number
       }
       can_user_act_on: {
         Args: { _action: string; _cafe_id: string; _user_id: string }
-        Returns: boolean
-      }
-      can_work_order_status: {
-        Args: {
-          _cafe_id: string
-          _status: Database["public"]["Enums"]["order_status"]
-          _user_id: string
-        }
         Returns: boolean
       }
       cancel_order_by_customer: { Args: { _order_id: string }; Returns: Json }
       cancel_order_by_staff: { Args: { _order_id: string }; Returns: undefined }
       check_order_rate_limit: {
         Args: { p_cafe_id: string; p_user_id: string }
-        Returns: boolean
-      }
-      check_rate_limit: {
-        Args: {
-          _cafe_id: string
-          _max_attempts?: number
-          _time_window?: string
-          _user_id: string
-        }
-        Returns: boolean
+        Returns: undefined
       }
       check_slot_availability: {
         Args: { _cafe_id: string; _date: string; _time: string }
         Returns: Json
       }
-      cleanup_old_analytics_data: { Args: never; Returns: number }
       clock_in: { Args: never; Returns: Json }
-      clock_out:
-        | { Args: never; Returns: Json }
-        | { Args: { _notes?: string }; Returns: Json }
+      clock_out: { Args: { _notes?: string }; Returns: Json }
       close_cash_drawer: {
         Args: {
           _cafe_id: string
@@ -2204,44 +2306,19 @@ export type Database = {
         Returns: string
       }
       complete_referral: {
-        Args: { cafe_id: string; referral_id: string }
+        Args: { _cafe_id: string; _referral_id: string }
         Returns: Json
       }
-      create_booking_atomic:
-        | {
-            Args: {
-              _booking_date: string
-              _booking_time: string
-              _cafe_id: string
-              _customer_name: string
-              _customer_phone: string
-              _customer_user_id: string
-              _notes: string
-              _persons: number
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              p_booking_date: string
-              p_booking_time: string
-              p_cafe_id: string
-              p_customer_name: string
-              p_customer_phone: string
-              p_customer_user_id: string
-              p_notes?: string
-              p_persons: number
-            }
-            Returns: string
-          }
-      create_operational_alert: {
+      create_booking_atomic: {
         Args: {
-          _alert_type: string
+          _booking_date: string
+          _booking_time: string
           _cafe_id: string
-          _description?: string
-          _metadata?: Json
-          _severity: string
-          _title: string
+          _customer_name: string
+          _customer_phone: string
+          _customer_user_id: string
+          _notes?: string
+          _persons: number
         }
         Returns: string
       }
@@ -2253,32 +2330,9 @@ export type Database = {
         Args: { _order_id: string; _reason: string }
         Returns: Json
       }
-      discover_cafes: {
-        Args: never
-        Returns: {
-          accept_online_orders: boolean
-          accept_reservations: boolean
-          city: string
-          description: string
-          id: string
-          logo_url: string
-          name: string
-          slug: string
-          state: string
-        }[]
-      }
       end_break: { Args: never; Returns: Json }
-      export_analytics_data: {
-        Args: {
-          p_cafe_id: string
-          p_end_date?: string
-          p_export_type: string
-          p_start_date?: string
-        }
-        Returns: Json
-      }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
-      generate_referral_code: { Args: { user_id: string }; Returns: string }
+      generate_referral_code: { Args: { _user_id: string }; Returns: string }
       generate_table_qr_code: {
         Args: { cafe_id: string; table_id: string }
         Returns: string
@@ -2314,49 +2368,6 @@ export type Database = {
           waitlist_bookings: number
         }[]
       }
-      get_cafe_feedback_analytics: {
-        Args: { p_cafe_id: string; p_days?: number }
-        Returns: {
-          average_rating: number
-          category_ratings: Json
-          rating_distribution: Json
-          response_rate: number
-          total_feedback: number
-        }[]
-      }
-      get_cafe_public: {
-        Args: { p_cafe_id: string }
-        Returns: {
-          accept_online_orders: boolean | null
-          accept_reservations: boolean | null
-          address: string | null
-          banner_url: string | null
-          city: string | null
-          country: string | null
-          created_at: string | null
-          currency: string | null
-          description: string | null
-          id: string | null
-          logo_url: string | null
-          loyalty_enabled: boolean | null
-          name: string | null
-          opening_hours: Json | null
-          seating_capacity: number | null
-          sensitive_data_redacted: string | null
-          slot_capacity: number | null
-          slug: string | null
-          sound_alerts_enabled: boolean | null
-          state: string | null
-          table_ordering_enabled: boolean | null
-          timezone: string | null
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "cafes_public"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
       get_cash_drawer_summary: {
         Args: { _cafe_id: string; _date?: string }
         Returns: {
@@ -2368,20 +2379,6 @@ export type Database = {
           opening_balance: number
           total_refunds: number
           total_sales: number
-        }[]
-      }
-      get_customer_analytics: {
-        Args: { p_cafe_id: string; p_end_date?: string; p_start_date?: string }
-        Returns: {
-          avg_order_value: number
-          avg_visit_frequency_days: number
-          customer_acquisition_channels: Json
-          customer_lifetime_value: number
-          loyalty_engagement_rate: number
-          new_customers: number
-          returning_customers: number
-          top_customers: Json
-          total_customers: number
         }[]
       }
       get_customer_favorites: {
@@ -2398,43 +2395,14 @@ export type Database = {
           notes: string
         }[]
       }
-      get_financial_analytics: {
-        Args: { p_cafe_id: string; p_end_date?: string; p_start_date?: string }
-        Returns: {
-          average_daily_revenue: number
-          daily_revenue_trend: Json
-          gross_margin: number
-          gross_profit: number
-          payment_methods: Json
-          period_end: string
-          period_start: string
-          refund_rate: number
-          revenue_by_category: Json
-          total_cogs: number
-          total_revenue: number
-        }[]
-      }
       get_live_ops_board: { Args: { _cafe_id: string }; Returns: Json }
       get_my_staff_stats: { Args: { _days?: number }; Returns: Json }
-      get_operational_analytics: {
-        Args: { p_cafe_id: string; p_end_date?: string; p_start_date?: string }
-        Returns: {
-          avg_order_value: number
-          avg_preparation_time_minutes: number
-          customer_retention_rate: number
-          order_cancellation_rate: number
-          peak_hours: Json
-          period_end: string
-          period_start: string
-          popular_items: Json
-          staff_efficiency: Json
-          table_turnover_rate: number
-          total_orders: number
-          total_revenue: number
-        }[]
+      get_or_create_referral_code: {
+        Args: { _user_id: string }
+        Returns: string
       }
       get_order_timer_status: {
-        Args: { order_id: string }
+        Args: { _order_id: string }
         Returns: {
           elapsed_seconds: number
           expected_seconds: number
@@ -2451,52 +2419,21 @@ export type Database = {
         Args: { _cafe_id: string; _end: string; _start: string }
         Returns: Json
       }
-      get_public_cafe_info: {
-        Args: { cafe_id: string }
-        Returns: {
-          accept_online_orders: boolean
-          accept_reservations: boolean
-          banner_url: string
-          city: string
-          country: string
-          description: string
-          id: string
-          logo_url: string
-          loyalty_enabled: boolean
-          name: string
-          opening_hours: Json
-          seating_capacity: number
-          slot_capacity: number
-          slug: string
-          state: string
-          table_ordering_enabled: boolean
-          tax_rate: number
-        }[]
-      }
-      get_realtime_metrics: {
-        Args: { p_cafe_id: string }
-        Returns: {
-          active_tables: number
-          avg_wait_time_minutes: number
-          current_hour_orders: number
-          current_hour_revenue: number
-          pending_orders: number
-          preparing_orders: number
-          today_orders: number
-          today_revenue: number
-          waiting_customers: number
-        }[]
-      }
+      get_site_url: { Args: never; Returns: string }
       get_staff_leaderboard: {
-        Args: { cafe_id: string; period_days?: number }
+        Args: { p_cafe_id: string; p_period_days?: number }
         Returns: {
           average_preparation_time_seconds: number
+          change_from_previous: number
           customer_satisfaction_rating: number
+          efficiency_score: number
           orders_processed: number
           rank: number
+          revenue_contribution_pct: number
           role: string
           staff_id: string
           staff_name: string
+          trend: string
         }[]
       }
       get_staff_performance: {
@@ -2561,11 +2498,23 @@ export type Database = {
       }
       kds_get_orders: { Args: { _token: string }; Returns: Json }
       kds_pair_device: {
-        Args: { _cafe_id: string; _code: string; _label: string; _pin: string }
+        Args: {
+          _code?: string
+          _identifier?: string
+          _label?: string
+          _pin?: string
+          _slug?: string
+        }
         Returns: Json
       }
-      kds_pair_device_v2: {
-        Args: { _code?: string; _label?: string; _pin?: string; _slug?: string }
+      kds_pair_device_v3: {
+        Args: {
+          _code?: string
+          _identifier?: string
+          _label?: string
+          _pin?: string
+          _slug?: string
+        }
         Returns: Json
       }
       kds_set_credentials: {
@@ -2590,15 +2539,6 @@ export type Database = {
         Args: { _email: string; _new_user_id: string; _phone: string }
         Returns: number
       }
-      onboard_new_cafe: {
-        Args: {
-          _city: string
-          _description: string
-          _name: string
-          _slug: string
-        }
-        Returns: string
-      }
       open_cash_drawer: {
         Args: {
           _cafe_id: string
@@ -2612,102 +2552,47 @@ export type Database = {
         Args: { _order_id: string; _user_id: string }
         Returns: boolean
       }
-      pause_order_timer: { Args: { order_id: string }; Returns: undefined }
-      place_order: {
+      pause_order_timer: { Args: { _order_id: string }; Returns: undefined }
+      place_order_and_update_loyalty: {
         Args: {
-          p_cafe_id: string
-          p_items: Json
-          p_notes?: string
-          p_payment_method?: string
-          p_table_no?: string
+          _cafe_id: string
+          _customer_name: string
+          _customer_phone: string
+          _customer_user_id: string
+          _items: Json
+          _login_session_id?: string
+          _notes: string
+          _source: string
+          _table_no: string
         }
-        Returns: string
+        Returns: Json
       }
-      place_order_and_update_loyalty:
-        | {
-            Args: {
-              _cafe_id: string
-              _customer_name: string
-              _customer_phone: string
-              _customer_user_id: string
-              _items: Json
-              _notes: string
-              _source: Database["public"]["Enums"]["order_source"]
-              _table_no: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _cafe_id: string
-              _customer_name: string
-              _customer_phone: string
-              _customer_user_id: string
-              _items: Json
-              _notes: string
-              _source: string
-              _table_no: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _cafe_id: string
-              _customer_name: string
-              _customer_phone: string
-              _customer_user_id: string
-              _items: Json
-              _login_session_id?: string
-              _notes: string
-              _source: string
-              _table_no: string
-            }
-            Returns: Json
-          }
-      process_order_refund: { Args: { _order_id: string }; Returns: Json }
       promote_waitlist_booking: {
         Args: { _booking_id: string }
         Returns: boolean
       }
-      record_payment_capture:
-        | {
-            Args: {
-              _method: string
-              _order_id: string
-              _rzp_order_id: string
-              _rzp_payment_id: string
-              _rzp_signature: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _method: string
-              _order_id: string
-              _paid_amount_paise?: number
-              _rzp_order_id: string
-              _rzp_payment_id: string
-              _rzp_signature: string
-            }
-            Returns: Json
-          }
+      record_payment_capture: {
+        Args: {
+          _method: string
+          _order_id: string
+          _paid_amount_paise?: number
+          _rzp_order_id: string
+          _rzp_payment_id: string
+          _rzp_signature: string
+        }
+        Returns: Json
+      }
       record_payment_refund: {
         Args: { _amount: number; _order_id: string; _refund_id: string }
         Returns: Json
       }
       record_staff_performance_snapshot: {
-        Args: { cafe_id: string; staff_id: string }
+        Args: { _cafe_id: string; _staff_id: string }
         Returns: Json
       }
       redeem_reward: { Args: { _reward_id: string }; Returns: Json }
-      refresh_cafe_daily_metrics: { Args: never; Returns: undefined }
-      refund_order: { Args: { _order_id: string }; Returns: undefined }
-      request_order_refund: { Args: { _order_id: string }; Returns: undefined }
-      resolve_operational_alert: {
-        Args: { _alert_id: string; _resolved_by?: string }
-        Returns: boolean
-      }
-      resume_order_timer: { Args: { order_id: string }; Returns: undefined }
+      refresh_cafe_analytics: { Args: never; Returns: undefined }
+      resume_order_timer: { Args: { _order_id: string }; Returns: undefined }
       role_on_shift_count: {
         Args: {
           _cafe_id: string
@@ -2728,13 +2613,9 @@ export type Database = {
         Returns: undefined
       }
       set_staff_break: { Args: { _on_break: boolean }; Returns: undefined }
-      simulate_payment: {
-        Args: { _order_id: string; _outcome: string }
-        Returns: Json
-      }
       start_break: { Args: never; Returns: Json }
       start_order_timer: {
-        Args: { expected_minutes?: number; order_id: string }
+        Args: { _expected_minutes?: number; _order_id: string }
         Returns: undefined
       }
       update_table_status: {
@@ -2763,6 +2644,7 @@ export type Database = {
         | "no_show"
         | "cancelled"
         | "completed"
+        | "waitlisted"
       loyalty_txn_type: "earned" | "redeemed" | "manual"
       notification_kind:
         | "new_order"
@@ -2939,6 +2821,7 @@ export const Constants = {
         "no_show",
         "cancelled",
         "completed",
+        "waitlisted",
       ],
       loyalty_txn_type: ["earned", "redeemed", "manual"],
       notification_kind: [

@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Copy, FlaskConical, Loader2, Monitor, RefreshCw, ShieldCheck } from "lucide-react";
+import { Copy, Loader2, Monitor, RefreshCw } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { clearCafePaymentModeCache } from "@/lib/cafePaymentMode";
+import { currencySymbol } from "@/lib/currency";
 import type { Tables } from "@/integrations/supabase/types";
 
 const makePairingCode = () => {
@@ -41,10 +41,6 @@ export default function OwnerSettings() {
   const [savingPin, setSavingPin] = useState(false);
   const [genCodeBusy, setGenCodeBusy] = useState(false);
   const [devices, setDevices] = useState<KdsDevice[]>([]);
-  // Payment mode
-  const [paymentMode, setPaymentMode] = useState<"test" | "live">("test");
-  const [allowSimulation, setAllowSimulation] = useState(true);
-  const [savingPayment, setSavingPayment] = useState(false);
   const kdsUrl = useMemo(() => `${window.location.origin}/#/kds`, []);
 
   useEffect(() => {
@@ -69,8 +65,6 @@ export default function OwnerSettings() {
       tax_rate: cafe.tax_rate ?? 0,
     });
     setPairingCode(cafe.kds_pairing_code ?? null);
-    setPaymentMode(cafe.razorpay_mode === "live" ? "live" : "test");
-    setAllowSimulation(cafe.allow_payment_simulation ?? true);
   }, [cafe]);
 
   // Load paired KDS devices for this cafe.
@@ -126,19 +120,6 @@ export default function OwnerSettings() {
     if (error) { toast.error(error.message); return; }
     setDevices((d) => d.filter((x) => x.id !== id));
     toast.success("Device revoked");
-  };
-
-  const savePaymentSettings = async () => {
-    if (!cafe) return;
-    setSavingPayment(true);
-    const { error } = await supabase.from("cafes").update({
-      razorpay_mode: paymentMode,
-      allow_payment_simulation: allowSimulation,
-    }).eq("id", cafe.id);
-    setSavingPayment(false);
-    if (error) { toast.error(error.message); return; }
-    clearCafePaymentModeCache(cafe.id);
-    toast.success("Payment settings updated");
   };
 
   const copy = async (text: string, what = "Copied") => {
@@ -209,7 +190,7 @@ export default function OwnerSettings() {
             />
             <p className="text-xs text-muted-foreground">
               Your 15-digit GST Identification Number. Only needed if your cafe is GST registered
-              (annual turnover above ₹20 lakhs). Adding this converts receipts into proper Tax Invoices.
+              (annual turnover above {currencySymbol("INR")}20 lakhs). Adding this converts receipts into proper Tax Invoices.
             </p>
           </div>
           <div className="space-y-2 sm:col-span-2"><Label>Address</Label><Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
@@ -241,49 +222,6 @@ export default function OwnerSettings() {
           </div>
         </div>
         <Button variant="hero" onClick={save} disabled={saving}>{saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : "Save changes"}</Button>
-      </Card>
-
-      {/* Payments */}
-      <Card className="p-6 space-y-4 max-w-2xl mt-6">
-        <div>
-          <h2 className="font-display text-xl font-bold flex items-center gap-2"><ShieldCheck className="w-5 h-5" /> Payments</h2>
-          <p className="text-sm text-muted-foreground mt-1">Switch between Razorpay test mode (no real money) and live mode.</p>
-        </div>
-        <div className="flex items-center justify-between">
-          <div>
-            <Label className="text-base">Razorpay mode</Label>
-            <p className="text-xs text-muted-foreground">Live mode requires a verified Razorpay account.</p>
-          </div>
-          <div className="inline-flex rounded-lg border border-border p-1">
-            <button
-              type="button"
-              onClick={() => setPaymentMode("test")}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-smooth ${paymentMode === "test" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}
-            >TEST</button>
-            <button
-              type="button"
-              onClick={() => setPaymentMode("live")}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-smooth ${paymentMode === "live" ? "bg-success/15 text-success" : "text-muted-foreground"}`}
-            >LIVE</button>
-          </div>
-        </div>
-        {paymentMode === "test" && (
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs flex items-start gap-2">
-            <FlaskConical className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
-            <div>
-              <p className="font-semibold text-amber-700 dark:text-amber-300">Currently in test mode</p>
-              <p className="text-muted-foreground">Customers will see a test-mode banner. No real money will move. Use simulate buttons to validate the end-to-end flow.</p>
-            </div>
-          </div>
-        )}
-        <div className="flex items-center justify-between">
-          <div>
-            <Label>Allow payment simulation</Label>
-            <p className="text-xs text-muted-foreground">Show "Simulate Success / Failure" buttons in the payment dialog (test mode only).</p>
-          </div>
-          <Switch checked={allowSimulation} onCheckedChange={setAllowSimulation} />
-        </div>
-        <Button variant="hero" onClick={savePaymentSettings} disabled={savingPayment}>{savingPayment ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : "Save payment settings"}</Button>
       </Card>
 
       {/* KDS Pairing */}

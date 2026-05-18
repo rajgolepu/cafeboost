@@ -4,6 +4,7 @@ import { placeOrder } from "@/services/orderService";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
+import { fmtMoney } from "@/lib/currency";
 import type { Database } from "@/integrations/supabase/types";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
@@ -84,7 +85,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cart: cart.map(c => ({ id: c.id, qty: c.qty })),
       });
       setCart([]);
-      toast.success(`Order placed · ₹${result.totalAmount.toFixed(2)}`);
+      toast.success(`Order placed · ${fmtMoney(result.totalAmount, cafe?.currency)}`);
       return { id: result.id, total: result.totalAmount };
     } catch (e: unknown) {
       toast.error((e as Error).message || "Could not place order");

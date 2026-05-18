@@ -28,6 +28,7 @@ dist-ssr
 .dev.vars
 
 # Editor directories and files
+.cursor/
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -45,6 +46,11 @@ dist-ssr
 *.local
 *.tmp
 *.temp
+test-results/
+supabase/snippets/
+supabase/.temp/
+supabase/migrations/0*/
+*.py
 
 # OS files
 Thumbs.db

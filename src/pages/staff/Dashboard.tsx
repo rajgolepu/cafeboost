@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChefHat, ClipboardCheck, Loader2, ShoppingBag, Users, X, Smartphone, Banknote, AlertCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ClipboardCheck, Loader2, ShoppingBag, X, Smartphone, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,21 +16,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { StaffLayout } from "@/components/StaffLayout";
 import { EtaBadge } from "@/components/EtaBadge";
-import { EtaPicker } from "@/components/EtaPicker";
 import { PayWithUpiButton } from "@/components/PayWithUpiButton";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useStaffCafe } from "@/hooks/useStaffCafe";
+import { useStaffOrders } from "@/hooks/useStaffOrders";
+import { useDebouncedCallback } from "@/lib/utils";
+import { signOut } from "@/hooks/useAuth";
+import { useQueryClient } from "@tanstack/react-query";
+import { fmtMoney } from "@/lib/currency";
 
 type Status = Database["public"]["Enums"]["order_status"];
-type OrderItem = { id: string; name: string; price: number; quantity: number };
-type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & { order_items: OrderItem[]; collector_name?: string | null; payment_method?: string | null };
-
-const SELECT = "*, order_items(id, name, price, quantity)";
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & { order_items: { id: string; name: string; price: number; quantity: number }[]; collector_name?: string | null; payment_method?: string | null };
 
 /** What each role sees in their queue. */
-const visibleByRole: Record<"chef" | "runner", Status[]> = {
-  chef:   ["accepted", "preparing"],
+const visibleByRole: Record<string, Status[]> = {
   runner: ["placed", "ready"],
 };
 
@@ -41,78 +42,50 @@ function pillClass(status: Status) {
 }
 
 export default function StaffDashboard() {
+  const queryClient = useQueryClient();
   const { cafe, assignment, loading: staffLoading } = useStaffCafe();
-  const [orders, setOrders] = useState<OrderRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const role = (assignment?.role ?? "") as "chef" | "runner" | "";
-  const presets = cafe?.eta_presets?.length ? cafe.eta_presets : [5, 10, 15, 20, 30];
+  const role = (assignment?.role ?? "") as string;
+  const [forceReady, setForceReady] = useState(false);
+
+  // Safety timeout — prevent infinite spinner if useStaffCafe stalls
+  useEffect(() => {
+    if (!staffLoading) return;
+    const t = setTimeout(() => setForceReady(true), 5000);
+    return () => clearTimeout(t);
+  }, [staffLoading]);
 
   // Staff receives orders only when: active + has an open shift + not on break
   const isCheckedIn = assignment?.status === "active" && assignment?.has_open_shift && !assignment?.on_break;
 
+  const { data: orders = [], isLoading: ordersLoading } = useStaffOrders(cafe?.id, isCheckedIn);
+
+  const invalidate = useDebouncedCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["staff-orders", cafe?.id] });
+  }, 500);
+
   useEffect(() => {
     if (!cafe) return;
-    let cancelled = false;
-    setLoading(true);
-
-    // Safety timeout: if assignment never loads (e.g. orphan auth session
-    // after cafe_staff deletion), force the loading state to end after 5s.
-    const safetyTimeout = setTimeout(() => {
-      if (!cancelled) setLoading(false);
-    }, 5000);
-
-    const fetchOrders = async () => {
-      // Only fetch orders if staff is checked in and not on break
-      if (!isCheckedIn) {
-        setOrders([]);
-        setLoading(false);
-        return;
-      }
-      const { data } = await supabase.from("orders").select(SELECT).eq("cafe_id", cafe.id)
-        .not("payment_method", "is", null)
-        .in("status", ["placed", "accepted", "preparing", "ready"])
-        .order("created_at", { ascending: false }).limit(150);
-      
-      if (!cancelled && data) {
-        // Resolve collector names manually to avoid schema cache join errors
-        const collectorIds = Array.from(new Set(data?.map(o => o.paid_collected_by).filter(Boolean) as string[]));
-        const collectorMap: Record<string, string> = {};
-        if (collectorIds.length > 0) {
-          const { data: profiles } = await supabase.from("profiles").select("user_id, full_name").in("user_id", collectorIds);
-          profiles?.forEach(p => collectorMap[p.user_id] = p.full_name || "Staff");
-        }
-
-        setOrders(((data as unknown as OrderRow[]) ?? []).map((o) => ({
-          ...o,
-          order_items: o.order_items ?? [],
-          collector_name: collectorMap[o.paid_collected_by] || null
-        })));
-      }
-    };
-
-    void fetchOrders().finally(() => { clearTimeout(safetyTimeout); if (!cancelled) setLoading(false); });
-
-    if (channelRef.current) void supabase.removeChannel(channelRef.current);
+    
     const ch = supabase.channel(`staff-orders:${cafe.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, () => void fetchOrders())
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, () => invalidate())
       .subscribe();
     channelRef.current = ch;
 
-    // Refresh every 15s as a realtime safety net + tick age displays.
-    const tick = setInterval(() => void fetchOrders(), 15_000);
-    return () => { cancelled = true; clearInterval(tick); if (channelRef.current) void supabase.removeChannel(channelRef.current); };
-  }, [cafe, isCheckedIn]);
+    return () => { if (channelRef.current) void supabase.removeChannel(channelRef.current); };
+  }, [cafe, invalidate]);
 
   const visible = useMemo(() => {
     const allowed = role ? visibleByRole[role] : [];
-    return orders.filter((o) => allowed.includes(o.status));
+    return (orders as OrderRow[]).filter((o) => allowed.includes(o.status));
   }, [orders, role]);
 
   const advance = async (order: OrderRow, next: Status) => {
     const { error } = await supabase.rpc("advance_order_workflow", { _order_id: order.id, _next_status: next });
     if (error) toast.error(error.message); else toast.success(`Order → ${next}`);
+    invalidate();
   };
   const cancel = async (id: string) => {
     setCancelDialog({ open: true, orderId: id });
@@ -123,11 +96,12 @@ export default function StaffDashboard() {
     const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: cancelDialog.orderId });
     if (error) toast.error(error.message); else toast.success("Order cancelled");
     setCancelDialog({ open: false, orderId: null });
+    invalidate();
   };
 
-  if (staffLoading || loading) return <StaffLayout title="Orders"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></StaffLayout>;
+  if ((staffLoading && !forceReady) || (ordersLoading && !orders.length)) return <StaffLayout title="Orders"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></StaffLayout>;
 
-  // If auth is valid but no cafe assignment (orphan session after cafe_staff deletion), show empty state
+  // If auth is valid but no cafe assignment, show empty state
   if (!assignment) {
     return (
       <StaffLayout title="Orders" subtitle="Not assigned to any cafe">
@@ -167,7 +141,7 @@ export default function StaffDashboard() {
           <p className="text-xs text-muted-foreground mt-0.5">{new Date(o.created_at).toLocaleTimeString()}</p>
           {o.notes && <p className="text-xs text-muted-foreground mt-1 font-medium bg-muted/50 p-1.5 rounded border border-border/50">📝 {o.notes}</p>}
         <div className="flex flex-col items-end gap-1">
-          <p className="text-sm font-bold">₹{Number(o.total_amount).toFixed(2)}</p>
+          <p className="text-sm font-bold">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>
           <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
             o.payment_status === 'paid' 
               ? "bg-success/15 text-success"
@@ -182,66 +156,46 @@ export default function StaffDashboard() {
         </div>
       </div>
       <div className="pt-2 border-t border-border space-y-1">
-        {o.order_items.map((item) => (
+        {(o.order_items || []).map((item) => (
           <div key={item.id} className="flex justify-between text-xs">
             <span className="text-muted-foreground">{item.quantity}× {item.name}</span>
-            <span>{Number(item.price * item.quantity).toFixed(2)}</span>
+            <span>{fmtMoney(item.price * item.quantity, cafe?.currency)}</span>
           </div>
         ))}
       </div>
 
       <div className="flex gap-2 justify-end flex-wrap">
-        {/* Chef actions */}
-        {role === "chef" && (
-          <>
-            {["accepted", "preparing"].includes(o.status) && (
-              <EtaPicker orderId={o.id} presets={presets} currentMinutes={o.wait_eta_minutes ?? undefined} />
-            )}
-            {o.status === "accepted" && (
-              <Button variant="hero" size="sm" onClick={() => advance(o, "preparing")}><ChefHat className="w-3 h-3 mr-1" /> Start prep</Button>
-            )}
-            {o.status === "preparing" && (
-              <Button variant="hero" size="sm" onClick={() => advance(o, "ready")}><ChefHat className="w-3 h-3 mr-1" /> Mark ready</Button>
-            )}
-          </>
+        <Button variant="ghost" size="sm" onClick={() => cancel(o.id)}><X className="w-3 h-3 mr-1" /> Cancel</Button>
+        {o.status === "placed" && (
+          <Button variant="hero" size="sm" onClick={() => advance(o, "accepted")}><ClipboardCheck className="w-3 h-3 mr-1" /> Accept &amp; send to kitchen</Button>
         )}
-
-        {/* Runner actions */}
-        {role === "runner" && (
-          <>
-            <Button variant="ghost" size="sm" onClick={() => cancel(o.id)}><X className="w-3 h-3 mr-1" /> Cancel</Button>
-            {o.status === "placed" && (
-              <Button variant="hero" size="sm" onClick={() => advance(o, "accepted")}><ClipboardCheck className="w-3 h-3 mr-1" /> Accept &amp; send to kitchen</Button>
-            )}
-            {o.payment_status === "pending" && cafe && (
-              <PayWithUpiButton
-                orderId={o.id}
-                cafeId={cafe.id}
-                cafeName={cafe.name}
-                customerName={o.customer_name}
-                customerPhone={o.customer_phone}
-                amount={Number(o.total_amount)}
-                size="sm"
-                variant="hero"
-                runnerMode={true}
-                label="Collect Payment"
-                onPaid={() => {
-                   // Refresh locally if needed, but the realtime channel will catch it
-                }}
-              />
-            )}
-            {o.status === "ready" && (
-              <Button 
-                variant="hero" 
-                size="sm" 
-                onClick={() => advance(o, "completed")}
-                disabled={o.payment_status !== "paid"}
-                title={o.payment_status !== "paid" ? "Collect payment before completing" : ""}
-              >
-                <ClipboardCheck className="w-3 h-3 mr-1" /> Complete
-              </Button>
-            )}
-          </>
+        {o.payment_status === "pending" && cafe && (
+          <PayWithUpiButton
+            orderId={o.id}
+            cafeId={cafe.id}
+            cafeName={cafe.name}
+            customerName={o.customer_name}
+            customerPhone={o.customer_phone}
+            amount={Number(o.total_amount)}
+            size="sm"
+            variant="hero"
+            runnerMode={true}
+            label="Collect Payment"
+            onPaid={() => {
+               invalidate();
+            }}
+          />
+        )}
+        {o.status === "ready" && (
+          <Button
+            variant="hero"
+            size="sm"
+            onClick={() => advance(o, "completed")}
+            disabled={o.payment_status !== "paid"}
+            title={o.payment_status !== "paid" ? "Collect payment before completing" : ""}
+          >
+            <ClipboardCheck className="w-3 h-3 mr-1" /> Complete
+          </Button>
         )}
       </div>
     </Card>
@@ -282,7 +236,6 @@ export default function StaffDashboard() {
             return (
               <section key={stage}>
                 <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
-                  {stage === "served" && <Smartphone className="w-3.5 h-3.5" />}
                   {labels[stage]} · {list.length}
                 </h2>
                 <div className="grid gap-3 md:grid-cols-2">{list.map(renderOrder)}</div>

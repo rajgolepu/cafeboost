@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, Activity, Monitor, Table,
 } from "lucide-react";
@@ -27,6 +27,7 @@ export function OwnerLayout({
 }: { children: ReactNode; title: string; subtitle?: string; action?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { profile } = useAuth();
   const { cafe } = useOwnerCafe();
 
@@ -123,7 +124,11 @@ export function OwnerLayout({
             {action}
           </div>
         </header>
-        <main className="p-4 sm:p-8 max-w-7xl">{children}</main>
+        <main className="p-4 sm:p-8 max-w-7xl">
+          <div key={location.pathname} className="animate-page-enter">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

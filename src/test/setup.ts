@@ -27,7 +27,7 @@ if (!globalThis.crypto.randomUUID) {
 // Mock import.meta.env for tests
 if (!(import.meta as unknown as { env: Record<string, string> }).env) {
   (import.meta as unknown as { env: Record<string, string> }).env = {
-    VITE_SUPABASE_URL: "http://localhost:5433",
+    VITE_SUPABASE_URL: "http://127.0.0.1:54321",
     VITE_SUPABASE_PUBLISHABLE_KEY: "test-key",
     VITE_ENVIRONMENT: "test",
   };

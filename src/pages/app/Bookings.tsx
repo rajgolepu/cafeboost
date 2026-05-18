@@ -17,7 +17,7 @@ type Booking = {
   status: 'pending' | 'confirmed' | 'checked_in' | 'no_show' | 'cancelled' | 'completed';
   notes: string | null;
   table_no: string | null;
-  cafe: { name: string; address: string | null };
+  cafe: { name: string; address: string | null; slug: string };
 };
 
 export default function CustomerBookings() {
@@ -34,7 +34,7 @@ export default function CustomerBookings() {
     const fetchBookings = async () => {
       const { data, error } = await supabase
         .from("bookings")
-        .select("*, cafe:cafes(name, address)")
+        .select("*, cafe:cafes(name, address, slug)")
         .eq("customer_user_id", user.id)
         .order("booking_date", { ascending: false });
 
@@ -111,7 +111,7 @@ export default function CustomerBookings() {
                 </div>
                 
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/cafe/${b.cafe_id}`)}>
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/cafe/${b.cafe.slug}`)}>
                     View Cafe
                   </Button>
                 </div>

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { IndianRupee, ShoppingBag, TrendingUp, Users, ArrowRight, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, TrendingDown, Minus, DollarSign, Zap, Award, RefreshCw } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
-import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { Progress } from "@/components/ui/progress";
+import { currencySymbol } from "@/lib/currency";
 
 type Range = "7d" | "30d" | "90d";
 
@@ -135,7 +136,6 @@ export default function Dashboard() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [rpcData, setRpcData] = useState<Record<string, unknown> | null>(null);
   const navigate = useNavigate();
-  const { toast } = useToast();
   const currency = cafe?.currency ?? "INR";
 
   useEffect(() => { document.title = "Dashboard — CafeBoost"; }, []);
@@ -153,7 +153,7 @@ export default function Dashboard() {
 
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     if (!cafe) return;
     setLoadingStats(true);
     
@@ -163,27 +163,19 @@ export default function Dashboard() {
         _start: startDate,
         _end: endDate,
       });
-      if (error) { 
-        console.error("[Dashboard] analytics error:", error); 
-        toast({
-          variant: "destructive",
-          title: "Analytics Error",
-          description: "Failed to load dashboard data. Please try again later.",
-        });
-      } else { 
-        setRpcData(data); 
+      if (error) {
+        console.error("[Dashboard] analytics error:", error);
+        toast.error("Failed to load dashboard data. Please try again later.");
+      } else {
+        setRpcData(data);
       }
     } catch (err) {
       console.error("[Dashboard] unexpected error fetching analytics:", err);
-      toast({
-        variant: "destructive",
-        title: "Unexpected Error",
-        description: "An unexpected error occurred while loading analytics.",
-      });
+      toast.error("An unexpected error occurred while loading analytics.");
     } finally {
       setLoadingStats(false);
     }
-  };
+  }, [cafe, startDate, endDate]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -203,7 +195,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     void fetchAnalytics();
-  }, [cafe, startDate, endDate]);
+  }, [fetchAnalytics]);
 
   const k = (rpcData?.kpis as Record<string, unknown>) ?? {};
   const series: SeriesEntry[] = ((rpcData?.series as unknown[]) ?? []).map((s: Record<string, unknown>) => ({
@@ -304,7 +296,7 @@ export default function Dashboard() {
                   </defs>
                   <CartesianGrid stroke={BORDER} strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} />
-                  <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} tickFormatter={(v) => `${currencySymbol(currency)}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} />
                   <Tooltip content={<RevTooltip />} />
                   <Area yAxisId="revenue" type="monotone" dataKey="revenue" stroke={ACCENT} fill="url(#revG)" strokeWidth={2.5} dot={false} />
@@ -397,7 +389,7 @@ export default function Dashboard() {
                   </defs>
                   <CartesianGrid stroke={BORDER} strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="day_name" tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <YAxis tick={{ fontSize: 11 }} stroke={MUTED} tickLine={false} axisLine={false} tickFormatter={(v) => `${currencySymbol(currency)}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 12 }}
                     formatter={(v: number) => fmtCurrency(v, currency)} />
                   <Bar dataKey="revenue" fill="url(#dowG)" radius={[6, 6, 0, 0]} maxBarSize={48} />

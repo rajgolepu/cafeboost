@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
@@ -21,6 +21,7 @@ export function CustomerLayout({
   const { user, profile } = useAuth();
   const cafe = useActiveCafe();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const onLogout = async () => { await signOut(); navigate("/discover"); };
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
@@ -74,7 +75,9 @@ export function CustomerLayout({
             {action}
           </div>
         )}
-        {children}
+        <div key={location.pathname} className="animate-page-enter">
+          {children}
+        </div>
       </div>
 
       <nav className="fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border lg:hidden safe-bottom">

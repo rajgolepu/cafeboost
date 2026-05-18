@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
@@ -21,10 +21,13 @@ import { toast } from "sonner";
 import { setActiveCafe } from "@/lib/cafeContext";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import type { Database } from "@/integrations/supabase/types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebouncedCallback } from "@/lib/utils";
+import { currencySymbol, fmtMoney } from "@/lib/currency";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type Order = OrderRow & {
-  cafe?: { name: string };
+  cafe?: { name: string; currency: string };
   order_items?: OrderItem[];
   refund_workflow_status?: 'none' | 'requested' | 'refunded' | 'rejected';
   refund_rejection_reason?: string | null;
@@ -112,41 +115,33 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
 }
 
 export default function CustomerOrders() {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { add } = useCart();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [items, setItems] = useState<Record<string, OrderItem[]>>({});
-  const [loading, setLoading] = useState(true);
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
   const [refundDialog, setRefundDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
   const navigate = useNavigate();
 
-  const fetchAll = useCallback(async () => {
-    if (!user) return;
-    const { data } = await supabase.from("orders")
-      .select("*, cafe:cafes(name), order_items(*)")
-      .eq("customer_user_id", user.id)
-      .order("created_at", { ascending: false }).limit(50);
-    if (data) {
-      setOrders(data as unknown as Order[]);
-      const map: Record<string, OrderItem[]> = {};
-      (data as unknown as (Order & { order_items: OrderItem[] })[]).forEach((o) => map[o.id] = o.order_items || []);
-      setItems(map);
-    }
-    setLoading(false);
-  }, [user]);
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["customer-orders", user?.id],
+    queryFn: async () => {
+      if (!user) return [];
+      const { data, error } = await supabase.from("orders")
+        .select("*, cafe:cafes(name, currency), order_items(*)")
+        .eq("customer_user_id", user.id)
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return (data as unknown as Order[]) || [];
+    },
+    enabled: !!user,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
+  });
 
-  useEffect(() => {
-    if (!user) { setLoading(false); return; }
-    void fetchAll();
-    const sub = supabase.channel(`customer_orders:${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `customer_user_id=eq.${user.id}` }, () => {
-        void fetchAll();
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(sub); };
-  }, [user, fetchAll]);
+  const invalidate = useDebouncedCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["customer-orders", user?.id] });
+  }, 500);
 
   const cancelByCustomer = async (id: string) => {
     setCancelDialog({ open: true, orderId: id });
@@ -156,7 +151,10 @@ export default function CustomerOrders() {
     if (!cancelDialog.orderId) return;
     const { error } = await supabase.rpc("cancel_order_by_customer", { _order_id: cancelDialog.orderId });
     if (error) toast.error(error.message);
-    else toast.success("Request sent");
+    else {
+      toast.success("Request sent");
+      invalidate();
+    }
     setCancelDialog({ open: false, orderId: null });
   };
 
@@ -171,7 +169,10 @@ export default function CustomerOrders() {
     if (error) toast.error(error.message);
     else if (data && !(data as RefundResponse).success) {
       toast.error((data as RefundResponse).error || "Unknown error");
-    } else toast.success("Refund request sent");
+    } else {
+      toast.success("Refund request sent");
+      invalidate();
+    }
     setRefundDialog({ open: false, orderId: null });
   };
 
@@ -182,7 +183,7 @@ export default function CustomerOrders() {
       if (cafeError || !cafe) throw new Error("Cafe not found");
 
       // Get order items
-      const orderItems = items[o.id] || [];
+      const orderItems = o.order_items || [];
       if (orderItems.length === 0) {
         toast.error("No items to reorder");
         return;
@@ -213,9 +214,9 @@ export default function CustomerOrders() {
     }
   };
 
-  if (loading) return <CustomerLayout title="My Orders"><div className="grid place-items-center h-64"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></CustomerLayout>;
+  if (isLoading && !orders.length) return <CustomerLayout title="My Orders"><div className="grid place-items-center h-64"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></CustomerLayout>;
 
-  // Guest: show prompt to sign in (check before loading to avoid infinite loading state)
+  // Guest: show prompt to sign in
   if (!user) {
     return (
       <CustomerLayout title="My Orders">
@@ -267,7 +268,7 @@ export default function CustomerOrders() {
                   )}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold text-accent">₹{Number(o.total_amount).toFixed(2)}</p>
+                  <p className="text-sm font-bold text-accent">{fmtMoney(o.total_amount, o.cafe?.currency)}</p>
                   <span className={`text-xs font-bold px-2 py-1 rounded ${
                     isPaid ? 'bg-success/10 text-success' : (o.status === 'cancelled' ? 'bg-muted text-muted-foreground' : 'bg-amber-500/10 text-amber-600')
                   }`}>
@@ -335,10 +336,10 @@ export default function CustomerOrders() {
               )}
 
               <div className="space-y-1 mb-4 border-t border-border/50 pt-3">
-                {(items[o.id] || []).map(item => (
+                {(o.order_items || []).map(item => (
                   <div key={item.id} className="flex justify-between text-xs text-muted-foreground">
                     <span>{item.quantity}× {item.name}</span>
-                    <span>₹{(item.price * item.quantity).toFixed(2)}</span>
+                    <span>{fmtMoney(item.price * item.quantity, o.cafe?.currency)}</span>
                   </div>
                 ))}
               </div>
@@ -346,7 +347,7 @@ export default function CustomerOrders() {
               <div className="flex gap-2 flex-wrap">
                 {!isPaid && o.status !== 'cancelled' && (
                   <Button variant="hero" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
-                    <Smartphone className="w-3 h-3" /> Pay ₹{Number(o.total_amount).toFixed(2)}
+                    <Smartphone className="w-3 h-3" /> Pay {fmtMoney(o.total_amount, o.cafe?.currency)}
                   </Button>
                 )}
                 {!o.cancellation_requested && o.status !== "cancelled" && ["placed", "accepted"].includes(o.status) && (
@@ -376,7 +377,7 @@ export default function CustomerOrders() {
           amount={paymentOrder.total_amount}
           customerName={paymentOrder.customer_name}
           customerPhone={paymentOrder.customer_phone}
-          onPaid={() => { setPaymentOrder(null); void fetchAll(); }}
+          onPaid={() => { setPaymentOrder(null); invalidate(); }}
         />
       )}
 
