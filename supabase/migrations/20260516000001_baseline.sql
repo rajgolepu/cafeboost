@@ -397,8 +397,8 @@ COMMENT ON POLICY profiles_self_insert ON public.profiles IS 'Who: self. Why: Tr
 -- ============================================================
 
 CREATE POLICY user_roles_self_select ON public.user_roles FOR SELECT
-  USING ((select auth.uid()) = user_id OR public.has_role((select auth.uid()), 'owner'));
-COMMENT ON POLICY user_roles_self_select ON public.user_roles IS 'Who: self or owner. Why: Users need to know their own roles. When: UID match or has owner role.';
+  USING ((select auth.uid()) = user_id);
+COMMENT ON POLICY user_roles_self_select ON public.user_roles IS 'Who: self. Why: Users need to know their own roles. When: UID matches user_id.';
 
 
 COMMIT;

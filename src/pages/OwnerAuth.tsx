@@ -96,7 +96,7 @@ export default function OwnerAuth() {
         }
 
         // Step A: Sign up
-        const { error: signupErr } = await supabase.auth.signUp({
+        const { data: signupData, error: signupErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -104,32 +104,47 @@ export default function OwnerAuth() {
           },
         });
 
-        if (signupErr) {
+        if (signupErr && signupErr.message !== "User already registered") {
           setError(signupErr.message);
           setLoading(false);
           return;
         }
 
-        // Step B: Sign in immediately (to ensure we have a session)
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
+        // Step B: Sign in (to ensure we have a session, regardless of if they just signed up or already existed)
+        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
 
         if (signInErr) {
-          setError("Account created! Please sign in to continue.");
-          setMode("signin");
+          setError(signInErr.message);
           setLoading(false);
           return;
         }
 
-        // Step C: Create cafe (we now have a valid session)
+        const userId = signInData.user?.id;
+        if (!userId) throw new Error("No user ID found");
+
+        // Step C: Check if cafe already exists for this owner
+        const { data: existingCafe } = await supabase
+          .from("cafes")
+          .select("id")
+          .eq("owner_user_id", userId)
+          .maybeSingle();
+
+        if (existingCafe) {
+          toast.success("Welcome back! Your cafe is ready.");
+          navigate("/dashboard", { replace: true });
+          return;
+        }
+
+        // Step D: Create cafe
         const { error: cafeErr } = await supabase.from("cafes").insert({
           name: cafeName.trim(),
           slug: slugify(cafeSlug.trim()),
           city: cafeCity.trim() || null,
           description: cafeDescription.trim() || null,
-          owner_user_id: (await supabase.auth.getSession()).data.session?.user.id,
+          owner_user_id: userId,
           onboarding_completed: true,
           accept_online_orders: true,
           accept_reservations: true,
@@ -137,7 +152,12 @@ export default function OwnerAuth() {
         });
 
         if (cafeErr) {
-          setError("Account created! Sign in and create your cafe from the dashboard.");
+          console.error("[CafeCreation]", cafeErr);
+          if (cafeErr.code === "23505") {
+            setError("This cafe slug is already taken. Please try another one.");
+          } else {
+            setError("Account created! Please try creating your cafe again or contact support.");
+          }
           setLoading(false);
           return;
         }

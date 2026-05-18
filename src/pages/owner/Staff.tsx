@@ -101,7 +101,8 @@ export default function OwnerStaff() {
 
   const totals = perf.reduce((acc, p) => ({
     orders: acc.orders + p.orders_accepted + p.orders_prepared + p.orders_served + p.orders_completed,
-    revenue: acc.revenue + Number(p.revenue_touched), hours: acc.hours + Number(p.hours_worked),
+    revenue: acc.revenue + Number(p.revenue_touched || 0), 
+    hours: acc.hours + Number(p.hours_worked || 0),
   }), { orders: 0, revenue: 0, hours: 0 });
 
   const shiftGroups = groupByDate(shifts);
@@ -179,8 +180,8 @@ export default function OwnerStaff() {
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
                         <div><p className="text-xl font-display font-bold">{total}</p><p className="text-[10px] uppercase text-muted-foreground">actions</p></div>
-                        <div><p className="text-xl font-display font-bold">{fmtMoney(p.revenue_touched, cafe?.currency)}</p><p className="text-[10px] uppercase text-muted-foreground">revenue</p></div>
-                        <div><p className="text-xl font-display font-bold">{Number(p.hours_worked).toFixed(1)}h</p><p className="text-[10px] uppercase text-muted-foreground">worked</p></div>
+                        <div><p className="text-xl font-display font-bold">{fmtMoney(p.revenue_touched || 0, cafe?.currency)}</p><p className="text-[10px] uppercase text-muted-foreground">revenue</p></div>
+                        <div><p className="text-xl font-display font-bold">{Number(p.hours_worked || 0).toFixed(1)}h</p><p className="text-[10px] uppercase text-muted-foreground">worked</p></div>
                         <div><p className="text-xl font-display font-bold">{fmtMin(p.avg_prep_seconds || p.avg_serve_seconds)}</p><p className="text-[10px] uppercase text-muted-foreground">avg time</p></div>
                       </div>
                       <div className="grid grid-cols-4 gap-2 mt-3 text-[11px] text-muted-foreground">
