@@ -217,6 +217,8 @@ BEGIN
         AND o.created_at >= _start), 0) AS revenue_touched,
       COALESCE((SELECT AVG(EXTRACT(EPOCH FROM (ready_at - preparing_at))) FROM public.orders
         WHERE cafe_id = _cafe_id AND prepared_by = cs.user_id AND ready_at >= _start AND preparing_at IS NOT NULL), 0)::INT AS avg_prep_seconds,
+      COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(clock_out_at, now()) - clock_in_at)) - total_break_seconds) / 3600.0
+        FROM public.staff_shifts WHERE cafe_id = _cafe_id AND user_id = cs.user_id AND clock_in_at >= _start), 0) AS hours_worked,
       EXISTS(SELECT 1 FROM public.staff_shifts WHERE cafe_id = _cafe_id AND user_id = cs.user_id AND clock_out_at IS NULL) AS on_shift
     FROM public.cafe_staff cs LEFT JOIN public.profiles p ON p.user_id = cs.user_id
     WHERE cs.cafe_id = _cafe_id AND cs.status = 'active'
