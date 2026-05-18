@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useStaffCafe } from "@/hooks/useStaffCafe";
 import { signOut } from "@/hooks/useAuth";
+import { fmtMoney } from "@/lib/currency";
 
 type Stats = {
   orders_accepted: number; orders_prepared: number; orders_served: number; orders_completed: number;
@@ -78,7 +79,7 @@ export default function StaffMe() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-4">
         <Card className="p-5"><Clock className="w-5 h-5 text-muted-foreground mb-2" /><p className="text-3xl font-display font-bold">{fmtHrs(stats.hours_worked)}</p><p className="text-xs text-muted-foreground mt-1">Hours worked</p></Card>
-        <Card className="p-5"><p className="text-3xl font-display font-bold">₹{Number(stats.revenue_touched).toFixed(0)}</p><p className="text-xs text-muted-foreground mt-1">Revenue touched</p></Card>
+        <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMoney(stats.revenue_touched, cafe?.currency)}</p><p className="text-xs text-muted-foreground mt-1">Revenue touched</p></Card>
         <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMin(stats.avg_prep_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg prep time</p></Card>
         <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMin(stats.avg_serve_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg serve time</p></Card>
       </div>

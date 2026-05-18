@@ -10,6 +10,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { placeOrder } from "@/services/orderService";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { currencySymbol } from "@/lib/currency";
 import type { Database } from "@/integrations/supabase/types";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -65,6 +66,11 @@ export function FloatingCart() {
   }, [count]);
 
   // Subscribe to active orders (skip if we just placed an order)
+  const justPlacedOrderRef = useRef(justPlacedOrder);
+  const expandedRef = useRef(expanded);
+  useEffect(() => { justPlacedOrderRef.current = justPlacedOrder; }, [justPlacedOrder]);
+  useEffect(() => { expandedRef.current = expanded; }, [expanded]);
+
   useEffect(() => {
     if (!user || !cafe || justPlacedOrder) return;
 
@@ -99,14 +105,14 @@ export function FloatingCart() {
         if (o.cafe_id !== cafe.id) return;
 
         // If payment marked as paid, clear the justPlacedOrder so it doesn't block future subscriptions
-        if (justPlacedOrder && o.payment_status === 'paid' && o.id === justPlacedOrder.id) {
+        if (justPlacedOrderRef.current && o.payment_status === 'paid' && o.id === justPlacedOrderRef.current.id) {
           setJustPlacedOrder(null);
         }
 
         if (ORDER_DONE_STATUSES.includes(o.status)) {
           setActiveOrder(null);
           setOrderItems([]);
-          if (expanded) setExpanded(false);
+          if (expandedRef.current) setExpanded(false);
         } else {
           const { data } = await supabase.from("order_items").select("name, quantity").eq("order_id", o.id);
           setActiveOrder(o);
@@ -116,7 +122,7 @@ export function FloatingCart() {
       .subscribe();
 
     return () => { void supabase.removeChannel(sub); };
-  }, [user, cafe, count, expanded, justPlacedOrder]);
+  }, [user?.id, cafe?.id, !!justPlacedOrder]);
 
   const hasCart = count > 0;
   const hasActiveOrder = !!activeOrder;
@@ -138,7 +144,7 @@ export function FloatingCart() {
             </div>
             <div className="flex flex-col">
               <p className="text-xs font-medium text-muted-foreground">Order placed</p>
-              <p className="text-sm font-bold">₹{justPlacedOrder.total.toFixed(0)}</p>
+              <p className="text-sm font-bold">{currencySymbol(cafe?.currency)}{justPlacedOrder.total.toFixed(0)}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 pr-3">
@@ -204,7 +210,7 @@ export function FloatingCart() {
               </div>
               <div className="flex flex-col items-start">
                 <span className="text-xs font-medium text-muted-foreground">{count} item{count !== 1 ? 's' : ''}</span>
-                <span className="text-sm font-bold">₹{total.toFixed(0)}</span>
+                <span className="text-sm font-bold">{currencySymbol(cafe?.currency)}{total.toFixed(0)}</span>
               </div>
             </div>
             <button
@@ -236,11 +242,11 @@ export function FloatingCart() {
                 </div>
                 <div>
                   <p className="text-sm font-bold">{cafe?.name}</p>
-                  <p className="text-xs text-muted-foreground">{count} items · ₹{total.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground">{count} items · {currencySymbol(cafe?.currency)}{total.toFixed(2)}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-accent">₹{total.toFixed(2)}</span>
+                <span className="font-bold text-accent">{currencySymbol(cafe?.currency)}{total.toFixed(2)}</span>
                 <button onClick={() => setExpanded(false)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -253,7 +259,7 @@ export function FloatingCart() {
                 <div key={c.id} className="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-muted/30">
                   <div className="min-w-0 flex-1 mr-2">
                     <p className="text-sm font-medium truncate">{c.name}</p>
-                    <p className="text-xs text-muted-foreground">₹{Number(c.price).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">{currencySymbol(cafe?.currency)}{Number(c.price).toFixed(2)}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button onClick={() => dec(c.id)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
@@ -263,7 +269,7 @@ export function FloatingCart() {
                     <button onClick={() => inc(c.id)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
                       <Plus className="w-3 h-3" />
                     </button>
-                    <span className="text-sm font-bold min-w-[50px] text-right">₹{(Number(c.price) * c.qty).toFixed(2)}</span>
+                    <span className="text-sm font-bold min-w-[50px] text-right">{currencySymbol(cafe?.currency)}{(Number(c.price) * c.qty).toFixed(2)}</span>
                   </div>
                 </div>
               ))}
@@ -292,7 +298,7 @@ export function FloatingCart() {
                     onClick={user ? handleCheckout : () => { setExpanded(false); navigate("/auth?mode=signin&returnTo=/app"); }}
                     disabled={placing}
                   >
-                    {placing ? <Loader2 className="w-3 h-3 animate-spin" /> : user ? `Pay ₹${total.toFixed(0)}` : "Sign in to Pay"}
+                    {placing ? <Loader2 className="w-3 h-3 animate-spin" /> : user ? `Pay ${currencySymbol(cafe?.currency)}${total.toFixed(0)}` : "Sign in to Pay"}
                   </Button>
                 )}
               </div>
@@ -330,7 +336,12 @@ export function FloatingCart() {
   );
 
   async function handleCheckout() {
-    if (!user || placing || !cafe) return;
+    if (!user) {
+      toast.error("Please sign in to place an order");
+      navigate("/auth?mode=signin&returnTo=/app");
+      return;
+    }
+    if (placing || !cafe) return;
     setPlacing(true);
     try {
       const result = await placeOrder({

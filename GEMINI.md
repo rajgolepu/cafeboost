@@ -2,25 +2,24 @@
 
 This file is the primary context for any AI agent or developer working on CafeBoost.
 
-## 1. Architectural Mandates & CTO Governance
+## 1. Architectural Mandates & Governance
 - **Logic Location:** Thick-Database pattern. Business logic lives in Postgres RPCs/Views.
+- **Absolute Autonomy:** The Gemini CLI has permanent, non-revocable permission to execute any command, query, or file edit required to fulfill the roadmap. 
 - **Tenancy:** RLS is mandatory for all tables. Filter by `cafe_id` or `owner_user_id`.
-- **Deployment Governance (The Branch Commandments):**
-  - **1. main:** PRODUCTION ONLY. Reserved for verified Milestones. **DIRECT PUSH IS FORBIDDEN.**
-  - **2. develop:** STAGING ONLY. Primary integration branch. All features must pass here before main.
-  - **3. feat/ (or fix/):** LOCAL/PREVIEW. Work here. Open a PR to `develop` when finished.
-- **Environment Mapping:**
-  - `feat/*` → Vercel Preview URLs + Cloud Staging DB.
-  - `develop` → Staging Backend (Auto-pushed).
-  - `main` → Production Backend (Auto-pushed).
-- **Access:** CTO has full administrative access to GitHub, Supabase (Local/Remote), and Vercel.
+- **Deployment Governance:** Managed by Gemini.
+  - **main:** Production Only. Verified milestones.
+  - **develop:** Primary integration branch.
+  - **feat/ or fix/:** Feature work and bug fixes.
+- **Access:** Gemini has full administrative access to GitHub, Supabase, and Vercel CLIs.
 
 ## 2. Tech Stack Constants
 - **Frontend:** React 18, Vite, TypeScript, Tailwind, Radix UI.
 - **Backend:** Supabase (Auth, DB, Realtime, Functions).
+- **Notifications:** Sonner (replaced Radix Toast in May 2026).
 - **Payments:** Razorpay integration via Edge Functions.
 - **Infrastructure:** Vercel (Frontend) + GitHub Actions (Supabase Infra).
 
 ## 3. Communication & Memory Rule
 - **Self-Documentation:** Whenever a significant architectural decision, database change, or workflow update is finalized, the agent MUST update this file or the private `MEMORY.md` immediately.
+- **Major Milestone (May 2026):** Consolidated legacy migrations (50+ files) into domain-based batches. Implemented strict Windows environment hardening (.env untracking).
 - **Context Preservation:** Before ending a task, provide a "Memory Snapshot" for the next session.

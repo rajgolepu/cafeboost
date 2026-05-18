@@ -10,6 +10,7 @@ import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { menuItemSchema } from "@/lib/validation";
+import { fmtMoney } from "@/lib/currency";
 
 type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean };
 
@@ -107,7 +108,7 @@ export default function OwnerMenu() {
           <div className="space-y-2">{items.filter(i => i.category === cat).map(i => (
             <Card key={i.id} className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium text-sm truncate">{i.name}</p>{i.description && <p className="text-xs text-muted-foreground truncate">{i.description}</p>}</div>
-              <p className="text-sm font-semibold">₹{Number(i.price).toFixed(2)}</p>
+              <p className="text-sm font-semibold">{fmtMoney(i.price, cafe?.currency)}</p>
               <Button variant="outline" size="sm" onClick={() => toggle(i.id, !i.available)}>{i.available ? "Hide" : "Show"}</Button>
               <Button variant="ghost" size="icon" onClick={() => openEdit(i)} aria-label="Edit"><Pencil className="w-4 h-4" /></Button>
               <Button variant="ghost" size="icon" onClick={() => remove(i.id)} aria-label="Delete"><Trash2 className="w-4 h-4 text-destructive" /></Button>

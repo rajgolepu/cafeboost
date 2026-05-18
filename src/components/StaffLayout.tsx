@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { BarChart3, ClipboardList, History, LogOut, Menu, Store, Timer, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
@@ -16,6 +16,7 @@ const baseNav = [
 export function StaffLayout({ children, title, subtitle, action }: { children: ReactNode; title: string; subtitle?: string; action?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { profile, roles } = useAuth();
   const { cafe, assignment } = useStaffCafe();
   const role = assignment?.role ?? roles.find((r) => ["chef", "runner"].includes(r));
@@ -63,7 +64,11 @@ export function StaffLayout({ children, title, subtitle, action }: { children: R
             {action}
           </div>
         </header>
-        <main className="p-4 sm:p-8 max-w-7xl">{children}</main>
+        <main className="p-4 sm:p-8 max-w-7xl">
+          <div key={location.pathname} className="animate-page-enter">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

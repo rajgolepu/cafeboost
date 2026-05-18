@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
+import { currencySymbol } from "@/lib/currency";
 
 type Range = "today" | "week" | "month";
 type Kpis = {
@@ -34,7 +35,7 @@ export default function OwnerPayments() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [refundingId, setRefundingId] = useState<string | null>(null);
-  const cur = "₹";
+  const cur = currencySymbol(cafe?.currency);
 
   const load = useCallback(async () => {
     if (!cafe) return;

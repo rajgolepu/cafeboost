@@ -11,9 +11,6 @@ function createSupabaseClient() {
     );
   }
 
-  console.log('Initializing Supabase client with URL:', SUPABASE_URL);
-  console.log('Project ID:', import.meta.env.VITE_SUPABASE_PROJECT_ID);
-
   /**
    * Tab-scoped session storage.
    *
@@ -39,17 +36,6 @@ function createSupabaseClient() {
   const TAB_ID_KEY = 'cafeboost:auth:tabid';
   const STORE_VERSION = 'v1';
 
-  /**
-   * Tab-scoped session storage.
-   *
-   * Problem: Supabase's default storage key ("supabase-auth-token") is shared
-   * across ALL tabs. This clobbers sessions if one tab is a Guest and another
-   * is an Owner.
-   *
-   * Solution: We use sessionStorage (which survives reloads but is scoped to the tab)
-   * and a unique storageKey per tab. This ensures true isolation without leaking
-   * data into localStorage.
-   */
   function getMyTabId(): string {
     try {
       let id = sessionStorage.getItem(TAB_ID_KEY);
@@ -72,7 +58,13 @@ function createSupabaseClient() {
       // CRITICAL: disable BroadcastChannel so sign-in/sign-out in one tab
       // NEVER fires events in other tabs.
       listenToBroadcastChannel: false,
-    }
+    },
+    realtime: {
+      // Explicit heartbeat to detect connection issues faster
+      heartbeatIntervalMs: 15_000,
+      // Reconnect with linear backoff (max 10s) instead of aggressive defaults
+      reconnectAfterMs: (tries: number) => Math.min(tries * 1_000, 10_000),
+    },
   });
 }
 

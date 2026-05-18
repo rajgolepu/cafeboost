@@ -5,40 +5,47 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Minus, Search, UtensilsCrossed } from "lucide-react";
-import { useActiveCafe, setActiveTable } from "@/lib/cafeContext";
+import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cartContext";
+import { useQuery } from "@tanstack/react-query";
+import { currencySymbol } from "@/lib/currency";
 
 type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean };
 
 export default function CustomerMenu() {
   const cafe = useActiveCafe();
   const { user } = useAuth();
-  const { cart, add, inc, dec, total } = useCart();
+  const { cart, add, inc, dec } = useCart();
   const navigate = useNavigate();
-  const [items, setItems] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState<string>("All");
 
   useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
 
-  useEffect(() => {
-    if (!cafe) return;
-    setLoading(true);
-    void supabase.from("menu_items")
-      .select("id, category, name, description, price, tags, available")
-      .eq("cafe_id", cafe.id).order("category").order("name")
-      .then(({ data }) => { setItems((data as MenuItem[]) ?? []); setLoading(false); });
-  }, [cafe]);
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ["menu-items", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data, error } = await supabase.from("menu_items")
+        .select("id, category, name, description, price, tags, available")
+        .eq("cafe_id", cafe.id).order("category").order("name");
+      if (error) throw error;
+      return (data as MenuItem[]) || [];
+    },
+    enabled: !!cafe,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+  });
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return items.filter(i => (activeCat === "All" || i.category === activeCat) && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)));
   }, [items, search, activeCat]);
+  
   const cats = useMemo(() => ["All", ...Array.from(new Set(items.map(i => i.category)))], [items]);
+  
   const grouped = useMemo(() => {
     const g = new Map<string, MenuItem[]>();
     filtered.forEach(i => {
@@ -53,7 +60,7 @@ export default function CustomerMenu() {
     add(item as unknown as Parameters<typeof add>[0]);
   };
 
-  if (loading) return <CustomerLayout title="Menu"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
+  if (isLoading && !items.length) return <CustomerLayout title="Menu"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
 
   return (
     <CustomerLayout title="Menu" subtitle={cafe?.name}>
@@ -85,7 +92,7 @@ export default function CustomerMenu() {
                   {item.description && <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <p className="text-sm font-semibold">₹{Number(item.price).toFixed(2)}</p>
+                  <p className="text-sm font-semibold">{currencySymbol(cafe?.currency)}{Number(item.price).toFixed(2)}</p>
                   {inCart ? (
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => dec(item.id)}><Minus className="w-3 h-3" /></Button>

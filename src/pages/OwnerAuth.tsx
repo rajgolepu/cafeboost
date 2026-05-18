@@ -69,8 +69,7 @@ export default function OwnerAuth() {
           return;
         }
         toast.success("Welcome back!");
-        // Navigate after a short delay to let AuthProvider update roles
-        setTimeout(() => navigate("/dashboard"), 100);
+        navigate("/dashboard", { replace: true });
       } else {
         // Step 1 → Step 2
         if (signupStep === 1) {
@@ -144,7 +143,7 @@ export default function OwnerAuth() {
         }
 
         toast.success("Your cafe is live! Welcome to CafeBoost.");
-        setTimeout(() => navigate("/dashboard"), 100);
+        navigate("/dashboard", { replace: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

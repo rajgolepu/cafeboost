@@ -2,7 +2,6 @@ import React, { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RequireRole } from "@/components/RequireRole";
 import { RequireStaff } from "@/components/RequireStaff";
@@ -11,6 +10,8 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { GuestSessionGuard } from "@/components/GuestSessionGuard";
 import { CartProvider } from "@/lib/cartContext";
 import { FloatingCart } from "@/components/FloatingCart";
+import { PageShell } from "@/components/PageShell";
+import { useCustomerOrderSubscription } from "@/hooks/useCustomerOrderSubscription";
 
 const CustomerLanding = lazy(() => import("./pages/CustomerLanding"));
 const Landing = lazy(() => import("./pages/Landing")); // SaaS landing for cafe owners
@@ -58,14 +59,12 @@ const queryClient = new QueryClient({
   },
 });
 
-const CustomerAppRoutes = () => (
+const CustomerAppRoutes = () => {
+  useCustomerOrderSubscription();
+  return (
   <CartProvider>
     <ErrorBoundary>
-      <Suspense fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </div>
-      }>
+      <Suspense fallback={<PageShell />}>
         <Routes>
           <Route path="/app" element={<RequireRole role="customer"><CustomerHome /></RequireRole>} />
           <Route path="/app/menu" element={<RequireRole role="customer"><CustomerMenu /></RequireRole>} />
@@ -83,21 +82,17 @@ const CustomerAppRoutes = () => (
     </ErrorBoundary>
   </CartProvider>
 );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
       <Sonner position="top-right" richColors closeButton />
       <HashRouter>
         <AuthProvider>
           <GuestSessionGuard />
           <ErrorBoundary>
-            <Suspense fallback={
-              <div className="min-h-screen flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-              </div>
-            }>
+            <Suspense fallback={<PageShell />}>
               <Routes>
                 {/* Public — customer-first */}
                 <Route path="/" element={<CustomerLanding />} />

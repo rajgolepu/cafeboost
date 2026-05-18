@@ -44,43 +44,15 @@ export class ReferralService {
             throw new Error('User not authenticated');
         }
 
-        // Check if user already has a referral code
-        const { data: profile, error: fetchError } = await supabase
-            .from('profiles')
-            .select('referral_code')
-            .eq('id', userId)
-            .single();
+        const { data: code, error } = await supabase
+            .rpc('get_or_create_referral_code', { _user_id: userId });
 
-        if (fetchError && fetchError.code !== 'PGRST116') {
-            console.error('Error fetching referral code:', fetchError);
-            throw fetchError;
+        if (error) {
+            console.error('Error getting referral code:', error);
+            throw error;
         }
 
-        if (profile?.referral_code) {
-            return profile.referral_code;
-        }
-
-        // Generate new referral code
-        const { data: newCode, error: generateError } = await supabase
-            .rpc('generate_referral_code', { user_id: userId });
-
-        if (generateError) {
-            console.error('Error generating referral code:', generateError);
-            throw generateError;
-        }
-
-        // Update profile with referral code
-        const { error: updateError } = await supabase
-            .from('profiles')
-            .update({ referral_code: newCode })
-            .eq('id', userId);
-
-        if (updateError) {
-            console.error('Error updating profile with referral code:', updateError);
-            throw updateError;
-        }
-
-        return newCode;
+        return code;
     }
 
     /**
@@ -133,6 +105,8 @@ export class ReferralService {
 
     /**
      * Create a new referral
+     * NOTE: This method uses client-side check-then-insert which has a race condition
+     * under concurrent requests. Consider creating a server-side RPC for atomicity.
      */
     static async createReferral(referredEmail: string, cafeId?: string): Promise<Referral> {
         const userId = (await supabase.auth.getUser()).data.user?.id;
@@ -385,41 +359,16 @@ export class ReferralService {
      * Apply referral code during signup
      */
     static async applyReferralCode(code: string, userId: string): Promise<void> {
-        // Find referrer
-        const { data: referrer, error: referrerError } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('referral_code', code)
-            .single();
+        const { data, error } = await supabase
+            .rpc('apply_referral_code', { _code: code, _referred_id: userId });
 
-        if (referrerError) {
-            console.error('Error finding referrer:', referrerError);
-            throw new Error('Invalid referral code');
+        if (error) {
+            console.error('Error applying referral code:', error);
+            throw error;
         }
 
-        // Update user's profile
-        const { error: updateError } = await supabase
-            .from('profiles')
-            .update({ referred_by: referrer.id })
-            .eq('id', userId);
-
-        if (updateError) {
-            console.error('Error updating profile with referrer:', updateError);
-            throw updateError;
-        }
-
-        // Create referral record
-        const { error: referralError } = await supabase
-            .from('referrals')
-            .insert({
-                referrer_id: referrer.id,
-                referred_id: userId,
-                status: 'pending'
-            });
-
-        if (referralError) {
-            console.error('Error creating referral record:', referralError);
-            // Don't throw - the referral was still applied to profile
+        if (!data.success) {
+            throw new Error(data.message);
         }
     }
 }

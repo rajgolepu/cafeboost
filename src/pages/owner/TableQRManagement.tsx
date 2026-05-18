@@ -24,6 +24,7 @@ export default function TableQRManagement() {
   const [copiedTableId, setCopiedTableId] = useState<string | null>(null);
   const [showQRDialog, setShowQRDialog] = useState(false);
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [newTable, setNewTable] = useState({
     tableNumber: "",
     tableName: "",
@@ -485,6 +486,11 @@ export default function TableQRManagement() {
         </div>
       </div>
 
+      {/* Generate QR data URL when selectedTable changes */}
+      {selectedTable && showQRDialog && (
+        <QrGenerator url={getTableQRUrl(selectedTable)} onGenerated={setQrDataUrl} />
+      )}
+
       {/* QR Dialog */}
       <Dialog open={showQRDialog} onOpenChange={setShowQRDialog}>
         <DialogContent className="max-w-md">
@@ -497,11 +503,17 @@ export default function TableQRManagement() {
           {selectedTable && (
             <div className="space-y-4">
               <div className="bg-white p-6 rounded-lg border flex justify-center">
-                <img 
-                  src={QRCode.createDataURL(getTableQRUrl(selectedTable), { width: 256, margin: 1 })}
-                  alt={`QR Code for Table ${selectedTable.table_number}`}
-                  className="w-64 h-64"
-                />
+                {qrDataUrl ? (
+                  <img
+                    src={qrDataUrl}
+                    alt={`QR Code for Table ${selectedTable.table_number}`}
+                    className="w-64 h-64"
+                  />
+                ) : (
+                  <div className="w-64 h-64 grid place-items-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <p className="text-sm font-medium">Table Details</p>
@@ -550,4 +562,16 @@ export default function TableQRManagement() {
       </Dialog>
     </OwnerLayout>
   );
+}
+
+/** Side-effect component that generates a QR data URL and calls back with it. */
+function QrGenerator({ url, onGenerated }: { url: string; onGenerated: (dataUrl: string) => void }) {
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(url, { width: 256, margin: 1 }).then((dataUrl) => {
+      if (!cancelled) onGenerated(dataUrl);
+    });
+    return () => { cancelled = true; };
+  }, [url, onGenerated]);
+  return null;
 }

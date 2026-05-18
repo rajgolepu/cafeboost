@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
+import { fmtMoney } from "@/lib/currency";
 
 // Chef role is now a paired KDS device — only runners are real staff accounts.
 type StaffRole = "runner";
@@ -115,7 +116,7 @@ export default function OwnerStaff() {
       <div className="grid sm:grid-cols-4 gap-3 mb-6">
         <Card className="p-4"><Users className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{perf.length}</p><p className="text-xs text-muted-foreground">Active staff</p></Card>
         <Card className="p-4"><TrendingUp className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{totals.orders}</p><p className="text-xs text-muted-foreground">Order actions</p></Card>
-        <Card className="p-4"><Award className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">₹{totals.revenue.toFixed(0)}</p><p className="text-xs text-muted-foreground">Revenue handled</p></Card>
+        <Card className="p-4"><Award className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{fmtMoney(totals.revenue, cafe?.currency)}</p><p className="text-xs text-muted-foreground">Revenue handled</p></Card>
         <Card className="p-4"><Clock className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{totals.hours.toFixed(1)}h</p><p className="text-xs text-muted-foreground">Total hours worked</p></Card>
       </div>
 
@@ -178,7 +179,7 @@ export default function OwnerStaff() {
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
                         <div><p className="text-xl font-display font-bold">{total}</p><p className="text-[10px] uppercase text-muted-foreground">actions</p></div>
-                        <div><p className="text-xl font-display font-bold">₹{Number(p.revenue_touched).toFixed(0)}</p><p className="text-[10px] uppercase text-muted-foreground">revenue</p></div>
+                        <div><p className="text-xl font-display font-bold">{fmtMoney(p.revenue_touched, cafe?.currency)}</p><p className="text-[10px] uppercase text-muted-foreground">revenue</p></div>
                         <div><p className="text-xl font-display font-bold">{Number(p.hours_worked).toFixed(1)}h</p><p className="text-[10px] uppercase text-muted-foreground">worked</p></div>
                         <div><p className="text-xl font-display font-bold">{fmtMin(p.avg_prep_seconds || p.avg_serve_seconds)}</p><p className="text-[10px] uppercase text-muted-foreground">avg time</p></div>
                       </div>

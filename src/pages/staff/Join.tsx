@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
 type Mode = "signin" | "signup";
-const staffRoles = ["chef", "runner"];
+const staffRoles = ["runner"];
 const staffJoinRedirectUrl = (invite?: string | null) => `${window.location.origin}/#/staff/join${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`;
 const getErrorMessage = (err: unknown) => {
   if (err instanceof Error) return err.message;
@@ -33,6 +33,7 @@ export default function StaffJoin() {
   const navigate = useNavigate();
   const { user, roles, refreshProfile, loading: authLoading } = useAuth();
   const autoJoinAttempted = useRef(false);
+  const manualSubmitRef = useRef(false);
 
   useEffect(() => { document.title = "Staff Join — CafeBoost"; }, []);
   useEffect(() => { if (invite) setCode(invite); }, [invite]);
@@ -42,21 +43,21 @@ export default function StaffJoin() {
     if (joinError) throw joinError;
     await refreshProfile();
     toast.success("Staff access activated");
-    navigate(returnTo);
-  }, [code, fullName, refreshProfile, navigate, returnTo]);
+    // Don't navigate here — let the useEffect below handle it after roles propagate
+  }, [code, fullName, refreshProfile]);
 
   useEffect(() => {
     if (user && roles.some((role) => staffRoles.includes(role))) navigate(returnTo, { replace: true });
   }, [user, roles, navigate, returnTo]);
   useEffect(() => {
-    if (authLoading || !user || !invite || autoJoinAttempted.current || roles.some((role) => staffRoles.includes(role))) return;
+    if (authLoading || !user || !invite || autoJoinAttempted.current || manualSubmitRef.current || roles.some((role) => staffRoles.includes(role))) return;
     autoJoinAttempted.current = true;
     setLoading(true);
     void joinWithCode().catch((err) => setError(getErrorMessage(err))).finally(() => setLoading(false));
   }, [authLoading, user, invite, roles, joinWithCode]);
 
   const onSubmit = async (event: React.FormEvent) => {
-    event.preventDefault(); setError(null); setLoading(true);
+    event.preventDefault(); setError(null); setLoading(true); manualSubmitRef.current = true;
     try {
       // Sign out first — ensures a clean slate and prevents session inheritance from other tabs/roles
       await supabase.auth.signOut();
@@ -74,7 +75,7 @@ export default function StaffJoin() {
         else await joinWithCode();
       }
     } catch (err) { setError(getErrorMessage(err)); }
-    finally { setLoading(false); }
+    finally { setLoading(false); manualSubmitRef.current = false; }
   };
 
   return (

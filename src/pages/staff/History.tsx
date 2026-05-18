@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, signOut } from "@/hooks/useAuth";
 import { useStaffCafe } from "@/hooks/useStaffCafe";
+import { fmtMoney } from "@/lib/currency";
 
 type Row = {
   id: string; customer_name: string; total_amount: number; status: string;
@@ -86,7 +87,7 @@ export default function StaffHistory() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-xs px-2 py-1 rounded-full bg-muted">{r.status}</span>
-                <p className="text-sm font-bold">₹{Number(r.total_amount).toFixed(2)}</p>
+                <p className="text-sm font-bold">{fmtMoney(r.total_amount, cafe?.currency)}</p>
               </div>
             </Card>
           ))}
