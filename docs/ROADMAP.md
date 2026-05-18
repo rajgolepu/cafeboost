@@ -344,3 +344,108 @@ These are deliberate to keep v1 shippable:
 - No SEO-friendly routing (`/#/...` URLs are not crawlable).
 - No automated cron job to flip stale `trialing` → `past_due`. Compensated
   for by `can_accept_orders` checking `trial_ends_at` directly.
+
+---
+
+## 11. Production-connect workflow (current state, 2026-05-18)
+
+### Where everything lives
+
+| Concern | Where | Notes |
+|---|---|---|
+| Production Supabase | project ref `qeocxmqqhhvulfwvahdg` | Mumbai region |
+| Staging Supabase | project ref `pyheurtjltwhoubdnsxa` | Tokyo region; built clean on the new baseline |
+| Frontend production | Vercel (auto-deploys on push to `main`) | reads `VITE_*` env from Vercel dashboard |
+| Frontend staging | Vercel (auto-deploys on push to `develop`) | preview URL |
+| DB / edge functions | GitHub Actions `deploy.yml` (auto on push to `main`/`develop`) | uses `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` |
+| Razorpay (B2C orders) | platform-wide creds in Supabase edge secrets + Vercel env | env vars: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+| Razorpay (B2B subscriptions) | same platform-wide creds + separate webhook secret | env var: `RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET` |
+| Transactional email | Resend (https://resend.com) | env vars: `RESEND_API_KEY`, optional `FROM_EMAIL` |
+
+### How `.env.local` is currently configured
+
+`.env.local` points at the **production** Supabase project so the user can
+test payments end-to-end (only the production project has the real Razorpay
+keys configured). The local Docker stack config is preserved at
+`.env.local.bak` — restore it with:
+
+```powershell
+Copy-Item .env.local.bak .env.local -Force
+```
+
+**Risk callout for any future agent:** when `.env.local` points at
+production, every order, booking, profile change, and admin action you take
+locally hits real users and real data. Check `VITE_ENVIRONMENT` in the file
+before doing anything destructive.
+
+### The legacy-schema reconciliation that production needed
+
+Production's Supabase project predates the May-16 schema rebaselining.
+When we tried to apply the new migrations to it, three things had to be
+sorted:
+
+1. **63 legacy migration entries on the remote** that don't exist locally
+   (they were compacted into the new baseline). Fixed by:
+   ```
+   supabase migration repair --status reverted <list of 63 versions>
+   ```
+
+2. **The new May-16 baseline migrations couldn't run** on production
+   because production already had the same tables/types via the old
+   migrations. We marked them as already applied:
+   ```
+   supabase migration repair --status applied 20260516000001 20260516000002 ... 20260516000014
+   ```
+
+3. **The new baseline still added some columns/tables** (e.g.
+   `cafes.updated_at`, `cafe_invoice_sequences`) that production was
+   missing. Fixed by `supabase/migrations/20260516000020_pre_baseline_reconcile.sql`,
+   which is fully idempotent (`IF NOT EXISTS` everywhere) so it's a no-op
+   on staging or any new environment.
+
+After that, all May-17+ migrations applied cleanly except
+`20260517000003_staff_shifts_select_policy.sql`, which collided with a
+policy created by an earlier hotfix. We marked that one as applied too.
+
+### Required Supabase edge function secrets on production
+
+Set these via Supabase Dashboard → Settings → Edge Functions → Secrets,
+or `npx supabase secrets set --project-ref qeocxmqqhhvulfwvahdg <KEY>=<value>`:
+
+- ✅ `RAZORPAY_KEY_ID` (already configured)
+- ✅ `RAZORPAY_KEY_SECRET` (already configured)
+- ✅ `RAZORPAY_WEBHOOK_SECRET` (already configured)
+- ⚠️ `RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET` (NEW — set before testing
+  subscription webhooks; rotate independently from the orders webhook)
+- ⚠️ `RESEND_API_KEY` (NEW — needed for order/booking confirmation emails)
+- 🔵 optional `FROM_EMAIL` (defaults to `CafeBoost <hello@cafeboost.app>`)
+- 🔵 optional `VAPID_PRIVATE_KEY` (for the future `send-push` function)
+
+### Bootstrap the first super_admin
+
+Open `scripts/bootstrap_super_admin.sql` and follow the 3-step procedure
+in Supabase Dashboard → SQL Editor (production). The script:
+
+1. Looks up the auth UUID of an existing email
+2. Inserts a `('super_admin'::public.app_role)` row in `user_roles` for
+   that UUID
+3. Verifies the role is set
+
+After that, sign in normally and visit `/admin`.
+
+### Razorpay webhook URLs (production)
+
+Set these in the Razorpay Dashboard once the production deploy is verified:
+
+- **Orders webhook** (already configured for B2C):
+  - URL: `https://qeocxmqqhhvulfwvahdg.functions.supabase.co/razorpay-webhook`
+  - Events: `payment.captured`, `payment.failed`, `refund.processed`, `refund.created`
+
+- **Subscriptions webhook** (NEW for Phase 3 B2B billing):
+  - URL: `https://qeocxmqqhhvulfwvahdg.functions.supabase.co/razorpay-subscription-webhook`
+  - Events: `subscription.activated`, `subscription.charged`, `subscription.completed`, `subscription.cancelled`, `subscription.halted`, `subscription.pending`
+
+Both webhook secrets must match the corresponding env var in Supabase
+edge function secrets.
+
+*Last updated by an AI agent on 2026-05-18 after Phase 3 production deploy.*
