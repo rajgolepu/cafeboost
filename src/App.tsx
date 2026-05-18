@@ -30,13 +30,19 @@ const OwnerQR = lazy(() => import("./pages/owner/QR"));
 const OwnerStaff = lazy(() => import("./pages/owner/Staff"));
 const OwnerSettings = lazy(() => import("./pages/owner/Settings"));
 const OwnerPayments = lazy(() => import("./pages/owner/Payments"));
-const OwnerTableQRManagement = lazy(() => import("./pages/owner/TableQRManagement"));
+const OwnerBilling = lazy(() => import("./pages/owner/Billing"));
 const KDSPage = lazy(() => import("./pages/KDS"));
 const StaffJoin = lazy(() => import("./pages/staff/Join"));
 const StaffDashboard = lazy(() => import("./pages/staff/Dashboard"));
 const StaffHistory = lazy(() => import("./pages/staff/History"));
 const StaffMe = lazy(() => import("./pages/staff/Me"));
 const StaffShift = lazy(() => import("./pages/staff/Shift"));
+const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const AdminCafes = lazy(() => import("./pages/admin/Cafes"));
+const AdminSubscriptions = lazy(() => import("./pages/admin/Subscriptions"));
+const AdminPlans = lazy(() => import("./pages/admin/Plans"));
+const AdminBilling = lazy(() => import("./pages/admin/Billing"));
+const AdminSettings = lazy(() => import("./pages/admin/Settings"));
 const CustomerHome = lazy(() => import("./pages/app/Home"));
 const CustomerMenu = lazy(() => import("./pages/app/Menu"));
 const CustomerOrders = lazy(() => import("./pages/app/Orders"));
@@ -113,9 +119,10 @@ const App = () => (
                 <Route path="/owner/loyalty" element={<RequireRole role="owner"><OwnerLoyalty /></RequireRole>} />
                 <Route path="/owner/menu" element={<RequireRole role="owner"><OwnerMenu /></RequireRole>} />
                 <Route path="/owner/qr" element={<RequireRole role="owner"><OwnerQR /></RequireRole>} />
-                <Route path="/owner/table-qr" element={<RequireRole role="owner"><OwnerTableQRManagement /></RequireRole>} />
+                <Route path="/owner/table-qr" element={<Navigate to="/owner/qr" replace />} />
                 <Route path="/owner/staff" element={<RequireRole role="owner"><OwnerStaff /></RequireRole>} />
                 <Route path="/owner/payments" element={<RequireRole role="owner"><OwnerPayments /></RequireRole>} />
+                <Route path="/owner/billing" element={<RequireRole role="owner"><OwnerBilling /></RequireRole>} />
                 <Route path="/owner/live" element={<Navigate to="/owner/orders" replace />} />
                 <Route path="/owner/settings" element={<RequireRole role="owner"><OwnerSettings /></RequireRole>} />
 
@@ -124,6 +131,14 @@ const App = () => (
                 <Route path="/staff/history" element={<RequireStaff><StaffHistory /></RequireStaff>} />
                 <Route path="/staff/me" element={<RequireStaff><StaffMe /></RequireStaff>} />
                 <Route path="/staff/shift" element={<RequireStaff><StaffShift /></RequireStaff>} />
+
+                {/* Super admin */}
+                <Route path="/admin" element={<RequireRole role="super_admin"><AdminDashboard /></RequireRole>} />
+                <Route path="/admin/cafes" element={<RequireRole role="super_admin"><AdminCafes /></RequireRole>} />
+                <Route path="/admin/subscriptions" element={<RequireRole role="super_admin"><AdminSubscriptions /></RequireRole>} />
+                <Route path="/admin/plans" element={<RequireRole role="super_admin"><AdminPlans /></RequireRole>} />
+                <Route path="/admin/billing" element={<RequireRole role="super_admin"><AdminBilling /></RequireRole>} />
+                <Route path="/admin/settings" element={<RequireRole role="super_admin"><AdminSettings /></RequireRole>} />
 
                 {/* KDS — paired kitchen device, no login */}
                 <Route path="/kds" element={<KDSPage />} />
