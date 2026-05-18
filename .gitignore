@@ -70,3 +70,8 @@ coverage/
 supabase-data/
 .vercel
 .env*.local
+
+# local dev artifacts
+prod_schema.sql
+probe.sql
+.env.local.bak
