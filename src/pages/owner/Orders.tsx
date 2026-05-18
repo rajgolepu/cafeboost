@@ -4,13 +4,22 @@ import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, ShoppingBag, X, AlertCircle } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { useOwnerOrders, useOwnerOrderCounts } from "@/hooks/useOwnerOrders";
 import { useDebouncedCallback } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
-import { PaymentDialog } from "@/components/PaymentDialog";
 import { PayWithUpiButton } from "@/components/PayWithUpiButton";
 import { useQueryClient } from "@tanstack/react-query";
 import { fmtMoney } from "@/lib/currency";
@@ -41,11 +50,15 @@ export default function OwnerOrders() {
   const queryClient = useQueryClient();
   const { cafe, loading: cafeLoading } = useOwnerCafe();
   const [tab, setTab] = useState<"live" | "completed" | "cancelled">("live");
-  
+
   const { data: orders = [], isLoading: ordersLoading } = useOwnerOrders(cafe?.id, tab);
   const { data: counts = { live: 0, completed: 0, cancelled: 0 } } = useOwnerOrderCounts(cafe?.id);
 
-  const [payOrder, setPayOrder] = useState<any | null>(null);
+  // Confirmation dialogs (replace browser confirm()/prompt())
+  const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
+  const [refundDialog, setRefundDialog] = useState<{ open: boolean; orderId: string | null; label: string }>({ open: false, orderId: null, label: "" });
+  const [denyRefundDialog, setDenyRefundDialog] = useState<{ open: boolean; orderId: string | null; reason: string }>({ open: false, orderId: null, reason: "" });
+
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const invalidate = useDebouncedCallback(() => {
@@ -70,9 +83,13 @@ export default function OwnerOrders() {
     if (error) toast.error(error.message);
     else invalidate();
   };
-  const cancelOrder = async (id: string) => {
-    if (!confirm("Cancel this order?")) return;
-    const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: id });
+  const cancelOrder = (id: string) => {
+    setCancelDialog({ open: true, orderId: id });
+  };
+  const handleCancelConfirm = async () => {
+    if (!cancelDialog.orderId) return;
+    const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: cancelDialog.orderId });
+    setCancelDialog({ open: false, orderId: null });
     if (error) toast.error(error.message);
     else invalidate();
   };
@@ -81,8 +98,13 @@ export default function OwnerOrders() {
     if (error) toast.error(error.message);
     else invalidate();
   };
-  const handleRefund = async (orderId: string, label: string) => {
-    if (!window.confirm(`${label}?`)) return;
+  const handleRefund = (orderId: string, label: string) => {
+    setRefundDialog({ open: true, orderId, label });
+  };
+  const handleRefundConfirm = async () => {
+    if (!refundDialog.orderId) return;
+    const orderId = refundDialog.orderId;
+    setRefundDialog({ open: false, orderId: null, label: "" });
     try {
       type RpcResponse = { success?: boolean; error?: string };
       const { data, error } = await supabase.rpc('finalize_order_refund', { _order_id: orderId });
@@ -94,9 +116,18 @@ export default function OwnerOrders() {
       toast.error(e instanceof Error ? e.message : "Refund failed");
     }
   };
-  const denyRefund = async (orderId: string) => {
-    const reason = window.prompt("Reason for rejecting the refund request?");
-    if (reason === null) return;
+  const denyRefund = (orderId: string) => {
+    setDenyRefundDialog({ open: true, orderId, reason: "" });
+  };
+  const handleDenyRefundConfirm = async () => {
+    if (!denyRefundDialog.orderId) return;
+    const reason = denyRefundDialog.reason.trim();
+    if (!reason) {
+      toast.error("Please provide a reason");
+      return;
+    }
+    const orderId = denyRefundDialog.orderId;
+    setDenyRefundDialog({ open: false, orderId: null, reason: "" });
     try {
       type RpcResponse = { success?: boolean; error?: string };
       const { data, error } = await supabase.rpc('deny_refund_request', { _order_id: orderId, _reason: reason });
@@ -245,19 +276,60 @@ export default function OwnerOrders() {
         )}
       </div>
 
-      {payOrder && (
-        <PaymentDialog
-          open={!!payOrder}
-          onOpenChange={(v) => !v && setPayOrder(null)}
-          orderId={payOrder.id}
-          cafeId={payOrder.cafe_id}
-          amount={Number(payOrder.total_amount)}
-          customerName={payOrder.customer_name}
-          customerPhone={payOrder.customer_phone}
-          runnerMode={true}
-          onPaid={() => { invalidate(); setPayOrder(null); }}
-        />
-      )}
+      <AlertDialog open={cancelDialog.open} onOpenChange={(open) => setCancelDialog((d) => ({ ...d, open, orderId: open ? d.orderId : null }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will cancel the order and notify the customer. If the order was already paid, you can issue a refund afterwards.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogAction onClick={handleCancelConfirm}>Yes, cancel</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={refundDialog.open} onOpenChange={(open) => setRefundDialog((d) => ({ ...d, open, orderId: open ? d.orderId : null }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{refundDialog.label || "Process refund"}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will refund the full amount via Razorpay. Any loyalty points earned on this order will be reversed. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRefundConfirm}>Refund</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={denyRefundDialog.open} onOpenChange={(open) => setDenyRefundDialog((d) => ({ ...d, open, orderId: open ? d.orderId : null }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reject refund request</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tell the customer why this refund is being rejected. They'll see this message.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <textarea
+            className="w-full min-h-[80px] p-3 border border-input rounded-md text-sm"
+            placeholder="e.g. Item was already collected"
+            value={denyRefundDialog.reason}
+            onChange={(e) => setDenyRefundDialog((d) => ({ ...d, reason: e.target.value }))}
+            maxLength={500}
+            autoFocus
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Back</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDenyRefundConfirm} disabled={!denyRefundDialog.reason.trim()}>
+              Reject
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }

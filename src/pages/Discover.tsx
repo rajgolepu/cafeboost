@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,11 @@ import { Logo } from "@/components/Logo";
 import { Coffee, Loader2, QrCode, Search } from "lucide-react";
 import { setActiveCafe } from "@/lib/cafeContext";
 import { signOut, useAuth } from "@/hooks/useAuth";
-import { QrScannerDialog } from "@/components/QrScannerDialog";
+
+// Lazy-loaded — pulls @zxing only when the user actually opens the scanner.
+const QrScannerDialog = lazy(() =>
+  import("@/components/QrScannerDialog").then((m) => ({ default: m.QrScannerDialog }))
+);
 
 type Cafe = { id: string; slug: string; name: string; city: string | null; description: string | null };
 
@@ -56,7 +60,11 @@ export default function Discover() {
             <QrCode className="w-4 h-4" /> <span className="hidden sm:inline">Scan QR</span>
           </Button>
         </div>
-        <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
+        {scanOpen && (
+          <Suspense fallback={null}>
+            <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
+          </Suspense>
+        )}
         <div className="mt-6 space-y-3">
           {loading ? <div className="grid place-items-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
             : filtered.length === 0 ? <Card className="p-10 text-center"><Coffee className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" /><p className="font-display text-xl font-bold">No cafes found</p><p className="text-sm text-muted-foreground mt-1">Try another search.</p></Card>

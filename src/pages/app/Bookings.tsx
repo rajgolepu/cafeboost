@@ -7,6 +7,7 @@ import { Loader2, Calendar, MapPin, Users, Clock, CalendarCheck, ShoppingBag } f
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 type Booking = {
   id: string;
@@ -40,6 +41,7 @@ export default function CustomerBookings() {
 
       if (error) {
         console.error("Error fetching bookings:", error);
+        toast.error("Couldn't load your bookings. Please try again.");
       } else {
         setBookings(data as unknown as Booking[]);
       }

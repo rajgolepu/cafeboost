@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Download, RefreshCcw, Wallet, TrendingUp, Receipt, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export default function OwnerPayments() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [refundConfirmId, setRefundConfirmId] = useState<string | null>(null);
   const cur = currencySymbol(cafe?.currency);
 
   const load = useCallback(async () => {
@@ -52,7 +54,12 @@ export default function OwnerPayments() {
   const maxRevenue = useMemo(() => Math.max(1, ...(data?.series ?? []).map((s) => Number(s.revenue))), [data]);
 
   const refund = async (orderId: string) => {
-    if (!confirm("Refund this order via Razorpay? Loyalty points earned on it will be reversed.")) return;
+    setRefundConfirmId(orderId);
+  };
+  const handleRefundConfirm = async () => {
+    if (!refundConfirmId) return;
+    const orderId = refundConfirmId;
+    setRefundConfirmId(null);
     setRefundingId(orderId);
     try {
       const { error } = await supabase.functions.invoke("razorpay-refund", { body: { order_id: orderId } });
@@ -226,6 +233,19 @@ export default function OwnerPayments() {
         <p className="text-sm text-muted-foreground mb-4">Search recent paid orders in the Orders page, or paste an order ID below.</p>
         <RefundByIdForm onRefund={refund} loading={refundingId} />
       </Card>
+
+      <AlertDialog open={!!refundConfirmId} onOpenChange={(open) => { if (!open) setRefundConfirmId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Refund this order?</AlertDialogTitle>
+            <AlertDialogDescription>This will refund the full amount via Razorpay. Loyalty points earned on it will be reversed. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRefundConfirm}>Refund</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }

@@ -101,6 +101,9 @@
   .bg-gradient-hero {
     background: linear-gradient(135deg, hsl(40 30% 96%) 0%, hsl(32 50% 90%) 100%);
   }
+  .dark .bg-gradient-hero {
+    background: linear-gradient(135deg, hsl(30 18% 12%) 0%, hsl(30 14% 16%) 100%);
+  }
   .bg-gradient-primary {
     background: linear-gradient(135deg, hsl(30 24% 24%) 0%, hsl(30 22% 36%) 100%);
   }
@@ -109,6 +112,9 @@
   }
   .bg-gradient-card {
     background: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(40 22% 97%) 100%);
+  }
+  .dark .bg-gradient-card {
+    background: linear-gradient(180deg, hsl(30 18% 16%) 0%, hsl(30 14% 14%) 100%);
   }
   .shadow-elegant { box-shadow: 0 16px 40px -12px hsl(30 18% 18% / 0.18); }
   .shadow-soft { box-shadow: 0 4px 12px -2px hsl(30 18% 18% / 0.08); }

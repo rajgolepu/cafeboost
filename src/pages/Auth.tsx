@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
-import { ArrowLeft, Loader2, Mail, ChevronDown } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -32,7 +32,6 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
-  const [showEmail, setShowEmail] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => { document.title = mode === "signup" ? "Create account — CafeBoost" : "Sign in — CafeBoost"; }, [mode]);

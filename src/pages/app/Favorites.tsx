@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ type FavoriteMenuItem = {
 export default function CustomerFavorites() {
   const { user } = useAuth();
   const cafe = useActiveCafe();
+  const navigate = useNavigate();
   const [favorites, setFavorites] = useState<FavoriteMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [addFavoriteDialog, setAddFavoriteDialog] = useState(false);
@@ -108,7 +110,7 @@ export default function CustomerFavorites() {
               <p className="text-sm text-muted-foreground mt-2">
                 Add items you love from the menu by clicking the heart icon
               </p>
-              <Button className="mt-4" onClick={() => window.location.href = "/app/menu"}>
+              <Button className="mt-4" onClick={() => navigate("/app/menu")}>
                 Browse Menu
               </Button>
             </Card>
@@ -182,7 +184,7 @@ export default function CustomerFavorites() {
             <Button variant="outline" onClick={() => setAddFavoriteDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={() => window.location.href = "/app/menu"}>
+            <Button onClick={() => { setAddFavoriteDialog(false); navigate("/app/menu"); }}>
               <ExternalLink className="w-4 h-4 mr-2" />
               Go to Menu
             </Button>

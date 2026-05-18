@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Download, Loader2, Printer, Copy, Check, Sparkles, Table as TableIcon, Plus, Users, MapPin, RefreshCw, Eye, Trash2, CheckCircle, XCircle, Clock } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { TableManagementService, type Table, type TableStatus } from "@/services/tableManagementService";
@@ -66,6 +67,8 @@ export default function OwnerQR() {
       void fetchTables();
     }
   }, [cafe?.id, cafe?.table_ordering_enabled, fetchTables]);
+
+  const [deleteTableId, setDeleteTableId] = useState<string | null>(null);
 
   if (loading) return <OwnerLayout title="QR Code"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></OwnerLayout>;
 
@@ -133,15 +136,19 @@ export default function OwnerQR() {
   };
 
   const handleDeleteTable = async (tableId: string) => {
-    if (!confirm("Are you sure you want to delete this table? This action cannot be undone.")) return;
-    
+    setDeleteTableId(tableId);
+  };
+  const handleDeleteTableConfirm = async () => {
+    if (!deleteTableId) return;
     try {
-      await TableManagementService.deleteTable(tableId);
+      await TableManagementService.deleteTable(deleteTableId);
       toast.success("Table deleted");
+      setDeleteTableId(null);
       fetchTables();
     } catch (error) {
       console.error("Error deleting table:", error);
       toast.error("Failed to delete table");
+      setDeleteTableId(null);
     }
   };
 
@@ -441,6 +448,19 @@ export default function OwnerQR() {
           </Card>
         )}
       </div>
+
+      <AlertDialog open={!!deleteTableId} onOpenChange={(open) => { if (!open) setDeleteTableId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete table?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently remove the table and its QR code. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteTableConfirm}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }

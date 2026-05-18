@@ -101,11 +101,25 @@ export default function OwnerAuth() {
           password,
           options: {
             data: { full_name: fullName.trim(), role: "owner" },
+            emailRedirectTo: `${window.location.origin}/#/for-cafes/auth`,
           },
         });
 
         if (signupErr && signupErr.message !== "User already registered") {
           setError(signupErr.message);
+          setLoading(false);
+          return;
+        }
+
+        // If Supabase has email confirmation ON (the default), signUp returns
+        // the user but no session. We can't sign them in until they click
+        // the confirmation link. Tell them — don't let the next signIn
+        // attempt fail silently.
+        const alreadyExisted = signupErr?.message === "User already registered";
+        if (!alreadyExisted && signupData && !signupData.session) {
+          toast.success("Check your email to confirm your account, then come back to set up your cafe.");
+          setMode("signin");
+          setSignupStep(1);
           setLoading(false);
           return;
         }
@@ -117,7 +131,12 @@ export default function OwnerAuth() {
         });
 
         if (signInErr) {
-          setError(signInErr.message);
+          // Most common cause when email confirmation is on:
+          if (signInErr.message.toLowerCase().includes("email not confirmed")) {
+            setError("Please confirm your email first — check your inbox for the link, then come back here to sign in.");
+          } else {
+            setError(signInErr.message);
+          }
           setLoading(false);
           return;
         }
@@ -138,15 +157,18 @@ export default function OwnerAuth() {
           return;
         }
 
-        // Step D: Create cafe
+        // Step D: Create cafe. We mark onboarding_incomplete here — the
+        // dashboard's empty-state will guide them through menu/tables/QR
+        // before flipping it to true. Keeping it false also prevents the
+        // cafe from showing up on /discover with an empty menu.
         const { error: cafeErr } = await supabase.from("cafes").insert({
           name: cafeName.trim(),
           slug: slugify(cafeSlug.trim()),
           city: cafeCity.trim() || null,
           description: cafeDescription.trim() || null,
           owner_user_id: userId,
-          onboarding_completed: true,
-          accept_online_orders: true,
+          onboarding_completed: false,
+          accept_online_orders: false,
           accept_reservations: true,
           loyalty_enabled: true,
         });
@@ -162,7 +184,7 @@ export default function OwnerAuth() {
           return;
         }
 
-        toast.success("Your cafe is live! Welcome to CafeBoost.");
+        toast.success("Cafe created! Let's set up your menu and QR codes.");
         navigate("/dashboard", { replace: true });
       }
     } catch (err) {

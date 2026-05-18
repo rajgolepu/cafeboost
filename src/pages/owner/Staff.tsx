@@ -3,6 +3,7 @@ import { Award, Clock, Copy, Loader2, Plus, QrCode as QrCodeIcon, Timer, Trendin
 import { toast } from "sonner";
 import QRCode from "qrcode";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -51,6 +52,7 @@ export default function OwnerStaff() {
   const [loading, setLoading] = useState(true);
   const [qrFor, setQrFor] = useState<StaffCode | null>(null);
   const [qrCanvas, setQrCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ open: boolean; title: string; desc: string; onConfirm: () => Promise<void> }>({ open: false, title: "", desc: "", onConfirm: async () => {} });
   const joinUrl = useMemo(() => `${window.location.origin}/#/staff/join`, []);
   const inviteUrl = useCallback((token: string | null, code: string) => `${joinUrl}?invite=${encodeURIComponent(token || code)}`, [joinUrl]);
 
@@ -87,14 +89,18 @@ export default function OwnerStaff() {
   const copyInvite = async (row: StaffCode) => { await navigator.clipboard.writeText(inviteUrl(row.token, row.code)); toast.success("Link copied"); };
   const toggleCode = async (row: StaffCode) => { const { error } = await supabase.from("cafe_staff_codes").update({ active: !row.active }).eq("id", row.id); if (error) toast.error(error.message); else await load(); };
   const deleteCode = async (row: StaffCode) => {
-    if (!cafe || !confirm("Delete this invite link? Staff who already joined will keep their access.")) return;
-    const { error } = await supabase.from("cafe_staff_codes").delete().eq("id", row.id);
-    if (error) toast.error(error.message); else { toast.success("Invite deleted"); await load(); }
+    if (!cafe) return;
+    setConfirmAction({ open: true, title: "Delete invite?", desc: "Staff who already joined will keep their access.", onConfirm: async () => {
+      const { error } = await supabase.from("cafe_staff_codes").delete().eq("id", row.id);
+      if (error) toast.error(error.message); else { toast.success("Invite deleted"); await load(); }
+    }});
   };
   const removeStaff = async (userId: string) => {
-    if (!cafe || !confirm("Remove this staff member?")) return;
-    const { error } = await supabase.from("cafe_staff").update({ status: "inactive" }).eq("cafe_id", cafe.id).eq("user_id", userId);
-    if (error) toast.error(error.message); else { toast.success("Staff removed"); await load(); }
+    if (!cafe) return;
+    setConfirmAction({ open: true, title: "Remove staff member?", desc: "They will lose access to the staff portal for this cafe.", onConfirm: async () => {
+      const { error } = await supabase.from("cafe_staff").update({ status: "inactive" }).eq("cafe_id", cafe.id).eq("user_id", userId);
+      if (error) toast.error(error.message); else { toast.success("Staff removed"); await load(); }
+    }});
   };
 
   if (cafeLoading || loading) return <OwnerLayout title="Staff"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></OwnerLayout>;
@@ -256,6 +262,19 @@ export default function OwnerStaff() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmAction.open} onOpenChange={(open) => setConfirmAction((a) => ({ ...a, open }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmAction.title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmAction.desc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { void confirmAction.onConfirm(); setConfirmAction((a) => ({ ...a, open: false })); }}>Confirm</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }
