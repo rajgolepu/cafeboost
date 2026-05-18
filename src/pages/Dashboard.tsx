@@ -2,14 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { OwnerLayout } from "@/components/OwnerLayout";
+import { OnboardingChecklist } from "@/components/OnboardingChecklist";
+import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { IndianRupee, ShoppingBag, TrendingUp, Users, ArrowRight, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, TrendingDown, Minus, DollarSign, Zap, Award, RefreshCw } from "lucide-react";
+import { IndianRupee, ShoppingBag, TrendingUp, Users, ArrowRight, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, TrendingDown, Minus, Zap, Award, RefreshCw } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
-  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, ComposedChart, Legend
+  ResponsiveContainer, Area, XAxis, YAxis, Tooltip, CartesianGrid,
+  BarChart, Bar, Line, ComposedChart
 } from "recharts";
 import { format, subDays } from "date-fns";
 import { Progress } from "@/components/ui/progress";
@@ -131,7 +133,7 @@ function TopItemRow({ t, rank }: { t: TopItem; rank: number }) {
 // Day of week label
 
 export default function Dashboard() {
-  const { cafe, loading } = useOwnerCafe();
+  const { cafe, loading, refresh: refreshCafe } = useOwnerCafe();
   const [range, setRange] = useState<Range>("7d");
   const [loadingStats, setLoadingStats] = useState(true);
   const [rpcData, setRpcData] = useState<Record<string, unknown> | null>(null);
@@ -242,6 +244,10 @@ export default function Dashboard() {
 
   return (
     <OwnerLayout title={`Welcome back${cafe?.name ? `, ${cafe.name}` : ""}`} subtitle="Here's what's happening across your cafe.">
+      <SubscriptionBanner />
+      {cafe && !cafe.onboarding_completed && (
+        <OnboardingChecklist cafe={cafe} onCompleted={() => { void refreshCafe(); void fetchAnalytics(); }} />
+      )}
       {/* Period selector */}
       <div className="flex items-center justify-between gap-2 mb-5">
         <div className="flex items-center gap-2">
