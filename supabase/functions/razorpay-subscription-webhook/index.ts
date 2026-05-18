@@ -74,10 +74,26 @@ Deno.serve(async (req) => {
     switch (evt.event) {
       case "subscription.activated": {
         if (cafeSubId) {
+          // Recover the chosen plan id from the Razorpay subscription's notes.
+          // We stash it there in razorpay-create-subscription so the activation
+          // can restore it to our DB without re-querying Razorpay.
+          const internalPlanId = sub?.notes?.internal_plan_id ?? null;
+          let lockedPriceInr: number | null = null;
+          if (internalPlanId) {
+            const { data: pl } = await admin
+              .from("subscription_plans")
+              .select("price_monthly_inr")
+              .eq("id", internalPlanId)
+              .maybeSingle();
+            lockedPriceInr = pl?.price_monthly_inr ?? null;
+          }
+
           await admin
             .from("cafe_subscriptions")
             .update({
               status: "active",
+              plan_id: internalPlanId,
+              subscribed_price_monthly_inr: lockedPriceInr,
               current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
               current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
               past_due_since: null,

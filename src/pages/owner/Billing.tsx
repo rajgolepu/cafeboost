@@ -31,6 +31,7 @@ type SubInfo = {
   plan_code: string | null;
   plan_name: string | null;
   price_monthly_inr: number | null;
+  subscribed_price_monthly_inr: number | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
   trial_days_remaining: number | null;
@@ -154,7 +155,11 @@ export default function OwnerBilling() {
           <div>
             <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Current plan</p>
             <h2 className="font-display text-2xl font-bold mt-1">
-              {sub?.plan_name ?? (sub?.status === "trialing" ? "Free trial" : "—")}
+              {sub?.status === "active" && sub.plan_name
+                ? sub.plan_name
+                : sub?.status === "trialing"
+                  ? "Free trial"
+                  : sub?.plan_name ?? "—"}
             </h2>
             {sub && (
               <div className="flex items-center gap-2 mt-2 flex-wrap">
@@ -174,7 +179,17 @@ export default function OwnerBilling() {
             )}
           </div>
           <div className="text-right">
-            <p className="text-3xl font-display font-bold">{sub?.price_monthly_inr ? fmtINR(sub.price_monthly_inr) : "—"}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+            <p className="text-3xl font-display font-bold">
+              {sub?.status === "active"
+                ? fmtINR(sub.subscribed_price_monthly_inr ?? sub.price_monthly_inr ?? 0)
+                : sub?.status === "past_due" && sub.subscribed_price_monthly_inr != null
+                  ? fmtINR(sub.subscribed_price_monthly_inr)
+                  : "—"
+              }
+              {(sub?.status === "active" || sub?.status === "past_due") && (
+                <span className="text-sm font-normal text-muted-foreground">/mo</span>
+              )}
+            </p>
           </div>
         </div>
         {sub?.status === "trialing" && (

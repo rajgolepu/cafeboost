@@ -106,12 +106,18 @@ Deno.serve(async (req) => {
     const subJson = await subRes.json();
     if (!subRes.ok) throw new Error(subJson?.error?.description ?? "Failed to create subscription");
 
-    // Persist the razorpay_subscription_id and target plan on our row.
+    // Persist the razorpay_subscription_id but NOT plan_id. The plan_id
+    // only becomes "the current plan" once Razorpay's webhook confirms
+    // activation (subscription.activated handler in razorpay-subscription-
+    // webhook). If the owner picks a plan and abandons checkout, status
+    // stays "trialing" and plan_id stays whatever it was before — instead
+    // of showing the abandoned plan as the current one. The chosen plan id
+    // is preserved in the Razorpay subscription's `notes.internal_plan_id`
+    // and gets restored to our DB when the webhook fires.
     await admin
       .from("cafe_subscriptions")
       .update({
         razorpay_subscription_id: subJson.id,
-        plan_id: plan.id,
       })
       .eq("cafe_id", cafe.id);
 
