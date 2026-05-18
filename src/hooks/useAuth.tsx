@@ -82,6 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setSession(s);
         setUser(s.user);
+        // Set loading=true so RequireRole waits for fresh roles.
+        // Without this, a cached session sets loading=false, then signIn
+        // fires onAuthStateChange but loading is already false — RequireRole
+        // checks stale roles and redirects to /discover.
+        setLoading(true);
         // Defer loading=false until AFTER roles are set. This prevents RequireRole
         // from flickering (roles=[] → correct roles) and redirecting owner/staff
         // to /discover before roles arrive.
