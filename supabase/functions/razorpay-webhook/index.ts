@@ -11,13 +11,28 @@ async function hmacSha256Hex(secret: string, body: string) {
   return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Constant-time comparison of two equal-length hex strings to prevent
+ * timing attacks against HMAC verification. A normal `a !== b` comparison
+ * short-circuits on the first byte mismatch, leaking how many leading
+ * bytes match.
+ */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) {
+    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   const secret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET")!;
   const sig = req.headers.get("x-razorpay-signature") ?? "";
   const body = await req.text();
   const expected = await hmacSha256Hex(secret, body);
-  if (sig !== expected) return new Response("invalid signature", { status: 401 });
+  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 401 });
 
   const evt = JSON.parse(body);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
