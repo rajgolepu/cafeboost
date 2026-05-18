@@ -4,8 +4,13 @@ import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
 import { ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Search, Heart, Sparkles, Star } from "lucide-react";
 import heroImage from "@/assets/hero-cafe.jpg";
-import { useEffect, useState } from "react";
-import { QrScannerDialog } from "@/components/QrScannerDialog";
+import { lazy, Suspense, useEffect, useState } from "react";
+
+// Lazy-load the heavy @zxing-based scanner so it isn't pulled into the
+// landing-page bundle (~413 KB). It only loads when the user clicks "Scan QR".
+const QrScannerDialog = lazy(() =>
+  import("@/components/QrScannerDialog").then((m) => ({ default: m.QrScannerDialog }))
+);
 
 const perks = [
   { icon: Gift, title: "Earn rewards", desc: "Collect points every visit at your favorite cafes." },
@@ -75,7 +80,11 @@ export default function CustomerLanding() {
               </Button>
               <Link to="/auth"><Button variant="ghost" size="xl">Sign in</Button></Link>
             </div>
-            <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
+            {scanOpen && (
+              <Suspense fallback={null}>
+                <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
+              </Suspense>
+            )}
             <div className="mt-8 flex items-center gap-6 text-sm text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <div className="flex">

@@ -1,12 +1,13 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, Activity, Monitor, Table,
+  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, Moon, Sun, CreditCard,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
+import { useTheme } from "@/hooks/useTheme";
 import { NotificationsBell } from "./NotificationsBell";
 
 const nav = [
@@ -19,6 +20,7 @@ const nav = [
   { to: "/owner/qr", label: "QR Codes", icon: QrCode },
   { to: "/owner/staff", label: "Staff", icon: UserRoundCog },
   { to: "/owner/payments", label: "Payments", icon: Wallet },
+  { to: "/owner/billing", label: "Billing", icon: CreditCard },
   { to: "/owner/settings", label: "Settings", icon: Settings },
 ];
 
@@ -30,6 +32,7 @@ export function OwnerLayout({
   const location = useLocation();
   const { profile } = useAuth();
   const { cafe } = useOwnerCafe();
+  const { toggle: toggleTheme, theme } = useTheme();
 
   // Unlock the AudioContext on the first user interaction so notification
   // beeps can play. Browsers block audio until a real user gesture occurs.
@@ -121,6 +124,9 @@ export function OwnerLayout({
               {subtitle && <p className="text-sm text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
             </div>
             <NotificationsBell />
+            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle dark mode">
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </Button>
             {action}
           </div>
         </header>

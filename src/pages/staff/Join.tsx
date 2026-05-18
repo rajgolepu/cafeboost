@@ -66,13 +66,29 @@ export default function StaffJoin() {
         if (signInError) throw signInError;
         await joinWithCode();
       } else {
+        // Sign-up flow. Note: the user starts as a customer profile and is
+        // upgraded to a staff role inside the cafe by `join_staff_with_code`
+        // once we have a valid session. Email confirmation can leave us
+        // without a session — in that case we ask the user to click the
+        // confirmation link, then return here with the same invite URL.
         const { data, error: signUpError } = await supabase.auth.signUp({
-          email: email.trim(), password,
-          options: { emailRedirectTo: staffJoinRedirectUrl(code), data: { full_name: fullName, role: "customer" } },
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: staffJoinRedirectUrl(code),
+            // Don't pre-stamp role=customer in user_metadata — the
+            // handle_new_user trigger reads this, and getting it wrong
+            // creates an extra cleanup step. Default profile creation is fine.
+            data: { full_name: fullName },
+          },
         });
         if (signUpError) throw signUpError;
-        if (!data.session) { toast.success("Confirm your email, then return here with your staff code."); setMode("signin"); }
-        else await joinWithCode();
+        if (!data.session) {
+          toast.success("Confirm your email, then return here with your staff code.");
+          setMode("signin");
+        } else {
+          await joinWithCode();
+        }
       }
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setLoading(false); manualSubmitRef.current = false; }

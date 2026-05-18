@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Copy, Loader2, Monitor, RefreshCw } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -114,11 +116,16 @@ export default function OwnerSettings() {
     toast.success("KDS PIN set — kitchen can pair using this PIN");
   };
 
+  const [revokeId, setRevokeId] = useState<string | null>(null);
   const revokeDevice = async (id: string) => {
-    if (!confirm("Sign this kitchen device out? It will need to pair again.")) return;
-    const { error } = await supabase.from("kds_devices").delete().eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    setDevices((d) => d.filter((x) => x.id !== id));
+    setRevokeId(id);
+  };
+  const handleRevokeConfirm = async () => {
+    if (!revokeId) return;
+    const { error } = await supabase.from("kds_devices").delete().eq("id", revokeId);
+    if (error) { toast.error(error.message); setRevokeId(null); return; }
+    setDevices((d) => d.filter((x) => x.id !== revokeId));
+    setRevokeId(null);
     toast.success("Device revoked");
   };
 
@@ -299,6 +306,29 @@ export default function OwnerSettings() {
           </>
         )}
       </Card>
+
+      <Card className="p-6 max-w-2xl mt-6 space-y-3">
+        <div>
+          <h2 className="font-display text-xl font-bold">Push notifications on this device</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Get a browser/desktop notification the moment a new order or booking comes in. You'll need to enable notifications on each device you sign into.
+          </p>
+        </div>
+        <PushNotificationToggle cafeId={cafe?.id} label="Order &amp; booking alerts" />
+      </Card>
+
+      <AlertDialog open={!!revokeId} onOpenChange={(open) => { if (!open) setRevokeId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revoke kitchen device?</AlertDialogTitle>
+            <AlertDialogDescription>This will sign the device out. It will need to pair again using a new code.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRevokeConfirm}>Revoke</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }

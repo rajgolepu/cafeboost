@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Logo } from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { kdsDevice } from "@/lib/kdsDevice";
@@ -165,10 +166,13 @@ export default function KDSPage() {
     return g;
   }, [board]);
 
+  const [showUnpairDialog, setShowUnpairDialog] = useState(false);
+  const unpair = () => { setShowUnpairDialog(true); };
+  const handleUnpairConfirm = () => { kdsDevice.clear(); setToken(null); setShowUnpairDialog(false); };
+
   if (!token) return <PairingScreen onPaired={(t, l) => { kdsDevice.save(t, l); setToken(t); }} />;
   if (boardLoading && !board) return <div className="min-h-screen grid place-items-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>;
 
-  const unpair = () => { if (!confirm("Unpair this device?")) return; kdsDevice.clear(); setToken(null); };
   const presets = board?.cafe.eta_presets ?? [5, 10, 15, 20, 30];
 
   const renderOrder = (o: KdsOrder) => {
@@ -266,6 +270,19 @@ export default function KDSPage() {
           <Column title="Ready for runner" list={groups.ready} icon={CheckCircle2} accent="text-green-500" />
         </div>
       </main>
+
+      <AlertDialog open={showUnpairDialog} onOpenChange={setShowUnpairDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unpair this device?</AlertDialogTitle>
+            <AlertDialogDescription>This kitchen display will be disconnected. You'll need to pair it again with a new code.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUnpairConfirm}>Unpair</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

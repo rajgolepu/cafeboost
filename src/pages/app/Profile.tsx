@@ -9,6 +9,7 @@ import { Loader2, LogIn } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 
 export default function CustomerProfile() {
   const { user, profile, loading, refreshProfile } = useAuth();
@@ -66,6 +67,10 @@ export default function CustomerProfile() {
         <div className="space-y-2"><Label>Birthday</Label><Input type="date" value={birthday} onChange={e => setBirthday(e.target.value)} /></div>
         <Button variant="hero" onClick={save} disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}</Button>
       </Card>
+
+      <div className="mt-4">
+        <PushNotificationToggle label="Order updates" />
+      </div>
     </CustomerLayout>
   );
 }

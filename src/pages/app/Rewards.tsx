@@ -16,6 +16,7 @@ type Redemption = { id: string; reward_title: string; code: string; status: "pen
 export default function CustomerRewards() {
   const cafe = useActiveCafe();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [history, setHistory] = useState<Redemption[]>([]);
   const [points, setPoints] = useState(0);

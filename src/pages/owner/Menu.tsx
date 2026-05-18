@@ -6,13 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Plus, Trash2, UtensilsCrossed, Pencil } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { menuItemSchema } from "@/lib/validation";
 import { fmtMoney } from "@/lib/currency";
 
-type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean };
+type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean; image_url: string | null };
 
 export default function OwnerMenu() {
   const { cafe, loading: cafeLoading } = useOwnerCafe();
@@ -20,12 +21,13 @@ export default function OwnerMenu() {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ category: "", name: "", description: "", price: 0 });
   const [editing, setEditing] = useState<MenuItem | null>(null);
-  const [editForm, setEditForm] = useState({ category: "", name: "", description: "", price: 0 });
+  const [editForm, setEditForm] = useState({ category: "", name: "", description: "", price: 0, image_url: "" });
   const [editSaving, setEditSaving] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
 
   useEffect(() => {
     if (!cafe) return;
-    void supabase.from("menu_items").select("id, category, name, description, price, tags, available")
+    void supabase.from("menu_items").select("id, category, name, description, price, tags, available, image_url")
       .eq("cafe_id", cafe.id).order("category").order("name")
       .then(({ data }) => { setItems((data as MenuItem[]) ?? []); setLoading(false); });
   }, [cafe]);
@@ -45,9 +47,13 @@ export default function OwnerMenu() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this item? Past orders keep their item names.")) return;
-    await supabase.from("menu_items").delete().eq("id", id);
-    setItems(p => p.filter(i => i.id !== id));
+    setDeleteDialog({ open: true, id });
+  };
+  const handleDeleteConfirm = async () => {
+    if (!deleteDialog.id) return;
+    await supabase.from("menu_items").delete().eq("id", deleteDialog.id);
+    setItems(p => p.filter(i => i.id !== deleteDialog.id));
+    setDeleteDialog({ open: false, id: null });
   };
 
   const toggle = async (id: string, available: boolean) => {
@@ -62,6 +68,7 @@ export default function OwnerMenu() {
       name: item.name,
       description: item.description ?? "",
       price: Number(item.price),
+      image_url: item.image_url ?? "",
     });
   };
 
@@ -70,12 +77,12 @@ export default function OwnerMenu() {
     const parsed = menuItemSchema.safeParse(editForm);
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     setEditSaving(true);
-    // UPDATE only — never delete + re-insert (would orphan order_items references).
     const { data, error } = await supabase.from("menu_items").update({
       category: parsed.data.category,
       name: parsed.data.name,
       description: parsed.data.description || null,
       price: parsed.data.price,
+      image_url: editForm.image_url.trim() || null,
     }).eq("id", editing.id).select().single();
     setEditSaving(false);
     if (error) { toast.error(error.message); return; }
@@ -125,6 +132,7 @@ export default function OwnerMenu() {
             <div className="space-y-2"><Label>Name</Label><Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} /></div>
             <div className="space-y-2"><Label>Description</Label><Input value={editForm.description} onChange={e => setEditForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="space-y-2"><Label>Price</Label><Input type="number" step="0.01" value={editForm.price || ""} onChange={e => setEditForm(p => ({ ...p, price: parseFloat(e.target.value) || 0 }))} /></div>
+            <div className="space-y-2"><Label>Image URL</Label><Input value={editForm.image_url} onChange={e => setEditForm(p => ({ ...p, image_url: e.target.value }))} placeholder="https://..." />{editForm.image_url && <img src={editForm.image_url} alt="Preview" className="w-20 h-20 object-cover rounded-lg mt-1" />}</div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)} disabled={editSaving}>Cancel</Button>
@@ -134,6 +142,19 @@ export default function OwnerMenu() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog((d) => ({ ...d, open }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete menu item?</AlertDialogTitle>
+            <AlertDialogDescription>Past orders will keep the item name, but it won't appear on the menu anymore.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </OwnerLayout>
   );
 }

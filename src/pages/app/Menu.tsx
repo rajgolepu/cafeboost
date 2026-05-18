@@ -13,7 +13,7 @@ import { useCart } from "@/lib/cartContext";
 import { useQuery } from "@tanstack/react-query";
 import { currencySymbol } from "@/lib/currency";
 
-type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean };
+type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean; image_url: string | null };
 
 export default function CustomerMenu() {
   const cafe = useActiveCafe();
@@ -30,7 +30,7 @@ export default function CustomerMenu() {
     queryFn: async () => {
       if (!cafe) return [];
       const { data, error } = await supabase.from("menu_items")
-        .select("id, category, name, description, price, tags, available")
+        .select("id, category, name, description, price, tags, available, image_url")
         .eq("cafe_id", cafe.id).order("category").order("name");
       if (error) throw error;
       return (data as MenuItem[]) || [];
@@ -87,6 +87,7 @@ export default function CustomerMenu() {
             const inCart = cart.find(c => c.id === item.id);
             return (
               <Card key={item.id} className={`p-4 flex items-center justify-between ${!item.available ? "opacity-50" : ""}`}>
+                {item.image_url && <img src={item.image_url} alt={item.name} className="w-14 h-14 rounded-lg object-cover shrink-0 mr-3" loading="lazy" />}
                 <div className="min-w-0 flex-1 mr-3">
                   <p className="text-sm font-medium">{item.name}{!item.available && <span className="text-xs text-destructive ml-2">Unavailable</span>}</p>
                   {item.description && <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>}

@@ -1,10 +1,11 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown, X } from "lucide-react";
+import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown, Moon, Sun } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
+import { useTheme } from "@/hooks/useTheme";
 
 const nav = [
   { to: "/app", label: "Home", icon: Home, end: true },
@@ -22,6 +23,7 @@ export function CustomerLayout({
   const cafe = useActiveCafe();
   const navigate = useNavigate();
   const location = useLocation();
+  const { toggle: toggleTheme, theme } = useTheme();
 
   const onLogout = async () => { await signOut(); navigate("/discover"); };
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
@@ -47,6 +49,9 @@ export function CustomerLayout({
             </span>
           )}
           <div className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle dark mode">
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </Button>
             {user ? (
               <>
                 <span className="text-sm text-muted-foreground hidden sm:inline">

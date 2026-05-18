@@ -28,12 +28,19 @@ export default function CafePublic() {
     void (async () => {
       const { data: cafe } = await supabase
         .from("cafes")
-        .select("id, slug, name, logo_url, banner_url, currency")
+        .select("id, slug, name, logo_url, banner_url, currency, onboarding_completed, accept_online_orders")
         .eq("slug", slug)
         .maybeSingle();
 
       if (cancelled) return;
       if (!cafe) { setError("Cafe not found."); return; }
+
+      // If the cafe hasn't finished setup, don't route customers in — they'd
+      // hit an empty menu. Bail with a friendly message instead.
+      if (!cafe.onboarding_completed) {
+        setError("This cafe isn't ready for orders yet. Please check back later.");
+        return;
+      }
 
       setActiveCafe({
         id: cafe.id,
@@ -57,7 +64,10 @@ export default function CafePublic() {
       }
 
       // Customers and anonymous users land on the customer app.
-      navigate(destination, { replace: true });
+      // If the cafe isn't currently accepting online orders, send them to /app
+      // (browseable home) instead of /app/menu where they'd try to checkout.
+      const dest = cafe.accept_online_orders ? destination : "/app";
+      navigate(dest, { replace: true });
     })();
 
     return () => { cancelled = true; };
