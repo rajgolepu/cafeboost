@@ -13,7 +13,7 @@ import { useAuth, type AppRole } from "@/hooks/useAuth";
 export function RequireRole({
   role, children,
 }: { role: AppRole; children: ReactNode }) {
-  const { user, loading, hasRole } = useAuth();
+  const { user, loading, rolesLoaded, hasRole } = useAuth();
   const location = useLocation();
 
   // Customer routes: pass through immediately — no auth gate for browsing.
@@ -21,8 +21,8 @@ export function RequireRole({
     return <>{children}</>;
   }
 
-  // Owner/staff routes: must wait for auth to resolve.
-  if (loading) {
+  // Owner/staff routes: must wait for auth AND roles to resolve.
+  if (loading || !rolesLoaded) {
     return (
       <div className="min-h-screen grid place-items-center bg-background">
         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />

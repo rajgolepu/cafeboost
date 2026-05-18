@@ -8,9 +8,9 @@ import { useAuth } from "@/hooks/useAuth";
 const staffRoles = ["runner"];
 
 export function RequireStaff({ children }: { children: ReactNode }) {
-  const { user, loading, roles } = useAuth();
+  const { user, loading, rolesLoaded, roles } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="min-h-screen grid place-items-center bg-background"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>;
+  if (loading || !rolesLoaded) return <div className="min-h-screen grid place-items-center bg-background"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>;
   if (!user) return <Navigate to={`/staff/join?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (!roles.some((role) => staffRoles.includes(role))) return <Navigate to="/staff/join" replace />;
   return <>{children}</>;
