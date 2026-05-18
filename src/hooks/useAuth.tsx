@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { setActiveCafe } from "@/lib/cafeContext";
 import type { Tables } from "@/integrations/supabase/types";
 
-export type AppRole = "owner" | "customer" | "manager" | "cashier" | "chef" | "waiter" | "runner";
+export type AppRole = "owner" | "customer" | "manager" | "cashier" | "chef" | "waiter" | "runner" | "super_admin";
 
 export type Profile = Omit<Tables<"profiles">, "role" | "recent_cafes"> & {
   role: AppRole;
@@ -15,7 +15,7 @@ const PROFILE_COLS =
   "id, user_id, role, full_name, email, phone, birthday, cafe_id, favorite_cafes, recent_cafes, is_guest, claimed_at, tags, notes";
 
 function isAppRole(role: string): role is AppRole {
-  return role === "owner" || role === "customer" || role === "manager" || role === "cashier" || role === "chef" || role === "waiter" || role === "runner";
+  return role === "owner" || role === "customer" || role === "manager" || role === "cashier" || role === "chef" || role === "waiter" || role === "runner" || role === "super_admin";
 }
 
 type AuthState = {

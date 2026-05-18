@@ -30,9 +30,10 @@ export function RequireRole({
     );
   }
   if (!user) {
-    return <Navigate to="/for-cafes/auth" replace />;
+    return <Navigate to={role === "super_admin" ? "/auth?mode=signin&returnTo=/admin" : "/for-cafes/auth"} replace />;
   }
   if (!hasRole(role)) {
+    if (role === "super_admin") return <Navigate to="/" replace />;
     return <Navigate to={role === "owner" ? "/discover" : "/dashboard"} replace />;
   }
   return <>{children}</>;
