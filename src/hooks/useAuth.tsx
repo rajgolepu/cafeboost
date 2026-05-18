@@ -24,6 +24,7 @@ type AuthState = {
   profile: Profile | null;
   roles: AppRole[];
   loading: boolean;
+  rolesLoaded: boolean;
   isGuest: boolean;
   loginSession: string;
   refreshProfile: () => Promise<void>;
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rolesLoaded, setRolesLoaded] = useState(false);
   const [loginSession] = useState<string>(() => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
   const mounted = useRef(true);
 
@@ -78,20 +80,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setRoles([]);
         setActiveCafe(null);
+        setRolesLoaded(true);
         setLoading(false);
       } else {
         setSession(s);
         setUser(s.user);
-        // Set loading=true so RequireRole waits for fresh roles.
-        // Without this, a cached session sets loading=false, then signIn
-        // fires onAuthStateChange but loading is already false — RequireRole
-        // checks stale roles and redirects to /discover.
-        setLoading(true);
-        // Defer loading=false until AFTER roles are set. This prevents RequireRole
-        // from flickering (roles=[] → correct roles) and redirecting owner/staff
-        // to /discover before roles arrive.
+        setRolesLoaded(false);
         fetchProfileAndRoles(s.user.id).then(() => {
-          if (mounted.current) setLoading(false);
+          if (mounted.current) {
+            setRolesLoaded(true);
+            setLoading(false);
+          }
         });
       }
     });
@@ -103,7 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (s?.user) {
         await fetchProfileAndRoles(s.user.id);
       }
-      if (mounted.current) setLoading(false);
+      if (mounted.current) {
+        setRolesLoaded(true);
+        setLoading(false);
+      }
     });
 
     return () => {
@@ -125,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const value: AuthState = {
-    session, user, profile, roles, loading,
+    session, user, profile, roles, loading, rolesLoaded,
     isGuest: profile?.is_guest ?? false,
     loginSession, refreshProfile,
     hasRole: (role) => roles.includes(role),
