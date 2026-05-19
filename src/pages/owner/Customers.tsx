@@ -27,7 +27,9 @@ export default function OwnerCustomers() {
     if (!cafe) return;
     let cancelled = false;
     setLoading(true);
-    void fetchCafeCustomers(cafe.id).then((r) => { if (!cancelled) { setRows(r); setLoading(false); } });
+    void fetchCafeCustomers(cafe.id)
+      .then((r) => { if (!cancelled) { setRows(r); setLoading(false); } })
+      .catch(() => { if (!cancelled) { setLoading(false); import("sonner").then(m => m.toast.error("Couldn't load customers")); } });
     return () => { cancelled = true; };
   }, [cafe]);
 
