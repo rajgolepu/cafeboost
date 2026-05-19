@@ -80,12 +80,17 @@ Deno.serve(async (req) => {
     }
 
     // Service-role-only path for internal triggers (DB triggers, other edge
-    // functions). Identified by _internal=true in body and the Authorization
-    // header carrying the service role key (which is never sent from a
-    // browser, so this is hard to forge from the client).
+    // functions). Identified by _internal=true in body and either:
+    // 1. Authorization header carrying the service role key, OR
+    // 2. X-Push-Secret header matching the PUSH_INTERNAL_SECRET env var
     const authHeader = req.headers.get("Authorization") ?? "";
+    const pushSecret = req.headers.get("X-Push-Secret") ?? "";
     const SR_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const isInternal = payload._internal === true && authHeader === `Bearer ${SR_KEY}`;
+    const PUSH_SECRET = Deno.env.get("PUSH_INTERNAL_SECRET") ?? SR_KEY;
+    const isInternal = payload._internal === true && (
+      authHeader === `Bearer ${SR_KEY}` ||
+      (pushSecret.length > 0 && pushSecret === PUSH_SECRET)
+    );
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, SR_KEY);
 

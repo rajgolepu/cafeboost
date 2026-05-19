@@ -102,6 +102,14 @@ export default function OwnerStaff() {
       if (error) toast.error(error.message); else { toast.success("Staff removed"); await load(); }
     }});
   };
+  const deleteStaffPermanently = async (userId: string, name: string) => {
+    if (!cafe) return;
+    setConfirmAction({ open: true, title: `Permanently delete ${name}?`, desc: "This removes all their records, shifts, and data from your cafe. Cannot be undone.", onConfirm: async () => {
+      const { error } = await supabase.from("cafe_staff").delete().eq("cafe_id", cafe.id).eq("user_id", userId);
+      if (error) toast.error(error.message);
+      else { toast.success("Staff permanently deleted"); await load(); }
+    }});
+  };
 
   if (cafeLoading || loading) return <OwnerLayout title="Staff"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></OwnerLayout>;
 
@@ -183,6 +191,7 @@ export default function OwnerStaff() {
                           {p.email && <p className="text-xs text-muted-foreground mt-0.5">{p.email}</p>}
                         </div>
                         <Button variant="ghost" size="sm" onClick={() => removeStaff(p.user_id)}>Remove</Button>
+                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteStaffPermanently(p.user_id, p.name)}>Delete</Button>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
                         <div><p className="text-xl font-display font-bold">{total}</p><p className="text-[10px] uppercase text-muted-foreground">actions</p></div>
