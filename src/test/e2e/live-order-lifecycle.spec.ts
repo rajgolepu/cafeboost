@@ -1,11 +1,29 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Configuration
-const CUSTOMER = { email: 'golepu@gmail.com', pass: 'Golepu@2000' };
-const OWNER = { email: '1golepu@gmail.com', pass: 'Golepu@2000' };
-const TARGET_CAFE = "Raj Resto";
+// Credentials are read from environment variables, never committed.
+// Configure via CI secrets (Cursor Cloud / GitHub Actions) or a local
+// .env.e2e file (gitignored). The previous hardcoded values were
+// rotated on 2026-05-20 — do not restore them.
+const CUSTOMER = {
+  email: process.env.E2E_CUSTOMER_EMAIL ?? '',
+  pass: process.env.E2E_CUSTOMER_PASSWORD ?? '',
+};
+const OWNER = {
+  email: process.env.E2E_OWNER_EMAIL ?? '',
+  pass: process.env.E2E_OWNER_PASSWORD ?? '',
+};
+const TARGET_CAFE = process.env.E2E_TARGET_CAFE ?? '';
+
+const E2E_CREDS_PRESENT =
+  !!CUSTOMER.email && !!CUSTOMER.pass &&
+  !!OWNER.email && !!OWNER.pass &&
+  !!TARGET_CAFE;
 
 test.describe('Live Order Lifecycle', () => {
+  test.skip(
+    !E2E_CREDS_PRESENT,
+    'E2E_CUSTOMER_EMAIL/PASSWORD, E2E_OWNER_EMAIL/PASSWORD, and E2E_TARGET_CAFE must be set to run this spec.',
+  );
   
   test('Full Customer to Owner Workflow', async ({ browser }) => {
     // 1. Setup Isolated Contexts

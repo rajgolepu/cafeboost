@@ -51,7 +51,7 @@ export default function CustomerBook() {
 
   useEffect(() => {
     if (!cafe) return;
-    void supabase.from("cafes").select("opening_hours").eq("id", cafe.id).maybeSingle()
+    void supabase.from("cafes_safe").select("opening_hours").eq("id", cafe.id).maybeSingle()
       .then(({ data }) => setOpeningHours((data?.opening_hours as OpeningHours) ?? null));
   }, [cafe]);
 

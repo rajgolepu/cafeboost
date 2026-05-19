@@ -23,6 +23,7 @@ const mockSupabase = {
   single: vi.fn().mockResolvedValue({ data: { cafe_id: 'cafe_123' }, error: null }),
   maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'order_123', cafe_id: 'cafe_123' }, error: null }),
   insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+  update: vi.fn().mockReturnThis(),
 };
 
 vi.mock('@supabase/supabase-js', () => ({
