@@ -27,6 +27,13 @@ BEGIN;
 -- Drop the public read policy that exposed secret columns.
 DROP POLICY IF EXISTS "Public read onboarded cafes" ON public.cafes;
 
+-- booking_duration_minutes was used by the customer booking flow but
+-- never had its own migration — it was added out-of-band to local /
+-- staging DBs. Define it here (idempotent) so cafes_safe can include it
+-- in any environment.
+ALTER TABLE public.cafes
+  ADD COLUMN IF NOT EXISTS booking_duration_minutes INTEGER NOT NULL DEFAULT 90;
+
 -- Recreate cafes_safe to include booking_duration_minutes (used by Book.tsx)
 -- and explicitly exclude every secret column. View runs as owner so
 -- callers don't need direct SELECT on cafes.
