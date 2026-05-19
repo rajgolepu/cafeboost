@@ -154,12 +154,12 @@ CREATE POLICY "Users read own roles" ON public.user_roles
 -- ─── customer_favorites ───
 DROP POLICY IF EXISTS "Customer read own favorites" ON public.customer_favorites;
 CREATE POLICY "Customer read own favorites" ON public.customer_favorites
-  FOR SELECT USING (customer_user_id = (SELECT auth.uid()));
+  FOR SELECT USING (customer_id = (SELECT auth.uid()));
 
 DROP POLICY IF EXISTS "Customer manage favorites" ON public.customer_favorites;
 CREATE POLICY "Customer manage favorites" ON public.customer_favorites
-  FOR ALL USING (customer_user_id = (SELECT auth.uid()))
-  WITH CHECK (customer_user_id = (SELECT auth.uid()));
+  FOR ALL USING (customer_id = (SELECT auth.uid()))
+  WITH CHECK (customer_id = (SELECT auth.uid()));
 
 -- ─── staff_shifts ───
 DROP POLICY IF EXISTS "Staff read own shifts" ON public.staff_shifts;

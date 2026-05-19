@@ -18,26 +18,19 @@
 -- ═══════════════════════════════════════════════════════════════════════
 
 -- Set the project URL as a database-level setting
-ALTER DATABASE postgres SET app.settings.supabase_url = 'https://qeocxmqqhhvulfwvahdg.supabase.co';
+-- NOTE: ALTER DATABASE SET requires superuser on hosted Supabase.
+-- Instead, we hardcode the URL directly in the trigger functions below.
 
--- Ensure vault extension is available
-CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;
+-- Ensure vault extension is available (already enabled on hosted Supabase)
+-- CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;
 
--- Insert service_role_key into vault if not already there.
--- On hosted Supabase, during migration execution (via supabase db push),
--- the connection runs as postgres which can read from internal settings.
--- We use a DO block to conditionally insert.
+-- Check if service_role_key exists in vault
 DO $$
 BEGIN
-  -- Only insert if not already present
   IF NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name = 'service_role_key') THEN
-    -- The key must be set manually via Supabase Dashboard > SQL Editor:
-    -- SELECT vault.create_secret('<your-service-role-key>', 'service_role_key');
-    -- This migration just ensures the vault extension is ready.
-    RAISE NOTICE 'vault.secrets does not contain service_role_key. Push notifications will not fire until you run: SELECT vault.create_secret(''<key>'', ''service_role_key'');';
+    RAISE NOTICE 'Push notifications require service_role_key in vault. Run: SELECT vault.create_secret(''<key>'', ''service_role_key'');';
   END IF;
 EXCEPTION WHEN OTHERS THEN
-  -- vault schema might not exist on local Docker; that's fine
   RAISE NOTICE 'vault not available — push triggers will no-op';
 END $$;
 
