@@ -1,4 +1,10 @@
 project_id = "qeocxmqqhhvulfwvahdg"
 
+# Webhook endpoints called by Razorpay are public — Razorpay can't send a
+# Supabase JWT. We rely on the X-Razorpay-Signature HMAC verification
+# inside each function for authentication.
 [functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.razorpay-subscription-webhook]
 verify_jwt = false
