@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
       const p = evt.payload?.payment?.entity;
       const orderId = p?.notes?.cafe_order_id;
       if (orderId) {
-        await admin.rpc("record_payment_capture", {
+        const { error: rpcErr } = await admin.rpc("record_payment_capture", {
           _order_id: orderId,
           _method: p.method ?? "upi",
           _rzp_order_id: p.order_id ?? null,
@@ -52,6 +52,20 @@ Deno.serve(async (req) => {
           _rzp_signature: sig,
           _paid_amount_paise: p.amount ?? null,  // amount in paise for server-side validation
         });
+        if (rpcErr) {
+          // Do NOT silently fall back to a direct UPDATE here. The RPC
+          // performs amount/integrity validation; bypassing it lets a
+          // malicious webhook payload mark an order paid for an amount
+          // that doesn't match the captured payment. We surface the
+          // error so Razorpay retries (non-2xx) and we get an alert.
+          console.error("record_payment_capture failed:", rpcErr.message, rpcErr);
+          throw new Error(`record_payment_capture failed: ${rpcErr.message}`);
+        }
+        // RPC succeeded — also auto-accept the order for kitchen
+        await admin.from("orders").update({
+          status: "accepted",
+          accepted_at: new Date().toISOString(),
+        }).eq("id", orderId).eq("status", "placed");
         // Look up cafe_id for the log
         const { data: ord } = await admin.from("orders").select("cafe_id").eq("id", orderId).single();
         await admin.from("payment_attempts").insert({

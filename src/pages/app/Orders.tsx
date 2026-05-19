@@ -179,7 +179,7 @@ export default function CustomerOrders() {
   const handleReorder = async (o: Order) => {
     try {
       // Get cafe info first
-      const { data: cafe, error: cafeError } = await supabase.from("cafes").select("id, slug, name").eq("id", o.cafe_id).single();
+      const { data: cafe, error: cafeError } = await supabase.from("cafes_safe").select("id, slug, name").eq("id", o.cafe_id).single();
       if (cafeError || !cafe) throw new Error("Cafe not found");
 
       // Get order items

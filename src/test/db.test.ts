@@ -43,7 +43,7 @@ describe('Database RPC Tests', () => {
         }
       });
       // Find a valid cafe to test with
-      const { data: cafe, error: cafeError } = await supabase.from('cafes').select('id').limit(1).maybeSingle();
+      const { data: cafe, error: cafeError } = await supabase.from('cafes_safe').select('id').limit(1).maybeSingle();
       if (cafeError) throw cafeError;
       if (cafe) {
         testCafeId = cafe.id;
