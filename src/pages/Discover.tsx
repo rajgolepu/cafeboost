@@ -28,7 +28,11 @@ export default function Discover() {
     document.title = "Discover Cafes — CafeBoost";
     void supabase.from("cafes").select("id, slug, name, city, description")
       .eq("onboarding_completed", true).order("name")
-      .then(({ data }) => { setCafes((data as Cafe[]) ?? []); setLoading(false); });
+      .then(({ data, error }) => {
+        if (error) { import("sonner").then(m => m.toast.error("Couldn't load cafes. Pull to refresh.")); }
+        setCafes((data as Cafe[]) ?? []);
+        setLoading(false);
+      });
   }, []);
 
   const pick = (c: Cafe) => {
