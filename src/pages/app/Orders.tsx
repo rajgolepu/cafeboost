@@ -18,7 +18,7 @@ import { Loader2, ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Packag
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { setActiveCafe } from "@/lib/cafeContext";
+import { setActiveCafe, useActiveCafe } from "@/lib/cafeContext";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import type { Database } from "@/integrations/supabase/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -117,6 +117,7 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
 export default function CustomerOrders() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const cafe = useActiveCafe();
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
   const [refundDialog, setRefundDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
@@ -126,10 +127,11 @@ export default function CustomerOrders() {
     queryKey: ["customer-orders", user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data, error } = await supabase.from("orders")
+      let query = supabase.from("orders")
         .select("*, cafe:cafes(name, currency), order_items(*)")
-        .eq("customer_user_id", user.id)
-        .order("created_at", { ascending: false }).limit(50);
+        .eq("customer_user_id", user.id);
+      if (cafe?.id) query = query.eq("cafe_id", cafe.id);
+      const { data, error } = await query.order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       return (data as unknown as Order[]) || [];
     },
