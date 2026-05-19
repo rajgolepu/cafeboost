@@ -60,13 +60,14 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!cafe) throw new Error("No cafe found for this user");
 
-    // Look up the plan
+    // Look up the plan (must be active)
     const { data: plan } = await admin
       .from("subscription_plans")
       .select("id, code, name, price_monthly_inr, razorpay_plan_id")
       .eq("id", plan_id)
+      .eq("is_active", true)
       .maybeSingle();
-    if (!plan) throw new Error("Plan not found");
+    if (!plan) throw new Error("Plan not found or inactive");
 
     // Lazily create a Razorpay plan if we don't have one yet.
     let razorpayPlanId = plan.razorpay_plan_id;

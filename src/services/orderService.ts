@@ -67,13 +67,6 @@ export async function placeOrder(input: PlaceOrderInput) {
     if (error) throw error;
     const r = data as { id: string; subtotal: number; tax_amount: number; total_amount: number; earned_points: number };
 
-    // Fire-and-forget: email a confirmation if the customer has an account
-    // with an email. Best-effort — never block order placement on email.
-    void sendOrderConfirmationEmail(r.id, input).catch((e) => {
-      // eslint-disable-next-line no-console
-      console.warn("[orderService] confirmation email failed:", e);
-    });
-
     return {
       id: r.id,
       subtotal: Number(r.subtotal),
@@ -87,33 +80,4 @@ export async function placeOrder(input: PlaceOrderInput) {
   }
 }
 
-/**
- * Best-effort transactional email after order placement. Calls the
- * `send-email` edge function. Silent-fails — the order itself doesn't
- * depend on it. The function is auth-protected so only the customer can
- * trigger this for their own order.
- */
-async function sendOrderConfirmationEmail(orderId: string, input: PlaceOrderInput) {
-  const [{ data: profile }, { data: cafe }, { data: orderItems }] = await Promise.all([
-    supabase.from("profiles").select("email, full_name").eq("user_id", input.customerUserId).maybeSingle(),
-    supabase.from("cafes").select("name").eq("id", input.cafeId).maybeSingle(),
-    supabase.from("order_items").select("name, quantity, price").eq("order_id", orderId),
-  ]);
-  if (!profile?.email) return; // guest checkout / no email on file → skip silently
 
-  const { data: order } = await supabase.from("orders").select("total_amount").eq("id", orderId).maybeSingle();
-
-  await supabase.functions.invoke("send-email", {
-    body: {
-      kind: "order_confirmation",
-      to: profile.email,
-      to_name: profile.full_name,
-      data: {
-        cafe_name: cafe?.name ?? "your cafe",
-        order_id: orderId,
-        total_amount: order?.total_amount ?? 0,
-        items: orderItems ?? [],
-      },
-    },
-  });
-}

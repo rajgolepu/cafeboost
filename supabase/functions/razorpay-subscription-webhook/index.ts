@@ -125,6 +125,8 @@ Deno.serve(async (req) => {
 
       case "subscription.charged": {
         if (cafeSubId) {
+          // Don't override 'paused' — a super-admin pause is intentional and
+          // should not be undone by an auto-renewal charge.
           await admin
             .from("cafe_subscriptions")
             .update({
@@ -133,7 +135,8 @@ Deno.serve(async (req) => {
               current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
               current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
             })
-            .eq("id", cafeSubId);
+            .eq("id", cafeSubId)
+            .neq("status", "paused");
         }
         break;
       }
@@ -161,8 +164,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Always log the event for audit
-    await admin.from("billing_events").insert({
+    // Always log the event for audit (idempotent — duplicates ignored via unique index)
+    await admin.from("billing_events").upsert({
       cafe_id: cafeId,
       subscription_id: cafeSubId,
       event_type: evt.event,
@@ -170,7 +173,7 @@ Deno.serve(async (req) => {
       razorpay_payment_id: payment?.id ?? null,
       razorpay_subscription_id: subId ?? null,
       raw: evt,
-    });
+    }, { onConflict: "razorpay_payment_id,event_type", ignoreDuplicates: true });
 
     return new Response("ok");
   } catch (e) {

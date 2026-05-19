@@ -92,6 +92,10 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Pull our custom push + notificationclick handlers into the
+        // Workbox-generated service worker. The handler script lives in
+        // /public so it's served at the same origin.
+        importScripts: ['/push-handler.js'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

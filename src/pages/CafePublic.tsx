@@ -42,6 +42,14 @@ export default function CafePublic() {
         return;
       }
 
+      // Check subscription status — if the cafe can't accept orders, show a
+      // friendly message instead of letting the customer browse and fail at checkout.
+      const { data: canAccept } = await supabase.rpc("can_accept_orders", { _cafe_id: cafe.id });
+      if (canAccept === false) {
+        setError("This cafe is temporarily not accepting orders. Please check back later.");
+        return;
+      }
+
       setActiveCafe({
         id: cafe.id,
         slug: cafe.slug,

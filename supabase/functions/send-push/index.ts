@@ -1,0 +1,230 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Edge Function: send-push
+//
+// Sends a Web Push notification to one user (all their subscribed devices)
+// or one cafe (all owners + active staff who've opted in).
+//
+// Auth model:
+//   - Customer self-trigger? NO. Customers don't send pushes to themselves.
+//   - Owner triggering pushes for their cafe? Allowed if they're the cafe
+//     owner (RLS-checked).
+//   - Server-side triggers (DB triggers, other edge functions): use service
+//     role and pass `_internal=true` in body to bypass auth checks.
+//
+// Body (JSON):
+//   {
+//     "audience": "user" | "cafe",
+//     "user_id": "<uuid>",        // when audience=user
+//     "cafe_id": "<uuid>",        // when audience=cafe
+//     "title": "...",
+//     "body": "...",
+//     "url": "/app/orders/...",   // optional, click destination
+//     "_internal": true           // optional, only for service-role callers
+//   }
+//
+// VAPID setup:
+//   Set these env secrets on Supabase Edge Functions:
+//     VAPID_PUBLIC_KEY  (uncompressed P-256 public key, base64url)
+//     VAPID_PRIVATE_KEY (P-256 private scalar, base64url)
+//     VAPID_SUBJECT     (mailto: or https: contact for Apple/Google/Mozilla)
+//
+//   Generate with: npx web-push generate-vapid-keys --json
+// ═══════════════════════════════════════════════════════════════════════
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import webpush from "npm:web-push@3.6.7";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+interface Body {
+  audience: "user" | "cafe";
+  user_id?: string;
+  cafe_id?: string;
+  title: string;
+  body: string;
+  url?: string;
+  _internal?: boolean;
+}
+
+interface PushSub {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+
+  try {
+    const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY");
+    const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE_KEY");
+    const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:hello@cafeboost.app";
+    if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
+      return new Response(JSON.stringify({ error: "VAPID keys not configured" }), {
+        status: 500, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
+
+    const payload = (await req.json()) as Body;
+    if (!payload?.audience || !payload?.title) {
+      return new Response(JSON.stringify({ error: "audience and title are required" }), {
+        status: 400, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    // Service-role-only path for internal triggers (DB triggers, other edge
+    // functions). Identified by _internal=true in body and the Authorization
+    // header carrying the service role key (which is never sent from a
+    // browser, so this is hard to forge from the client).
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const SR_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const isInternal = payload._internal === true && authHeader === `Bearer ${SR_KEY}`;
+
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, SR_KEY);
+
+    // Authorization. Internal callers skip; otherwise the caller must be the
+    // cafe owner (when audience=cafe) or be sending to themselves
+    // (audience=user with user_id=auth.uid()).
+    if (!isInternal) {
+      const userClient = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,
+        { global: { headers: { Authorization: authHeader } } },
+      );
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) {
+        return new Response(JSON.stringify({ error: "Not signed in" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      if (payload.audience === "cafe") {
+        if (!payload.cafe_id) throw new Error("cafe_id required for audience=cafe");
+        const { data: cafe } = await admin
+          .from("cafes").select("owner_user_id").eq("id", payload.cafe_id).maybeSingle();
+        if (!cafe || cafe.owner_user_id !== user.id) {
+          return new Response(JSON.stringify({ error: "Not authorised for that cafe" }), {
+            status: 403, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+      } else if (payload.audience === "user") {
+        if (payload.user_id !== user.id) {
+          return new Response(JSON.stringify({ error: "Can only send to yourself" }), {
+            status: 403, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+      }
+    }
+
+    // Resolve audience to a list of subscriptions
+    const subs = await resolveSubscriptions(admin, payload);
+
+    if (subs.length === 0) {
+      return new Response(JSON.stringify({ delivered: 0, reason: "no subscribers" }), {
+        status: 200, headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    const message = JSON.stringify({
+      title: payload.title,
+      body: payload.body,
+      url: payload.url ?? "/",
+      ts: Date.now(),
+    });
+
+    const results = await Promise.allSettled(
+      subs.map((s) => webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        message,
+        { TTL: 60 * 60 * 24 }, // 24h
+      ))
+    );
+
+    let delivered = 0;
+    const goneIds: string[] = [];
+
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
+      if (r.status === "fulfilled") {
+        delivered++;
+      } else {
+        const err = r.reason as { statusCode?: number; message?: string };
+        // 404/410 means the subscription is gone (browser cleared, app
+        // uninstalled, etc). Drop it.
+        if (err?.statusCode === 404 || err?.statusCode === 410) {
+          goneIds.push(subs[i].id);
+        } else {
+          console.warn("[send-push] delivery failed", {
+            sub_id: subs[i].id,
+            statusCode: err?.statusCode,
+            message: err?.message,
+          });
+        }
+      }
+    }
+
+    if (goneIds.length > 0) {
+      await admin.from("push_subscriptions").delete().in("id", goneIds);
+    }
+
+    // Update last_used_at on successful deliveries
+    const okIds = subs
+      .filter((_, i) => results[i].status === "fulfilled")
+      .map((s) => s.id);
+    if (okIds.length > 0) {
+      await admin.from("push_subscriptions")
+        .update({ last_used_at: new Date().toISOString() })
+        .in("id", okIds);
+    }
+
+    return new Response(JSON.stringify({
+      attempted: subs.length,
+      delivered,
+      pruned_gone: goneIds.length,
+    }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("[send-push] error", e);
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 400, headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+});
+
+async function resolveSubscriptions(admin: ReturnType<typeof createClient>, p: Body): Promise<PushSub[]> {
+  if (p.audience === "user") {
+    if (!p.user_id) throw new Error("user_id required for audience=user");
+    const { data } = await admin
+      .from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth")
+      .eq("user_id", p.user_id);
+    return (data ?? []) as PushSub[];
+  }
+
+  if (p.audience === "cafe") {
+    if (!p.cafe_id) throw new Error("cafe_id required for audience=cafe");
+    // Cafe audience = owner + all active staff (runners) who've opted in.
+    // Use a single query with an IN clause built from owner + staff user ids.
+    const [{ data: cafe }, { data: staff }] = await Promise.all([
+      admin.from("cafes").select("owner_user_id").eq("id", p.cafe_id).maybeSingle(),
+      admin.from("cafe_staff").select("user_id").eq("cafe_id", p.cafe_id).eq("status", "active"),
+    ]);
+    const userIds = new Set<string>();
+    if (cafe?.owner_user_id) userIds.add(cafe.owner_user_id);
+    (staff ?? []).forEach((s: { user_id: string }) => userIds.add(s.user_id));
+    if (userIds.size === 0) return [];
+    const { data } = await admin
+      .from("push_subscriptions")
+      .select("id, endpoint, p256dh, auth")
+      .in("user_id", Array.from(userIds));
+    return (data ?? []) as PushSub[];
+  }
+
+  throw new Error(`unknown audience: ${p.audience}`);
+}
