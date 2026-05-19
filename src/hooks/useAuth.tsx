@@ -54,7 +54,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [rolesLoaded, setRolesLoaded] = useState(false);
-  const [loginSession] = useState<string>(() => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
+  const [loginSession] = useState<string>(() => {
+    // Persist in sessionStorage so all orders in the same tab/visit share one session ID.
+    // This is what makes "1 visit per session" work correctly.
+    try {
+      const KEY = "cafeboost:login-session";
+      const existing = sessionStorage.getItem(KEY);
+      if (existing) return existing;
+      const fresh = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+      sessionStorage.setItem(KEY, fresh);
+      return fresh;
+    } catch {
+      return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+    }
+  });
   const mounted = useRef(true);
 
   useEffect(() => {
