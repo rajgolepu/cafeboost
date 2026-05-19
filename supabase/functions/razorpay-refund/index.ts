@@ -51,6 +51,6 @@ Deno.serve(async (req) => {
     await admin.rpc("record_payment_refund", { _order_id: order.id, _refund_id: j.id, _amount: refundAmount / 100 });
     return new Response(JSON.stringify({ ok: true, refund_id: j.id }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
   }
 });
