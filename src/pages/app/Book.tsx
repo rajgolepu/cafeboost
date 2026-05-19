@@ -58,10 +58,15 @@ export default function CustomerBook() {
   // Generate time slots based on opening hours for the selected day
   const timeSlots = useMemo(() => {
     if (!date) return generateTimeSlots();
+    // If no opening hours configured at all, treat as open all day
+    if (!openingHours || Object.keys(openingHours).length === 0) return generateTimeSlots();
     const dayIdx = new Date(`${date}T00:00:00`).getDay();
     const dayKey = DAY_KEYS[dayIdx];
-    const cfg = openingHours?.[dayKey];
-    if (!cfg || cfg.closed) return [];
+    const cfg = openingHours[dayKey];
+    // If this specific day isn't configured, treat as open all day
+    if (!cfg) return generateTimeSlots();
+    // Only show "closed" if explicitly marked closed
+    if (cfg.closed) return [];
     return generateTimeSlots(cfg.open, cfg.close);
   }, [date, openingHours]);
 

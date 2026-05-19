@@ -33,7 +33,10 @@ export function validateAgainstOpeningHours(
   if (!hours || Object.keys(hours).length === 0) return null; // no hours configured → allow
   const day = DAY_KEYS[new Date(`${date}T00:00:00`).getDay()];
   const cfg = hours[day];
-  if (!cfg || cfg.closed) return "The cafe is closed on the selected day.";
+  // Day not configured = open all day
+  if (!cfg) return null;
+  // Only block if explicitly marked closed
+  if (cfg.closed) return "The cafe is closed on the selected day.";
   if (!cfg.open || !cfg.close) return null;
   if (!timeInRange(time, cfg.open, cfg.close)) {
     return `Please pick a time between ${cfg.open} and ${cfg.close}.`;
