@@ -98,6 +98,7 @@ export function PaymentDialog({
       if (!d.razorpay_order_id) throw new Error("Failed to create payment order — please try again");
       setWaitingUpi(true);
       await openRazorpayCheckout({
+        key_id: d.key_id,
         amount: d.amount,
         order_id: d.razorpay_order_id,
         name: cafeName ?? "Cafe",

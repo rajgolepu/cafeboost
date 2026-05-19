@@ -17,6 +17,7 @@ function loadScript(): Promise<void> {
 }
 
 type RzpOpts = {
+  key_id?: string;
   amount: number;
   order_id: string;
   name: string;
@@ -30,7 +31,8 @@ type RzpOpts = {
 export async function openRazorpayCheckout(opts: RzpOpts) {
   await loadScript();
   if (!window.Razorpay) throw new Error("Razorpay failed to initialize");
-  const key = import.meta.env.VITE_RAZORPAY_KEY_ID;
+  // Use the key returned by the edge function (authoritative), fall back to env var
+  const key = opts.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
   if (!key) throw new Error("Razorpay key not configured");
   
   const rzp = new window.Razorpay({
