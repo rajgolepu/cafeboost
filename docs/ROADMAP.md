@@ -1,5 +1,7 @@
 # 🗺️ CafeBoost Roadmap & Architecture Notes
 
+> 👉 **If you're a fresh AI agent or session picking this up, read [`HANDOFF.md`](./HANDOFF.md) FIRST.** It captures the precise tactical state from the last session — what's deployed, what's half-done, and what to touch next. Come back here for long-term architecture and the strategic roadmap.
+>
 > This is the **single source of truth** for what CafeBoost is, what's done, what's next, and why decisions were made the way they were. Future AI agents (Claude, Gemini, GPT, Cursor, anyone) and future-me should read this before making changes. Update it as you go.
 
 ---

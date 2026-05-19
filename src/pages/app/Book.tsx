@@ -1,47 +1,80 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CalendarCheck, AlertCircle, Clock, Users } from "lucide-react";
+import { Loader2, CalendarCheck, AlertCircle, Users, Minus, Plus } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { createBooking, validateAgainstOpeningHours } from "@/services/bookingService";
-import { WaitlistService } from "@/services/waitlistService";
 import { supabase } from "@/integrations/supabase/client";
 
-const TIMES = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00"];
+type DayHours = { open: string; close: string; closed?: boolean };
+type OpeningHours = Partial<Record<string, DayHours>>;
+
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+function generateTimeSlots(open?: string, close?: string): string[] {
+  const start = open ?? "08:00";
+  const end = close ?? "22:00";
+  const slots: string[] = [];
+  let [h, m] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  while (h < eh || (h === eh && m <= em)) {
+    slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    m += 30;
+    if (m >= 60) { h++; m = 0; }
+  }
+  return slots;
+}
 
 export default function CustomerBook() {
   const cafe = useActiveCafe();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const today = new Date().toISOString().slice(0, 10);
+
   const [date, setDate] = useState(today);
-  const [time, setTime] = useState("19:00");
+  const [time, setTime] = useState("");
   const [persons, setPersons] = useState(2);
   const [notes, setNotes] = useState("");
-  const [specialRequests, setSpecialRequests] = useState("");
   const [name, setName] = useState(profile?.full_name ?? "");
   const [phone, setPhone] = useState(profile?.phone ?? "");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
-  const [bookingType, setBookingType] = useState<"confirmed" | "waitlist">("confirmed");
-  const [openingHours, setOpeningHours] = useState<Record<string, { open: string; close: string; closed?: boolean }> | null>(null);
+  const [openingHours, setOpeningHours] = useState<OpeningHours | null>(null);
   const [slotInfo, setSlotInfo] = useState<{ remaining: number; capacity: number } | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
-  // Load cafe opening hours once.
   useEffect(() => {
     if (!cafe) return;
     void supabase.from("cafes").select("opening_hours").eq("id", cafe.id).maybeSingle()
-      .then(({ data }) => setOpeningHours((data?.opening_hours as typeof openingHours) ?? null));
+      .then(({ data }) => setOpeningHours((data?.opening_hours as OpeningHours) ?? null));
   }, [cafe]);
 
-  // Live availability check on date/time change.
+  // Generate time slots based on opening hours for the selected day
+  const timeSlots = useMemo(() => {
+    if (!date) return generateTimeSlots();
+    const dayIdx = new Date(`${date}T00:00:00`).getDay();
+    const dayKey = DAY_KEYS[dayIdx];
+    const cfg = openingHours?.[dayKey];
+    if (!cfg || cfg.closed) return [];
+    return generateTimeSlots(cfg.open, cfg.close);
+  }, [date, openingHours]);
+
+  // Auto-select first available time when slots change
+  useEffect(() => {
+    if (timeSlots.length > 0 && !timeSlots.includes(time)) {
+      // Pick a reasonable default (evening for dinner, or first slot)
+      const evening = timeSlots.find(t => t >= "18:00") ?? timeSlots[Math.floor(timeSlots.length / 2)];
+      setTime(evening);
+    }
+  }, [timeSlots, time]);
+
+  // Live availability check
   useEffect(() => {
     if (!cafe || !date || !time) return;
     const ohErr = validateAgainstOpeningHours(date, time, openingHours);
@@ -63,37 +96,20 @@ export default function CustomerBook() {
       return;
     }
     if (inlineError) { toast.error(inlineError); return; }
+    if (!time) { toast.error("Please select a time"); return; }
     const customerName = (name || profile?.full_name || user.email || "Customer").trim();
     setSaving(true);
     try {
-      if (bookingType === "confirmed") {
-        await createBooking({
-          cafeId: cafe.id,
-          customerUserId: user.id,
-          customerName,
-          customerPhone: (phone || profile?.phone || "").trim() || null,
-          date, time, persons,
-          notes: notes.trim() || null,
-        });
-        toast.success("Booking requested!");
-      } else {
-        // Join waitlist
-        const bookingId = await WaitlistService.joinWaitlist({
-          cafeId: cafe.id,
-          customerUserId: user.id,
-          customerName,
-          customerPhone: (phone || profile?.phone || "").trim() || null,
-          bookingDate: date,
-          bookingTime: time,
-          persons,
-          notes: notes.trim() || null,
-          specialRequests: specialRequests.trim() || null,
-        });
-        toast.success("Added to waitlist! You'll be notified when a table becomes available.");
-      }
+      await createBooking({
+        cafeId: cafe.id,
+        customerUserId: user.id,
+        customerName,
+        customerPhone: (phone || profile?.phone || "").trim() || null,
+        date, time, persons,
+        notes: notes.trim() || null,
+      });
+      toast.success("Table booked!");
       setDone(true);
-      setNotes("");
-      setSpecialRequests("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not book");
     } finally {
@@ -101,134 +117,130 @@ export default function CustomerBook() {
     }
   };
 
+  if (!cafe) {
+    navigate("/discover");
+    return null;
+  }
+
   if (done) {
-    const isWaitlist = bookingType === "waitlist";
     return (
-      <CustomerLayout title="Book a table" subtitle={cafe?.name}>
+      <CustomerLayout title="Book a Table" subtitle={cafe?.name}>
         <Card className="p-8 text-center">
-          {isWaitlist ? (
-            <Clock className="w-12 h-12 text-warning mx-auto mb-4" />
-          ) : (
-            <CalendarCheck className="w-12 h-12 text-success mx-auto mb-4" />
-          )}
-          <p className="font-display text-2xl font-bold">
-            {isWaitlist ? "Added to Waitlist!" : "Booking received!"}
-          </p>
+          <CalendarCheck className="w-14 h-14 text-success mx-auto mb-4" />
+          <p className="font-display text-2xl font-bold">Table Booked!</p>
           <p className="text-sm text-muted-foreground mt-2">
-            {isWaitlist
-              ? "You'll be notified when a table becomes available. Check your bookings page for updates."
-              : `${cafe?.name} will confirm shortly.`}
+            {date} at {time} for {persons} {persons === 1 ? "person" : "people"}
           </p>
+          <p className="text-xs text-muted-foreground mt-1">You'll see it in your bookings.</p>
           <div className="flex gap-2 justify-center mt-6">
-            <Button variant="outline" onClick={() => setDone(false)}>New booking</Button>
+            <Button variant="outline" onClick={() => { setDone(false); setNotes(""); }}>Book another</Button>
+            <Button variant="hero" onClick={() => navigate("/app/bookings")}>My Bookings</Button>
           </div>
         </Card>
       </CustomerLayout>
     );
   }
 
-  const slotFull = slotInfo && slotInfo.remaining < persons;
-  const blocked = Boolean(inlineError || slotFull);
+  const slotFull = slotInfo != null && slotInfo.remaining < persons;
+  const cafeClosedToday = timeSlots.length === 0;
 
   return (
-    <CustomerLayout title="Book a table" subtitle={cafe?.name}>
-      <Card className="p-6">
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="space-y-2"><Label>Your name *</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Full name" required maxLength={80} /></div>
-            <div className="space-y-2"><Label>Phone</Label><Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+1 234 567 8900" maxLength={40} /></div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="space-y-2"><Label>Date *</Label><Input type="date" min={today} value={date} onChange={e => setDate(e.target.value)} required /></div>
-            <div className="space-y-2">
-              <Label>Time *</Label>
-              <select value={time} onChange={e => setTime(e.target.value)} required className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm">
-                {TIMES.map(t => <option key={t}>{t}</option>)}
-              </select>
+    <CustomerLayout title="Book a Table" subtitle={cafe?.name}>
+      <Card className="p-5 sm:p-6">
+        <form onSubmit={submit} className="space-y-5">
+          {/* Name & Phone */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="bk-name" className="text-xs font-semibold">Name *</Label>
+              <Input id="bk-name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required maxLength={80} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bk-phone" className="text-xs font-semibold">Phone</Label>
+              <Input id="bk-phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" maxLength={20} />
             </div>
           </div>
-          <div className="space-y-2"><Label>Number of people *</Label><Input type="number" min={1} max={50} value={persons} onChange={e => setPersons(parseInt(e.target.value) || 1)} required /></div>
-          <div className="space-y-2">
-            <Label>Notes</Label>
-            <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="General notes…" maxLength={500} />
-          </div>
-          
-          <div className="space-y-2">
-            <Label>Special Requests (for waitlist)</Label>
-            <Input value={specialRequests} onChange={e => setSpecialRequests(e.target.value)} placeholder="Any special requirements, allergies, etc." maxLength={500} />
+
+          {/* Date */}
+          <div className="space-y-1.5">
+            <Label htmlFor="bk-date" className="text-xs font-semibold">Date *</Label>
+            <Input id="bk-date" type="date" min={today} value={date} onChange={e => setDate(e.target.value)} required className="appearance-none" />
           </div>
 
-          {/* Booking type selection */}
-          <div className="space-y-3">
-            <Label>Booking Type</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={bookingType === "confirmed" ? "default" : "outline"}
-                className="flex-1"
-                onClick={() => setBookingType("confirmed")}
-              >
-                <CalendarCheck className="w-4 h-4 mr-2" />
-                Regular Booking
-              </Button>
-              <Button
-                type="button"
-                variant={bookingType === "waitlist" ? "default" : "outline"}
-                className="flex-1"
-                onClick={() => setBookingType("waitlist")}
-              >
-                <Clock className="w-4 h-4 mr-2" />
-                Join Waitlist
-              </Button>
+          {/* Time — pill selector for mobile */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Time *</Label>
+            {cafeClosedToday ? (
+              <p className="text-sm text-destructive">Cafe is closed on this day. Pick another date.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {timeSlots.map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTime(t)}
+                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                      time === t
+                        ? "bg-accent text-accent-foreground shadow-sm"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Party size — stepper */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Party Size *</Label>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => setPersons(Math.max(1, persons - 1))}
+                className="w-10 h-10 rounded-full bg-muted grid place-items-center hover:bg-muted/80 transition-colors">
+                <Minus className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-muted-foreground" />
+                <span className="text-lg font-bold w-6 text-center">{persons}</span>
+              </div>
+              <button type="button" onClick={() => setPersons(Math.min(20, persons + 1))}
+                className="w-10 h-10 rounded-full bg-muted grid place-items-center hover:bg-muted/80 transition-colors">
+                <Plus className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-muted-foreground ml-2">{persons === 1 ? "person" : "people"}</span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {bookingType === "confirmed"
-                ? "Book immediately if seats are available."
-                : "Join waitlist if no seats available. You'll be notified when a table opens."}
-            </p>
           </div>
 
+          {/* Notes */}
+          <div className="space-y-1.5">
+            <Label htmlFor="bk-notes" className="text-xs font-semibold">Special requests</Label>
+            <Input id="bk-notes" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Allergies, high chair, window seat…" maxLength={300} />
+          </div>
+
+          {/* Availability feedback */}
           {inlineError && (
             <div className="flex items-start gap-2 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {inlineError}
             </div>
           )}
-          
           {!inlineError && slotFull && (
-            <div className="flex items-start gap-2 text-sm text-warning bg-warning/10 rounded-lg px-3 py-2">
+            <div className="flex items-start gap-2 text-sm text-amber-700 bg-amber-500/10 rounded-lg px-3 py-2">
               <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              Only {slotInfo!.remaining} seats left at this time.
-              {bookingType === "confirmed"
-                ? " Please pick another slot or reduce party size."
-                : " You can still join the waitlist."}
+              <span>Only {slotInfo!.remaining} seats left. Reduce party size or pick another time.</span>
             </div>
           )}
-          
-          {!blocked && slotInfo && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Users className="w-4 h-4" />
-              <span>{slotInfo.remaining} of {slotInfo.capacity} seats available at this time.</span>
-            </div>
+          {!inlineError && !slotFull && slotInfo && time && (
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" /> {slotInfo.remaining} seats available
+            </p>
           )}
 
-          <Button
-            type="submit"
-            variant="hero"
-            size="lg"
-            className="w-full"
-            disabled={saving || (bookingType === "confirmed" && blocked)}
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : bookingType === "confirmed" ? (
-              "Request Booking"
-            ) : (
-              "Join Waitlist"
-            )}
+          <Button type="submit" variant="hero" size="lg" className="w-full h-12 text-base"
+            disabled={saving || !!inlineError || slotFull || cafeClosedToday || !time}>
+            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : "Book Table"}
           </Button>
         </form>
       </Card>
-
-      </CustomerLayout>
+    </CustomerLayout>
   );
 }

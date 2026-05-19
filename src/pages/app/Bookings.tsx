@@ -113,6 +113,17 @@ export default function CustomerBookings() {
                 </div>
                 
                 <div className="flex items-center gap-2">
+                  {(b.status === 'pending' || b.status === 'confirmed') && (
+                    <Button variant="ghost" size="sm" className="text-destructive"
+                      onClick={async () => {
+                        const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", b.id);
+                        if (error) { toast.error("Could not cancel"); return; }
+                        setBookings(prev => prev.map(x => x.id === b.id ? { ...x, status: "cancelled" as const } : x));
+                        toast.success("Booking cancelled");
+                      }}>
+                      Cancel
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={() => navigate(`/cafe/${b.cafe.slug}`)}>
                     View Cafe
                   </Button>
