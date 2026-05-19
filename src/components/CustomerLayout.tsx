@@ -1,8 +1,9 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown, Moon, Sun } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
+import { PageTransition } from "./PageTransition";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
 import { useTheme } from "@/hooks/useTheme";
@@ -80,9 +81,9 @@ export function CustomerLayout({
             {action}
           </div>
         )}
-        <div key={location.pathname} className="animate-page-enter">
+        <PageTransition key={location.pathname}>
           {children}
-        </div>
+        </PageTransition>
       </div>
 
       <nav className="fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border lg:hidden safe-bottom">

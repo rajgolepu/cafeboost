@@ -75,3 +75,6 @@ supabase-data/
 prod_schema.sql
 probe.sql
 .env.local.bak
+
+advisor_*.txt
+db_lint.txt
