@@ -24,7 +24,7 @@ const makePairingCode = () => {
 
 export default function OwnerSettings() {
   const { cafe, loading, refresh } = useOwnerCafe();
-  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; }>({
+  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; booking_duration_minutes: number; }>({
     name: "", email: "", phone: "", address: "", city: "", description: "",
     accept_online_orders: true, accept_reservations: true, loyalty_enabled: true,
     table_ordering_enabled: false, sound_alerts_enabled: true,
@@ -33,6 +33,7 @@ export default function OwnerSettings() {
     eta_presets: "5,10,15,20,30",
     gstin: "",
     tax_rate: 0,
+    booking_duration_minutes: 90,
   });
   const [saving, setSaving] = useState(false);
   // KDS device management
@@ -65,6 +66,7 @@ export default function OwnerSettings() {
       eta_presets: (cafe.eta_presets ?? [5, 10, 15, 20, 30]).join(","),
       gstin: cafe.gstin ?? "",
       tax_rate: cafe.tax_rate ?? 0,
+      booking_duration_minutes: (cafe as Record<string, unknown>).booking_duration_minutes as number ?? 90,
     });
     setPairingCode(cafe.kds_pairing_code ?? null);
   }, [cafe]);
@@ -149,6 +151,7 @@ export default function OwnerSettings() {
       eta_presets: presets.length ? presets : [5, 10, 15, 20, 30],
       gstin: form.gstin.trim() || null,
       tax_rate: Number(form.tax_rate),
+      booking_duration_minutes: form.booking_duration_minutes,
     }).eq("id", cafe.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
@@ -206,6 +209,9 @@ export default function OwnerSettings() {
         <div className="space-y-3 pt-4 border-t border-border">
           <div className="flex items-center justify-between"><div><Label>Accept online orders</Label><p className="text-xs text-muted-foreground">Customers can place orders from the menu.</p></div><Switch checked={form.accept_online_orders} onCheckedChange={v => setForm(f => ({ ...f, accept_online_orders: v }))} /></div>
           <div className="flex items-center justify-between"><div><Label>Accept reservations</Label><p className="text-xs text-muted-foreground">Allow table bookings via the customer app.</p></div><Switch checked={form.accept_reservations} onCheckedChange={v => setForm(f => ({ ...f, accept_reservations: v }))} /></div>
+          {form.accept_reservations && (
+            <div className="flex items-center justify-between pl-4 border-l-2 border-accent/20"><div><Label>Booking duration (minutes)</Label><p className="text-xs text-muted-foreground">How long each table reservation lasts.</p></div><Input type="number" min={30} max={240} step={15} value={form.booking_duration_minutes} onChange={e => setForm(f => ({ ...f, booking_duration_minutes: parseInt(e.target.value) || 90 }))} className="w-20 text-center" /></div>
+          )}
           <div className="flex items-center justify-between"><div><Label>Loyalty program enabled</Label><p className="text-xs text-muted-foreground">Earn points, rewards and birthday perks.</p></div><Switch checked={form.loyalty_enabled} onCheckedChange={v => setForm(f => ({ ...f, loyalty_enabled: v }))} /></div>
           <div className="flex items-center justify-between"><div><Label>Table ordering QR</Label><p className="text-xs text-muted-foreground">Show per-table QR generator on the QR page.</p></div><Switch checked={form.table_ordering_enabled} onCheckedChange={v => setForm(f => ({ ...f, table_ordering_enabled: v }))} /></div>
           <div className="flex items-center justify-between"><div><Label>Sound alerts</Label><p className="text-xs text-muted-foreground">Play a chime when new orders arrive.</p></div><Switch checked={form.sound_alerts_enabled} onCheckedChange={v => setForm(f => ({ ...f, sound_alerts_enabled: v }))} /></div>
