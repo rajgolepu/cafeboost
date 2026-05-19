@@ -18,15 +18,15 @@ type OpeningHours = Partial<Record<string, DayHours>>;
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 function generateTimeSlots(open?: string, close?: string): string[] {
-  const start = open ?? "08:00";
+  const start = open ?? "09:00";
   const end = close ?? "22:00";
   const slots: string[] = [];
-  let [h, m] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  while (h < eh || (h === eh && m <= em)) {
+  let h = parseInt(start.split(":")[0]);
+  const m = 0;
+  const eh = parseInt(end.split(":")[0]);
+  while (h < eh) {
     slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-    m += 30;
-    if (m >= 60) { h++; m = 0; }
+    h++;
   }
   return slots;
 }
@@ -121,14 +121,18 @@ export default function CustomerBook() {
     const customerName = (name || profile?.full_name || user.email || "Customer").trim();
     setSaving(true);
     try {
-      await createBooking({
+      const result = await createBooking({
         cafeId: cafe.id,
         customerUserId: user.id,
         customerName,
         customerPhone: (phone || profile?.phone || "").trim() || null,
         date, time, persons,
-        notes: (selectedTable ? `Table ${selectedTable}` + (notes.trim() ? ` | ${notes.trim()}` : '') : notes.trim()) || null,
+        notes: notes.trim() || null,
       });
+      // Save the selected table on the booking
+      if (selectedTable && result?.id) {
+        await supabase.from("bookings").update({ table_no: selectedTable }).eq("id", result.id);
+      }
       toast.success("Table booked!");
       setDone(true);
     } catch (err) {
@@ -187,27 +191,43 @@ export default function CustomerBook() {
             <Input id="bk-date" type="date" min={today} value={date} onChange={e => setDate(e.target.value)} required className="appearance-none" />
           </div>
 
-          {/* Time — pill selector for mobile */}
+          {/* Time — grouped by period for cleaner UI */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Time *</Label>
             {cafeClosedToday ? (
               <p className="text-sm text-destructive">Cafe is closed on this day. Pick another date.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {timeSlots.map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTime(t)}
-                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                      time === t
-                        ? "bg-accent text-accent-foreground shadow-sm"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
+              <div className="space-y-3">
+                {(() => {
+                  const groups: Record<string, string[]> = {};
+                  for (const t of timeSlots) {
+                    const h = parseInt(t);
+                    const label = h < 12 ? "Morning" : h < 15 ? "Afternoon" : h < 18 ? "Evening" : "Night";
+                    if (!groups[label]) groups[label] = [];
+                    groups[label].push(t);
+                  }
+                  return Object.entries(groups).map(([label, slots]) => (
+                    <div key={label}>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">{label}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {slots.map(t => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setTime(t)}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                              time === t
+                                ? "bg-accent text-accent-foreground shadow-sm"
+                                : "bg-muted/60 text-muted-foreground hover:bg-muted"
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
             )}
           </div>
@@ -241,13 +261,13 @@ export default function CustomerBook() {
           {/* Table picker */}
           {time && !inlineError && !cafeClosedToday && (
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Choose a Table</Label>
+              <Label className="text-xs font-semibold">Choose a Table (optional)</Label>
               {tablesLoading ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Checking availability…
+                  <Loader2 className="w-4 h-4 animate-spin" /> Checking tables…
                 </div>
               ) : tables.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-2">No tables available for this time and party size.</p>
+                <p className="text-xs text-muted-foreground py-1">No specific tables to choose — the cafe will assign one on arrival.</p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {tables.map(t => (
@@ -289,7 +309,7 @@ export default function CustomerBook() {
           )}
 
           <Button type="submit" variant="hero" size="lg" className="w-full h-12 text-base"
-            disabled={saving || !!inlineError || slotFull || cafeClosedToday || !time}>
+            disabled={saving || !!inlineError || cafeClosedToday || !time}>
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : "Book Table"}
           </Button>
         </form>
