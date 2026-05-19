@@ -87,34 +87,6 @@ export async function createBooking(input: CreateBookingInput) {
     throw error;
   }
 
-  // Fire-and-forget confirmation email. Never blocks booking.
-  void sendBookingConfirmationEmail({ ...input, bookingId: bookingId as string }).catch((e) => {
-    // eslint-disable-next-line no-console
-    console.warn("[bookingService] confirmation email failed:", e);
-  });
-
   // Return the booking ID in the same format as before
   return { id: bookingId };
-}
-
-async function sendBookingConfirmationEmail(input: CreateBookingInput & { bookingId: string }) {
-  const [{ data: profile }, { data: cafe }] = await Promise.all([
-    supabase.from("profiles").select("email, full_name").eq("user_id", input.customerUserId).maybeSingle(),
-    supabase.from("cafes").select("name").eq("id", input.cafeId).maybeSingle(),
-  ]);
-  if (!profile?.email) return;
-  await supabase.functions.invoke("send-email", {
-    body: {
-      kind: "booking_confirmation",
-      to: profile.email,
-      to_name: profile.full_name,
-      data: {
-        cafe_name: cafe?.name ?? "your cafe",
-        booking_date: input.date,
-        booking_time: input.time,
-        persons: input.persons,
-        status: "pending",
-      },
-    },
-  });
 }
