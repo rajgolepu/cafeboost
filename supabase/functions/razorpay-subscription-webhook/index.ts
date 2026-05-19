@@ -45,11 +45,29 @@ function timingSafeEqual(a: string, b: string): boolean {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
 
-  const secret = Deno.env.get("RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET")!;
+  const secret = Deno.env.get("RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET");
   const sig = req.headers.get("x-razorpay-signature") ?? "";
   const body = await req.text();
+
+  if (!secret) {
+    console.error("[razorpay-subscription-webhook] RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET is not set");
+    return new Response("server misconfigured", { status: 500 });
+  }
+
   const expected = await hmacSha256Hex(secret, body);
-  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 401 });
+  if (!timingSafeEqual(sig, expected)) {
+    // Helpful diagnostic for future debug: shows lengths and prefixes only,
+    // never the secret itself. Useful when this returns 401 again.
+    console.warn("[razorpay-subscription-webhook] HMAC mismatch", {
+      secret_length: secret.length,
+      sig_received_length: sig.length,
+      sig_expected_length: expected.length,
+      sig_received_prefix: sig.slice(0, 8),
+      sig_expected_prefix: expected.slice(0, 8),
+      body_length: body.length,
+    });
+    return new Response("invalid signature", { status: 401 });
+  }
 
   const evt = JSON.parse(body);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
