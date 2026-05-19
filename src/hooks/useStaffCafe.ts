@@ -47,7 +47,7 @@ export function useStaffCafe() {
         .maybeSingle();
 
       const { data: cafeRow } = await supabase
-        .from("cafes")
+        .from("cafes_safe")
         .select("id, slug, name, currency, sound_alerts_enabled, eta_presets")
         .eq("id", staff.cafe_id)
         .maybeSingle();

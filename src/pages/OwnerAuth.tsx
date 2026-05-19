@@ -95,12 +95,15 @@ export default function OwnerAuth() {
           return;
         }
 
-        // Step A: Sign up
+        // Step A: Sign up. We deliberately do NOT pass a role in the
+        // signUp metadata — handle_new_user always defaults new users to
+        // 'customer'. Owner role is granted after a cafe row exists, by
+        // calling the become_cafe_owner RPC below.
         const { data: signupData, error: signupErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            data: { full_name: fullName.trim(), role: "owner" },
+            data: { full_name: fullName.trim() },
             emailRedirectTo: `${window.location.origin}/#/for-cafes/auth`,
           },
         });
@@ -180,6 +183,18 @@ export default function OwnerAuth() {
           } else {
             setError("Account created! Please try creating your cafe again or contact support.");
           }
+          setLoading(false);
+          return;
+        }
+
+        // Step E: Promote this user to owner role. handle_new_user only
+        // assigns 'customer'; become_cafe_owner verifies a cafe row exists
+        // and then grants 'owner' atomically. Without this, the next
+        // sign-in's has_role('owner') check would reject them.
+        const { error: promoteErr } = await supabase.rpc("become_cafe_owner");
+        if (promoteErr) {
+          console.error("[BecomeCafeOwner]", promoteErr);
+          setError("Cafe created, but couldn't complete owner setup. Please sign in again or contact support.");
           setLoading(false);
           return;
         }
