@@ -278,11 +278,14 @@ export function FloatingCart() {
             {/* Footer - compact */}
             <div className="px-3 pt-2 pb-4 border-t border-border/50 shrink-0 space-y-2">
               <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-muted-foreground">Table</label>
-                <Input value={tableNo} onChange={e => setTableNo(e.target.value)}
-                  placeholder="Optional" disabled={!!lockedTable} maxLength={10} className="h-8 text-sm flex-1" />
-                {lockedTable && (
-                  <span className="text-xs font-medium bg-accent text-accent-foreground px-2 py-1 rounded-full">T{lockedTable}</span>
+                {lockedTable ? (
+                  <span className="text-xs font-semibold bg-accent text-accent-foreground px-3 py-1.5 rounded-full">
+                    🍽️ Dine-in · Table {lockedTable}
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold bg-muted text-muted-foreground px-3 py-1.5 rounded-full">
+                    📦 Takeaway
+                  </span>
                 )}
               </div>
 

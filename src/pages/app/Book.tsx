@@ -48,6 +48,9 @@ export default function CustomerBook() {
   const [openingHours, setOpeningHours] = useState<OpeningHours | null>(null);
   const [slotInfo, setSlotInfo] = useState<{ remaining: number; capacity: number } | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [tables, setTables] = useState<{ table_id: string; table_number: string; table_name: string; seats: number }[]>([]);
+  const [selectedTable, setSelectedTable] = useState<string | null>(null);
+  const [tablesLoading, setTablesLoading] = useState(false);
 
   useEffect(() => {
     if (!cafe) return;
@@ -83,7 +86,7 @@ export default function CustomerBook() {
   useEffect(() => {
     if (!cafe || !date || !time) return;
     const ohErr = validateAgainstOpeningHours(date, time, openingHours);
-    if (ohErr) { setInlineError(ohErr); setSlotInfo(null); return; }
+    if (ohErr) { setInlineError(ohErr); setSlotInfo(null); setTables([]); return; }
     setInlineError(null);
     void supabase.rpc("check_slot_availability", { _cafe_id: cafe.id, _date: date, _time: time })
       .then(({ data }) => {
@@ -92,6 +95,19 @@ export default function CustomerBook() {
         setSlotInfo({ remaining: a.remaining, capacity: a.capacity });
       });
   }, [cafe, date, time, openingHours]);
+
+  // Fetch available tables when date/time/persons change
+  useEffect(() => {
+    if (!cafe || !date || !time || inlineError) { setTables([]); return; }
+    setTablesLoading(true);
+    setSelectedTable(null);
+    void supabase.rpc("get_available_tables_for_booking", {
+      _cafe_id: cafe.id, _persons: persons, _booking_date: date, _booking_time: time,
+    }).then(({ data }) => {
+      setTables((data as typeof tables) ?? []);
+      setTablesLoading(false);
+    });
+  }, [cafe, date, time, persons, inlineError]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,7 +127,7 @@ export default function CustomerBook() {
         customerName,
         customerPhone: (phone || profile?.phone || "").trim() || null,
         date, time, persons,
-        notes: notes.trim() || null,
+        notes: (selectedTable ? `Table ${selectedTable}` + (notes.trim() ? ` | ${notes.trim()}` : '') : notes.trim()) || null,
       });
       toast.success("Table booked!");
       setDone(true);
@@ -221,6 +237,38 @@ export default function CustomerBook() {
             <Label htmlFor="bk-notes" className="text-xs font-semibold">Special requests</Label>
             <Input id="bk-notes" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Allergies, high chair, window seat…" maxLength={300} />
           </div>
+
+          {/* Table picker */}
+          {time && !inlineError && !cafeClosedToday && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Choose a Table</Label>
+              {tablesLoading ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Checking availability…
+                </div>
+              ) : tables.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-2">No tables available for this time and party size.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {tables.map(t => (
+                    <button
+                      key={t.table_id}
+                      type="button"
+                      onClick={() => setSelectedTable(selectedTable === t.table_number ? null : t.table_number)}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        selectedTable === t.table_number
+                          ? "border-accent bg-accent/10 ring-2 ring-accent/30"
+                          : "border-border hover:border-accent/50 hover:bg-muted/50"
+                      }`}
+                    >
+                      <p className="font-bold text-sm">Table {t.table_number}</p>
+                      <p className="text-xs text-muted-foreground">{t.seats} seats{t.table_name ? ` · ${t.table_name}` : ''}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Availability feedback */}
           {inlineError && (
