@@ -61,7 +61,15 @@ Deno.serve(async (req) => {
             payment_method: p.method ?? "upi",
             razorpay_order_id: p.order_id ?? null,
             razorpay_payment_id: p.id ?? null,
+            status: "accepted",
+            accepted_at: new Date().toISOString(),
           }).eq("id", orderId).neq("payment_status", "paid");
+        } else {
+          // RPC succeeded — also auto-accept the order for kitchen
+          await admin.from("orders").update({
+            status: "accepted",
+            accepted_at: new Date().toISOString(),
+          }).eq("id", orderId).eq("status", "placed");
         }
         // Look up cafe_id for the log
         const { data: ord } = await admin.from("orders").select("cafe_id").eq("id", orderId).single();

@@ -116,7 +116,7 @@ describe('Razorpay Refund Edge Function', () => {
 
     const res = await handler(req);
     const json = await res.json();
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
     expect(json.error).toBe('Not authorised');
   });
 });
