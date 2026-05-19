@@ -184,7 +184,10 @@ export default function KDSPage() {
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
             <p className="font-display text-lg font-bold leading-tight">#{o.id.slice(0, 6).toUpperCase()}</p>
-            <p className="text-xs text-muted-foreground">{o.customer_name}{o.table_no ? ` · Table ${o.table_no}` : ""}</p>
+            <p className="text-xs text-muted-foreground">{o.customer_name}</p>
+            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${o.table_no ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+              {o.table_no ? `Dine-in · T${o.table_no}` : "Takeaway"}
+            </span>
           </div>
           <div className="flex items-center gap-1 text-xs">
             <Clock className="w-3 h-3" />

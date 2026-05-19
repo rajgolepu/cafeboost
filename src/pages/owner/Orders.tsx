@@ -165,7 +165,11 @@ export default function OwnerOrders() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-bold text-accent">#{o.id.slice(0, 6).toUpperCase()}</p>
                       <p className="text-sm font-semibold truncate">{o.customer_name}</p>
-                      {o.table_no && <span className="text-xs bg-muted px-2 py-1 rounded-full">Table {o.table_no}</span>}
+                      {o.table_no ? (
+                        <span className="text-[10px] font-bold uppercase bg-accent/15 text-accent px-2 py-0.5 rounded-full">Dine-in · T{o.table_no}</span>
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase bg-muted text-muted-foreground px-2 py-0.5 rounded-full">Takeaway</span>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{new Date(o.created_at).toLocaleString()} {o.assignee_name && <span className="text-accent font-medium">→ {o.assignee_name}</span>}</p>
                     {o.notes && <p className="text-xs text-muted-foreground mt-1 bg-muted/30 p-1 rounded italic">"{o.notes}"</p>}
