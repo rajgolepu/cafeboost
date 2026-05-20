@@ -19,7 +19,7 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "setup": "bash scripts/setup.sh",
-    "postinstall": "lefthook install",
+    "postinstall": "node -e \"try{require('child_process').execSync('lefthook install',{stdio:'ignore'})}catch{}\"",
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",
     "supabase:push": "npx supabase db push",
