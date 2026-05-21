@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, ShoppingBag, X, AlertCircle } from "lucide-react";
+import { Loader2, ShoppingBag, X, AlertCircle, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,8 +51,22 @@ export default function OwnerOrders() {
   const queryClient = useQueryClient();
   const { cafe, loading: cafeLoading } = useOwnerCafe();
   const [tab, setTab] = useState<"live" | "completed" | "cancelled">("live");
+  const [search, setSearch] = useState("");
 
   const { data: orders = [], isLoading: ordersLoading } = useOwnerOrders(cafe?.id, tab);
+
+  // Filter orders by search term (customer name, order ID, table number)
+  const filteredOrders = search.trim()
+    ? orders.filter((o: Record<string, unknown>) => {
+        const q = search.toLowerCase();
+        return (
+          String(o.id).toLowerCase().includes(q) ||
+          String(o.customer_name ?? "").toLowerCase().includes(q) ||
+          String(o.customer_phone ?? "").includes(q) ||
+          String(o.table_no ?? "").toLowerCase().includes(q)
+        );
+      })
+    : orders;
   const { data: counts = { live: 0, completed: 0, cancelled: 0 } } = useOwnerOrderCounts(cafe?.id);
 
   // Confirmation dialogs (replace browser confirm()/prompt())
@@ -152,11 +167,21 @@ export default function OwnerOrders() {
         ))}
       </div>
 
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="Search by order #, customer name, phone, or table..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
       <div className="space-y-3">
-        {orders.length === 0 ? (
-          <Card className="p-10 text-center"><ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No {tab} orders</p></Card>
+        {filteredOrders.length === 0 ? (
+          <Card className="p-10 text-center"><ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">{search.trim() ? "No matching orders" : `No ${tab} orders`}</p>{search.trim() && <p className="text-sm text-muted-foreground mt-1">Try a different search term</p>}</Card>
         ) : (
-          orders.map((o: Record<string, unknown>) => {
+          filteredOrders.map((o: Record<string, unknown>) => {
             const next = FLOW.find(f => f.from.includes(o.status));
             return (
               <Card key={o.id} className={`p-4 ${o.stuck_reason ? "border-destructive ring-1 ring-destructive/20" : ""}`}>
@@ -300,7 +325,7 @@ export default function OwnerOrders() {
           <AlertDialogHeader>
             <AlertDialogTitle>{refundDialog.label || "Process refund"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will refund the full amount via Razorpay. Any loyalty points earned on this order will be reversed. This cannot be undone.
+              This will mark the order as refunded and reverse any loyalty points earned. For online (UPI/card) payments, use the Payments page to process the actual Razorpay refund. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

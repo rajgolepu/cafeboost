@@ -71,7 +71,7 @@ export function useOwnerOrders(cafeId: string | undefined, tab: "live" | "comple
       }
     },
     enabled: !!cafeId,
-    staleTime: 1000 * 30, // 30 seconds
+    staleTime: 1000 * 15, // 15 seconds — realtime subscription invalidates on changes
   });
 }
 

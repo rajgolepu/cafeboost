@@ -138,7 +138,7 @@ export default function CustomerOrders() {
     enabled: !!user,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: 30_000,
+    refetchInterval: 15_000,
   });
 
   const invalidate = useDebouncedCallback(() => {

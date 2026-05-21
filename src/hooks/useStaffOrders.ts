@@ -39,7 +39,8 @@ export function useStaffOrders(cafeId: string | undefined, isCheckedIn: boolean)
     },
     enabled: !!cafeId && isCheckedIn,
     staleTime: 1000 * 10,
-    refetchInterval: 5000,
+    // Realtime subscription in Staff Dashboard invalidates this query.
+    // No polling needed — realtime handles live updates.
     refetchOnWindowFocus: true,
   });
 }

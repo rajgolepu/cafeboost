@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, CalendarCheck, Phone, X } from "lucide-react";
+import { Loader2, CalendarCheck, Phone, X, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -29,6 +30,7 @@ export default function OwnerBookings() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"upcoming" | "past" | "all">("upcoming");
+  const [search, setSearch] = useState("");
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(() => {
@@ -71,6 +73,15 @@ export default function OwnerBookings() {
     if (tab === "all") return true;
     const isFuture = b.booking_date >= today;
     return tab === "upcoming" ? isFuture : !isFuture;
+  }).filter(b => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      b.customer_name?.toLowerCase().includes(q) ||
+      b.customer_phone?.includes(q) ||
+      b.booking_date?.includes(q) ||
+      b.table_no?.toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -86,10 +97,19 @@ export default function OwnerBookings() {
           );
         })}
       </div>
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="Search by customer name, phone, date, or table..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-10"
+        />
+      </div>
       {visible.length === 0 ? (
         <Card className="p-10 text-center">
           <CalendarCheck className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No {tab} bookings</p>
+          <p className="font-display text-xl font-bold">{search.trim() ? "No matching bookings" : `No ${tab} bookings`}</p>
         </Card>
       ) : (
         <div className="space-y-3">{visible.map(b => (

@@ -148,20 +148,50 @@ Pages:
 - [x] Push notifications: `push_subscriptions` table, `useTheme`-style `getPushStatus / subscribeToPush / unsubscribeFromPush` helpers, `PushNotificationToggle` component (in customer Profile + owner Settings)
 
 ### 🟡 Phase 3 — Remaining (small)
-- [ ] `send-push` edge function (DB + UI for opt-in ship now; sender stub once VAPID keys are generated)
+- [x] `send-push` edge function — deployed, VAPID keys configured, `importScripts` wired in vite.config.ts
+- [ ] Wire push notification DB triggers (nothing calls `send-push` yet — needs `pg_net` triggers on orders/bookings INSERT/UPDATE)
 - [ ] Cron / scheduled job that flips `trialing → past_due` when `trial_ends_at < now()` and likewise for past_due grace expiry. Until this is added, the `can_accept_orders` RPC compensates by checking `trial_ends_at` directly. State is *correct*, but `cafe_subscriptions.status` may lag.
 - [ ] Public pricing page (the existing `/for-cafes` Landing has hardcoded pricing copy — wire it to `subscription_plans` so super admin edits propagate).
+- [ ] Fix refund flow — wire owner UI to call Razorpay Refund API via edge function. Fix `record_payment_refund` service_role auth.
+- [ ] Fix loyalty double-deduction — remove inline loyalty logic from `record_payment_refund` and `simulate_payment`.
+- [ ] Fix payment webhook triggers — online payment not marking orders as paid (debug webhook end-to-end).
+- [ ] Fix Sentry — lower sample rate, add environment tag, configure source map uploads.
+- [ ] Add rate limiting to auth endpoints.
+- [ ] Fix open redirect via `returnTo` parameter.
+- [ ] Fix `document.write()` XSS in QR.tsx.
+- [ ] Add search/filters to Orders, Payments, Bookings, Menu, Customers pages.
 
 ### 🟢 Phase 4 — Post-launch polish (NOT in this session)
 - [ ] BrowserRouter migration for SEO (currently HashRouter — Google can't index `/#/for-cafes`)
-- [ ] Per-cafe Razorpay account credentials (each cafe receives its own customer payments)
+- [ ] Per-cafe Razorpay account credentials (each cafe receives its own customer payments) — Razorpay Route or sub-merchants
 - [ ] WhatsApp ordering integration
-- [ ] Inventory management
-- [ ] Multi-location / chain support
-- [ ] i18n (English / Hindi at minimum)
+- [ ] Inventory management (stock tracking, low-stock alerts, wastage logging)
+- [ ] Multi-location / chain support (cafe switcher, combined analytics, shared menu)
+- [ ] i18n (English / Hindi at minimum — India has 22 official languages)
 - [ ] Capacitor mobile wrapper for native push
 - [ ] More E2E tests (Playwright config exists but no real specs)
 - [ ] Customer feedback UI (table + RPCs exist; UI never built)
+- [ ] UI modernization (design system overhaul, micro-interactions, modern dashboard)
+- [ ] Realtime order updates (reduce polling, switch KDS to Supabase realtime channels)
+- [ ] Email notifications (order confirmation, booking confirmation — send-email exists but RESEND_API_KEY not set)
+- [ ] Data export (CSV for orders, customers, analytics)
+- [ ] Customer reviews/ratings system
+- [ ] Thermal printer integration (ESC/POS commands for kitchen tickets)
+- [ ] Split bill UI (database has split_bills table, no UI)
+- [ ] Tip/gratuity feature
+- [ ] Offline support (IndexedDB caching for KDS and customer app)
+- [ ] Table management UI for customers (floor plan, table selection)
+- [ ] Analytics event tracking pipeline (foundation for ML/AI integration)
+- [ ] Public API for third-party integrations (accounting, delivery platforms)
+- [ ] Customer segmentation/targeting engine
+- [ ] Feature flags system (gradual rollouts, A/B testing)
+- [ ] Performance monitoring (Vercel Analytics, Sentry Performance, pg_stat_statements)
+- [ ] Backup/disaster recovery procedures
+- [ ] Settings change audit trail
+- [ ] Scheduled email reports for cafe owners
+- [ ] Automated CI testing (migration validation, E2E in CI)
+- [ ] Legal compliance (ToS, privacy policy, cookie consent, DPDPA compliance)
+- [ ] In-app help center / onboarding guide for cafe owners
 
 ---
 
@@ -171,7 +201,7 @@ Pages:
 npm ci
 npm run typecheck       # strict TS
 npm run lint            # ESLint
-npm run test            # Vitest unit tests (8 currently passing)
+npm run test            # Vitest unit tests (7 passing, 1 skipped)
 npm run build           # production build (Vite + PWA)
 npm run dev             # local dev server on :8080
 ```

@@ -20,7 +20,9 @@ const authRedirectUrl = (path: string) => `${window.location.origin}/#${path.sta
  */
 export default function Auth() {
   const [params] = useSearchParams();
-  const returnTo = params.get("returnTo") || "/discover";
+  const rawReturnTo = params.get("returnTo") || "/discover";
+  // Prevent open redirect: must start with / and not contain protocol-relative URLs
+  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/discover";
   const initialMode = (params.get("mode") === "signup" ? "signup" : "signin") as Mode;
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
@@ -202,7 +204,7 @@ export default function Auth() {
                       </button>
                     )}
                   </div>
-                  <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
+                  <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
                 </div>
                 {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
                 {magicSent && <p className="text-sm text-success bg-success/10 rounded-lg px-3 py-2">Magic link sent! Check {email}.</p>}

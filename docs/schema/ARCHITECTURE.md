@@ -35,6 +35,13 @@
 | `activity_logs` | `notifications` | `cafes` | Cafe-scoped activity history. |
 | `notifications` | `notifications` | `cafes` | In-app alerts for staff/owners. |
 | `security_audit_log` | `security` | `cafes` | Strict-insert audit trail. |
+| `subscription_plans` | `subscriptions` | none | Platform subscription tiers (Starter, Growth, Roastery). |
+| `cafe_subscriptions` | `subscriptions` | `cafes`, `subscription_plans` | Per-cafe subscription state (trialing/active/past_due/cancelled/paused). |
+| `billing_events` | `subscriptions` | `cafes`, `cafe_subscriptions` | Append-only billing audit trail. |
+| `platform_settings` | `subscriptions` | none | Key-value platform config (trial days, grace period, support email). |
+| `push_subscriptions` | `notifications` | `cafes` | Customer/staff push notification endpoints. |
+| `customer_feedback` | `ordering` | `cafes`, `orders` | Customer feedback on orders. |
+| `cafes_safe` (VIEW) | `baseline` | `cafes` | Public-safe projection of cafes (excludes `razorpay_key_secret`, `kds_pin_hash`). Used for all customer/anon reads. |
 
 ## 2. Authorization Model
 
@@ -50,6 +57,14 @@ CafeBoost uses a thick-database model, enforcing security at the PostgreSQL Row-
 ### RLS Helper Functions
 Foundational helper functions (e.g., `is_cafe_owner`) must be defined as `SECURITY DEFINER` and granted to `anon` AND `authenticated`. PostgreSQL evaluates RLS policies for all connections; failing to grant these functions to `anon` results in policy execution errors instead of soft rejections.
 
+### Key Security Patterns (Added 2026-05-20)
+
+**`cafes_safe` view pattern:** The `cafes` table has `anon` access revoked. All customer/public reads must go through the `cafes_safe` view which excludes secret columns (`razorpay_key_secret`, `kds_pin_hash`). Owner reads still use the base table via owner RLS.
+
+**`become_cafe_owner()` pattern:** The `handle_new_user` trigger always assigns `'customer'` role. Owner promotion requires calling `become_cafe_owner()` RPC after a cafe row exists. Never pass `role` in signup metadata.
+
+**Direct INSERT blocking:** Orders and bookings INSERT is blocked by RLS for customers. Must use `place_order_and_update_loyalty()` for orders and `create_booking_atomic()` for bookings.
+
 ## 3. Function Category Taxonomy & Security
 
 *   **Trigger Functions:** Never granted `EXECUTE` privileges. They run natively under `postgres` (or the definer). Examples: `set_updated_at`, `handle_new_user`.
@@ -62,6 +77,10 @@ Foundational helper functions (e.g., `is_cafe_owner`) must be defined as `SECURI
 *   **Customer ID Type Mismatch:** Resolved in ordering domain. `customer_visits.customer_id` is now strongly typed as `UUID`.
 *   **Analytics Constraints:** The functions `get_owner_analytics` and `get_payments_dashboard` do not currently paginate. These may face performance degradation at extremely high scale.
 *   **Overloaded Functions:** The PostgREST API only exposes the 9-parameter version of `place_order_and_update_loyalty`. Default parameters are preferred.
+*   **Security Fixes (2026-05-20):** Four critical exploits patched in `20260520000000_critical_security_fixes.sql`: cafes table locked down, role escalation prevented, cross-tenant refund fixed, direct INSERT blocked on orders/bookings.
+*   **Missing Indexes:** `orders(created_at)`, `orders(payment_status)`, `orders(razorpay_payment_id)` need indexes for analytics and webhook performance.
+*   **N+1 Queries:** `get_staff_performance()` and `get_live_ops_board()` have correlated subqueries per staff member.
+*   **Refund Flow Broken:** `record_payment_refund` rejects service_role callers. Owner UI never calls Razorpay API.
 
 ## 5. Privilege Manifest
 

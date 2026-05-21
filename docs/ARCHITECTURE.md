@@ -103,3 +103,72 @@ Currently strict mode is disabled. High risk of type errors in production.
 - `noUnusedParameters: false`
 
 **Recommendation**: Enable `strict: true` in stages, starting with new files.
+
+---
+
+## ADR-006: Security Hardening (Critical Exploits)
+
+**Status**: Implemented (2026-05-20)
+
+**Context**
+Four critical security vulnerabilities were identified in a security audit:
+1. `cafes` table publicly readable — `razorpay_key_secret` and `kds_pin_hash` exposed to anonymous users
+2. `handle_new_user` trusted client-supplied `raw_user_meta_data.role` — anyone could sign up as `super_admin`
+3. `record_payment_refund` used global `has_role('owner')` — cross-tenant refund authorization
+4. Customers could INSERT directly into `orders`/`bookings` bypassing atomic RPCs
+
+**Decision**
+1. All public reads go through `cafes_safe` view (excludes secret columns)
+2. `handle_new_user` always assigns `'customer'` role; owner promotion via `become_cafe_owner()` RPC only
+3. `record_payment_refund` scoped to cafe-level authorization only
+4. Customer INSERT policies dropped; must use atomic RPCs
+
+**Migration**: `20260520000000_critical_security_fixes.sql`
+
+**Consequences**
+- Stronger tenant isolation
+- No self-promotion to super_admin possible
+- Refund flow broken (service_role auth issue) — needs follow-up fix
+- Loyalty double-deduction (inline logic + trigger conflict) — needs follow-up fix
+
+---
+
+## ADR-007: Privilege Manifest Pattern
+
+**Status**: Implemented
+
+**Context**
+Supabase default grants are permissive. Need a deny-by-default approach for security.
+
+**Decision**
+Use a privilege manifest pattern:
+1. `REVOKE ALL ON ALL FUNCTIONS IN SCHEMA PUBLIC FROM PUBLIC, anon, authenticated`
+2. Explicit `GRANT EXECUTE` per function per role
+3. This is the gold standard for Supabase security
+
+**Migration**: `00000000000099_grants/01_privilege_manifest.sql`
+
+**Consequences**
+- New functions must be explicitly granted or they're inaccessible
+- Prevents accidental exposure of internal functions
+- Clear audit trail of who can call what
+
+---
+
+## ADR-008: Subscription Gate at Database Level
+
+**Status**: Implemented
+
+**Context**
+Need to prevent cafes with expired/cancelled subscriptions from accepting new orders. Client-side checks are bypassable.
+
+**Decision**
+1. `BEFORE INSERT` trigger on `orders` table calls `enforce_subscription_gate()`
+2. Gate calls `can_accept_orders(_cafe_id)` which checks subscription status
+3. If subscription is expired/cancelled/paused, INSERT fails with exception
+4. Fail-closed: no subscription row = no orders
+
+**Consequences**
+- Subscription enforcement is server-side, cannot be bypassed
+- Adds latency to every order INSERT (queries cafe_subscriptions)
+- If subscription table is corrupted, all orders fail (tight coupling)

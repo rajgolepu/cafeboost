@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from "vite-plugin-pwa";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import path from "path";
 import { fileURLToPath } from "url";
 import { copyFileSync, existsSync } from "node:fs";
@@ -136,8 +137,15 @@ export default defineConfig(() => ({
         enabled: false
       }
     }),
-    spaFallbackPlugin()
-  ],
+    spaFallbackPlugin(),
+    // Upload source maps to Sentry in production builds
+    process.env.SENTRY_AUTH_TOKEN && sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      sourcemaps: { assets: "./dist/**" },
+    }),
+  ].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -167,5 +175,7 @@ export default defineConfig(() => ({
     },
     // Raise warning threshold temporarily while we measure improvement
     chunkSizeWarningLimit: 600,
+    // Generate source maps for Sentry error tracking
+    sourcemap: !!process.env.SENTRY_AUTH_TOKEN,
   },
 }));

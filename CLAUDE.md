@@ -2,7 +2,11 @@
 
 ## 🚀 Getting Started
 
-If you are new to the project, follow the **[Step-by-Step Onboarding Guide](docs/ONBOARDING.md)**.
+If you are new to the project:
+1. Read **[FULL_AUDIT_REPORT.md](FULL_AUDIT_REPORT.md)** for the complete project audit (scores, issues, roadmap)
+2. Follow the **[Step-by-Step Onboarding Guide](docs/ONBOARDING.md)** for setup
+3. Read **[HANDOFF.md](docs/HANDOFF.md)** for the latest session state
+4. Read **[ROADMAP.md](docs/ROADMAP.md)** for architecture and strategic roadmap
 
 ## 🛠️ Quick Reference
 

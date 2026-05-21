@@ -2,8 +2,9 @@
 // order id + key id for the client to launch checkout.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
+const SITE_URL = Deno.env.get("SITE_URL") ?? "https://cafeboost.vercel.app";
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": SITE_URL,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -69,6 +70,7 @@ Deno.serve(async (req) => {
       headers: { ...cors, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+    console.error("razorpay-create-order error:", e);
+    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
   }
 });

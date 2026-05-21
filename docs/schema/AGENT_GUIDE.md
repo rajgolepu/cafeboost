@@ -22,8 +22,11 @@ The schema is strictly domain-driven. If you need to find or modify a table, loc
 2. **Use the Privilege Manifest:** Do not use `GRANT` or `REVOKE` in your new migration files. Instead, add your function to the correct step in `00000000000099_grants/01_privilege_manifest.sql`.
 3. **Security Definer Checks:** Any `SECURITY DEFINER` function MUST verify `auth.uid()` manually. Example: `IF (select auth.uid()) IS NULL THEN RAISE EXCEPTION...`
 4. **Foreign Key Indexes:** Every new foreign key column MUST have a corresponding `CREATE INDEX` statement.
-5. **RLS Policies:** Always use `(select auth.uid())` instead of `auth.uid()` in `USING` clauses to force single evaluation.
+5. **RLS Policies:** Always use `(select auth.uid())` instead of `auth.uid())` in `USING` clauses to force single evaluation.
 6. **Comments:** Every table, column, function, index, and policy MUST have a `COMMENT ON` statement documenting its purpose.
+7. **Use `cafes_safe` for customer-facing reads:** The `cafes` table has `anon` access revoked. All customer/public reads must go through the `cafes_safe` view which excludes secret columns (`razorpay_key_secret`, `kds_pin_hash`). Owner reads still use the base table via owner RLS.
+8. **Owner signup uses `become_cafe_owner()` RPC:** The `handle_new_user` trigger always assigns `'customer'` role. Owner promotion requires calling `become_cafe_owner()` RPC after a cafe row exists. Never pass `role` in signup metadata.
+9. **Orders/bookings must go through atomic RPCs:** Direct INSERT on `orders` and `bookings` is blocked by RLS for customers. Use `place_order_and_update_loyalty()` for orders and `create_booking_atomic()` for bookings.
 
 ## Adding a New Feature
 1. Identify the relevant domain.
