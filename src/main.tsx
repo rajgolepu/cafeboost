@@ -4,19 +4,21 @@ import App from "./App.tsx";
 import "./index.css";
 
 if (import.meta.env.VITE_SENTRY_DSN) {
+  const isProd = import.meta.env.VITE_ENVIRONMENT === "production";
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
+    environment: import.meta.env.VITE_ENVIRONMENT || (import.meta.env.DEV ? "development" : "production"),
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration(),
     ],
-    // Performance Monitoring
-    tracesSampleRate: 1.0, //  Capture 100% of the transactions
-    // Set 'tracePropagationTargets' to control for which (if any) transactions to propagate tracing data
-    tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
-    // Session Replay
-    replaysSessionSampleRate: 0.1, // This sets the sample rate at 10%. You may want to change it to 100% while in development and then sample at a lower rate in production.
-    replaysOnErrorSampleRate: 1.0, // If you're not already sampling the entire session, change the sample rate to 100% when sampling sessions where errors occur.
+    // Performance Monitoring — 100% in dev, 10% in production
+    tracesSampleRate: isProd ? 0.1 : 1.0,
+    // Propagate traces to Supabase API calls
+    tracePropagationTargets: ["localhost", /\.supabase\.co\/rest\//, /\.supabase\.co\/functions\//],
+    // Session Replay — 10% of sessions, 100% of error sessions
+    replaysSessionSampleRate: isProd ? 0.1 : 1.0,
+    replaysOnErrorSampleRate: 1.0,
   });
 }
 

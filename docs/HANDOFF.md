@@ -1,7 +1,8 @@
 # 🤝 CafeBoost Session Handoff
 
-> **Read this first** if you (next AI agent or future-Raj) are picking up where the previous session left off. This document captures the *exact* tactical state on **2026-05-19, ~12:00 IST**, so you don't have to dig through chat logs to know what's done, what's half-done, and what to touch next.
+> **Read this first** if you (next AI agent or future-Raj) are picking up where the previous session left off. This document captures the *exact* tactical state on **2026-05-21, ~18:00 IST**, so you don't have to dig through chat logs to know what's done, what's half-done, and what to touch next.
 >
+> For the full project audit, read `FULL_AUDIT_REPORT.md` in the project root.
 > For long-term architecture and strategic roadmap, read `docs/ROADMAP.md` AFTER this file.
 > For domain rules (auth, RLS, multi-tenancy), read the "Architectural mandates" section in `ROADMAP.md`.
 
@@ -10,7 +11,7 @@
 ## 1. Where everything actually is right now (production)
 
 ### Branches and deploys
-- `main` HEAD: `75b6ab3` ("fix(edge): make razorpay-subscription-webhook public")
+- `main` HEAD: `94d04f4` ("merge: restore Opus 4.7 security fixes from develop")
 - `develop` is in sync with `main`
 - Vercel auto-deploys frontend on push to `main` (production) and `develop` (preview)
 - GitHub Actions auto-deploys DB migrations + edge functions to Supabase on push
@@ -41,15 +42,14 @@ All set via `npx supabase secrets set ... --project-ref qeocxmqqhhvulfwvahdg`:
 ### Vercel env vars
 | Var | Production | Preview | Development |
 |---|---|---|---|
-| `VITE_SUPABASE_URL` | ✅ | — | — |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | ✅ | — | — |
-| `VITE_SUPABASE_PROJECT_ID` | ✅ | — | — |
-| `VITE_RAZORPAY_KEY_ID` | ✅ | ✅ | — |
-| `VITE_PUBLIC_SITE_URL` | ✅ | ✅ | — |
-| `VITE_VAPID_PUBLIC_KEY` | ✅ | ❌ MISSING | ✅ |
+| `VITE_SUPABASE_URL` | ✅ | ✅ | ✅ |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | ✅ | ✅ | ✅ |
+| `VITE_SUPABASE_PROJECT_ID` | ✅ | ✅ | ✅ |
+| `VITE_RAZORPAY_KEY_ID` | ✅ | ✅ | ✅ |
+| `VITE_PUBLIC_SITE_URL` | ✅ | ✅ | ✅ |
+| `VITE_VAPID_PUBLIC_KEY` | ✅ | ✅ | ✅ |
 
-⚠️ **Vercel Preview env is missing `VITE_VAPID_PUBLIC_KEY`**. Reason: vercel CLI's interactive "apply to all branches?" prompt kept hanging during the session and the runtime cancelled the call. Set this manually via Vercel dashboard:
-- Vercel Dashboard → cafeboost project → Settings → Environment Variables → Add → `VITE_VAPID_PUBLIC_KEY` = `BITGP2qEpSPcsXeE7txMnzLabAq2kpiSH2wFFVVTKp5npUnyHSXmWC2evaPZ2o-CnomihzwjVuCLrE2Im7g0UFQ` → tick **Preview** → Save. Only matters for PR preview deploys; production and dev work fine without it.
+⚠️ **2026-05-20 BOM INCIDENT:** All Vercel env vars had UTF-8 BOM characters (`U+FEFF`) prepended to values. This broke all Supabase fetches in production with "non ISO-8859-1 code point" errors. Fixed by removing and re-adding all affected env vars via `vercel env rm` + `vercel env add`. Always verify env var encoding after copy-pasting into Vercel dashboard.
 
 ### Razorpay webhooks (Live mode)
 - ✅ Orders webhook: `https://qeocxmqqhhvulfwvahdg.supabase.co/functions/v1/razorpay-webhook` — works, returns 200
@@ -60,7 +60,22 @@ The user (you, Raj) bootstrapped themselves as super_admin via `scripts/bootstra
 
 ---
 
-## 2. Everything fixed in this session (chronological)
+## 2. Security fixes merged (2026-05-20)
+
+Four critical security exploits were found and fixed in commit `f6a474e` on `develop`, merged to `main` in commit `94d04f4`:
+
+| # | Vulnerability | Fix | Migration |
+|---|---|---|---|
+| 1 | `cafes` table publicly readable — `razorpay_key_secret` and `kds_pin_hash` exposed to anon | Dropped public read policy, created `cafes_safe` view excluding secrets, revoked anon access to base table | `20260520000000_critical_security_fixes.sql` |
+| 2 | `handle_new_user` trusted client-supplied `raw_user_meta_data.role` — anyone could sign up as `super_admin` | Hardcoded `'customer'` role, ignored client metadata. Owner promotion via `become_cafe_owner()` RPC only | Same migration |
+| 3 | `record_payment_refund` used global `has_role('owner')` — any cafe owner could refund any other cafe's orders | Scoped to cafe-level authorization only (`is_cafe_owner` + `has_cafe_staff_role`) | Same migration |
+| 4 | Customers could INSERT directly into `orders`/`bookings` bypassing atomic RPCs | Dropped customer INSERT policies, forced use of `place_order_and_update_loyalty` / `create_booking_atomic` | Same migration |
+
+Also merged: CI fix for Supabase db push (`--include-all`), `booking_duration_minutes` column fix.
+
+---
+
+## 3. Everything fixed in earlier sessions (chronological)
 
 | # | Issue | Fix | File / migration |
 |---|---|---|---|
@@ -198,7 +213,51 @@ git push origin main
 
 ---
 
-## 6. Things that are still NOT done (Phase 4 backlog, on top of the push items above)
+## 6. Comprehensive audit results (2026-05-21)
+
+Full audit from 6 perspectives (Lead Engineer, CTO, Cybersecurity, UX, Business, Infrastructure). Full report at `FULL_AUDIT_REPORT.md`.
+
+**Overall: 6/10** — Strong engineering, weak product readiness.
+
+| Area | Score |
+|------|-------|
+| Backend / Database | 7/10 |
+| Frontend / Code Quality | 6.5/10 |
+| UX — Customer | 7/10 |
+| UX — Owner | 6/10 |
+| UX — Staff | 7/10 |
+| Security | 5/10 |
+| Infrastructure | 5/10 |
+| Business / Product | 6.5/10 |
+
+**Critical issues found:**
+1. Refund flow broken — owner UI never calls Razorpay API; `record_payment_refund` rejects service_role
+2. Loyalty double-deduction — `simulate_payment` + `record_payment_refund` have inline loyalty logic conflicting with trigger
+3. Sentry misconfigured — 100% sample rate, wrong trace targets, no source maps
+4. No rate limiting on auth endpoints
+5. Open redirect via `returnTo` parameter
+6. `document.write()` XSS in QR.tsx
+7. Missing database indexes on `orders(created_at)`, `payment_status`, `razorpay_payment_id`
+8. Near-zero test coverage (3 edge function tests, zero component/hook/service tests)
+
+**Owner-observed issues:**
+1. Push notifications not working (DB triggers not wired)
+2. UI outdated (needs design system overhaul)
+3. Payment triggers not firing after online payment (webhook/RPC issue)
+4. Realtime updates slow (KDS 5s polling, customer 30s polling)
+5. Analytics need more data for ML/AI integration
+6. Single Razorpay account for all cafes (need per-cafe routing)
+7. Need search/filters everywhere (Orders, Payments, Bookings, Menu, Customers)
+
+**Priority matrix:**
+- P0 (Week 1-2): Payment webhook fix, refund flow, loyalty bug, push notifications, search/filters, Sentry, XSS fix, rate limiting
+- P1 (Week 3-4): Per-cafe payments, UI modernization, realtime updates, email notifications, data export, landing page accuracy, help system, legal compliance
+- P2 (Month 2-3): Analytics event tracking pipeline, customer reviews, thermal printer, inventory, split bill, tips, i18n, offline support, table UI, automated tests
+- P3 (Month 4-6): Multi-location, public API, segmentation, feature flags, APM, backups, audit trail, reports
+
+---
+
+## 7. Things that are still NOT done (Phase 4 backlog, on top of the push items above)
 
 From `docs/ROADMAP.md` § 5:
 

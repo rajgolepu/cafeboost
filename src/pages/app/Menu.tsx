@@ -4,7 +4,7 @@ import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Plus, Minus, Search, UtensilsCrossed } from "lucide-react";
+import { Loader2, Plus, Minus, Search, UtensilsCrossed, Heart } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +22,30 @@ export default function CustomerMenu() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState<string>("All");
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
   useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
+
+  // Fetch favorites for this cafe
+  useEffect(() => {
+    if (!user || !cafe) return;
+    void supabase.from("customer_favorites").select("menu_item_id").eq("customer_id", user.id).eq("cafe_id", cafe.id)
+      .then(({ data }) => { if (data) setFavoriteIds(new Set(data.map(f => f.menu_item_id))); });
+  }, [user, cafe]);
+
+  const toggleFavorite = async (itemId: string) => {
+    if (!user || !cafe) return;
+    const isFav = favoriteIds.has(itemId);
+    if (isFav) {
+      await supabase.from("customer_favorites").delete().eq("customer_id", user.id).eq("cafe_id", cafe.id).eq("menu_item_id", itemId);
+      setFavoriteIds(prev => { const next = new Set(prev); next.delete(itemId); return next; });
+      toast.success("Removed from favorites");
+    } else {
+      await supabase.from("customer_favorites").insert({ customer_id: user.id, cafe_id: cafe.id, menu_item_id: itemId });
+      setFavoriteIds(prev => new Set(prev).add(itemId));
+      toast.success("Added to favorites");
+    }
+  };
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["menu-items", cafe?.id],
@@ -93,6 +115,11 @@ export default function CustomerMenu() {
                   {item.description && <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
+                  {user && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleFavorite(item.id)} aria-label={favoriteIds.has(item.id) ? "Remove from favorites" : "Add to favorites"}>
+                      <Heart className={`w-4 h-4 ${favoriteIds.has(item.id) ? "fill-destructive text-destructive" : "text-muted-foreground"}`} />
+                    </Button>
+                  )}
                   <p className="text-sm font-semibold">{currencySymbol(cafe?.currency)}{Number(item.price).toFixed(2)}</p>
                   {inCart ? (
                     <div className="flex items-center gap-2">

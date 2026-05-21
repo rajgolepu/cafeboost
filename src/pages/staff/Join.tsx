@@ -22,7 +22,9 @@ const getErrorMessage = (err: unknown) => {
 export default function StaffJoin() {
   const [params] = useSearchParams();
   const invite = params.get("invite") || params.get("code") || "";
-  const returnTo = params.get("returnTo") || "/staff";
+  const rawReturnTo = params.get("returnTo") || "/staff";
+  // Prevent open redirect: must start with / and not contain protocol-relative URLs
+  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/staff";
   const [mode, setMode] = useState<Mode>("signup");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");

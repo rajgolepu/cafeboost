@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Copy, Loader2, Monitor, RefreshCw } from "lucide-react";
+import { Copy, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, Bell } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
@@ -166,7 +167,15 @@ export default function OwnerSettings() {
 
   return (
     <OwnerLayout title="Cafe Settings">
-      <Card className="p-6 space-y-4 max-w-2xl">
+    <Tabs defaultValue="general" className="max-w-2xl">
+      <TabsList className="mb-4">
+        <TabsTrigger value="general"><Store className="w-4 h-4 mr-1.5" /> General</TabsTrigger>
+        <TabsTrigger value="features"><Settings2 className="w-4 h-4 mr-1.5" /> Features</TabsTrigger>
+        <TabsTrigger value="kds"><Wifi className="w-4 h-4 mr-1.5" /> KDS</TabsTrigger>
+        <TabsTrigger value="notifications"><Bell className="w-4 h-4 mr-1.5" /> Notifications</TabsTrigger>
+      </TabsList>
+      <TabsContent value="general">
+      <Card className="p-6 space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-2"><Label>Name</Label><Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
           <div className="space-y-2"><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
@@ -209,7 +218,11 @@ export default function OwnerSettings() {
           <div className="space-y-2 sm:col-span-2"><Label>Address</Label><Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
           <div className="space-y-2 sm:col-span-2"><Label>Description</Label><Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
         </div>
-        <div className="space-y-3 pt-4 border-t border-border">
+        </Card>
+      </TabsContent>
+      <TabsContent value="features">
+      <Card className="p-6 space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between"><div><Label>Accept online orders</Label><p className="text-xs text-muted-foreground">Customers can place orders from the menu.</p></div><Switch checked={form.accept_online_orders} onCheckedChange={v => setForm(f => ({ ...f, accept_online_orders: v }))} /></div>
           <div className="flex items-center justify-between"><div><Label>Accept reservations</Label><p className="text-xs text-muted-foreground">Allow table bookings via the customer app.</p></div><Switch checked={form.accept_reservations} onCheckedChange={v => setForm(f => ({ ...f, accept_reservations: v }))} /></div>
           {form.accept_reservations && (
@@ -242,9 +255,9 @@ export default function OwnerSettings() {
         </div>
         <Button variant="hero" onClick={save} disabled={saving}>{saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : "Save changes"}</Button>
       </Card>
-
-      {/* KDS Pairing */}
-      <Card className="p-6 space-y-5 max-w-2xl mt-6">
+      </TabsContent>
+      <TabsContent value="kds">
+      <Card className="p-6 space-y-5">
         <div>
           <h2 className="font-display text-xl font-bold flex items-center gap-2"><Monitor className="w-5 h-5" /> Kitchen Display (KDS)</h2>
           <p className="text-sm text-muted-foreground mt-1">Pair a tablet inside the kitchen. Once paired, it stays signed in and shows live tickets without a user login.</p>
@@ -318,8 +331,9 @@ export default function OwnerSettings() {
           </>
         )}
       </Card>
-
-      <Card className="p-6 max-w-2xl mt-6 space-y-3">
+      </TabsContent>
+      <TabsContent value="notifications">
+      <Card className="p-6 space-y-3">
         <div>
           <h2 className="font-display text-xl font-bold">Push notifications on this device</h2>
           <p className="text-sm text-muted-foreground mt-1">
@@ -328,6 +342,8 @@ export default function OwnerSettings() {
         </div>
         <PushNotificationToggle cafeId={cafe?.id} label="Order &amp; booking alerts" />
       </Card>
+      </TabsContent>
+      </Tabs>
 
       <AlertDialog open={!!revokeId} onOpenChange={(open) => { if (!open) setRevokeId(null); }}>
         <AlertDialogContent>
