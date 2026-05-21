@@ -26,7 +26,7 @@ export default function Discover() {
 
   useEffect(() => {
     document.title = "Discover Cafes — CafeBoost";
-    void supabase.from("cafes").select("id, slug, name, city, description")
+    void supabase.from("cafes_safe").select("id, slug, name, city, description")
       .eq("onboarding_completed", true).order("name")
       .then(({ data, error }) => {
         if (error) { import("sonner").then(m => m.toast.error("Couldn't load cafes. Pull to refresh.")); }

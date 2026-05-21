@@ -27,7 +27,7 @@ export default function CafePublic() {
 
     void (async () => {
       const { data: cafe } = await supabase
-        .from("cafes")
+        .from("cafes_safe")
         .select("id, slug, name, logo_url, banner_url, currency, onboarding_completed, accept_online_orders")
         .eq("slug", slug)
         .maybeSingle();

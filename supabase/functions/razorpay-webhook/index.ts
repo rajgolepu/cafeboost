@@ -50,27 +50,22 @@ Deno.serve(async (req) => {
           _rzp_order_id: p.order_id ?? null,
           _rzp_payment_id: p.id ?? null,
           _rzp_signature: sig,
-          _paid_amount_paise: p.amount ?? null,
+          _paid_amount_paise: p.amount ?? null,  // amount in paise for server-side validation
         });
         if (rpcErr) {
+          // Do NOT silently fall back to a direct UPDATE here. The RPC
+          // performs amount/integrity validation; bypassing it lets a
+          // malicious webhook payload mark an order paid for an amount
+          // that doesn't match the captured payment. We surface the
+          // error so Razorpay retries (non-2xx) and we get an alert.
           console.error("record_payment_capture failed:", rpcErr.message, rpcErr);
-          // Fallback: directly update the order if RPC fails
-          await admin.from("orders").update({
-            payment_status: "paid",
-            paid_at: new Date().toISOString(),
-            payment_method: p.method ?? "upi",
-            razorpay_order_id: p.order_id ?? null,
-            razorpay_payment_id: p.id ?? null,
-            status: "accepted",
-            accepted_at: new Date().toISOString(),
-          }).eq("id", orderId).neq("payment_status", "paid");
-        } else {
-          // RPC succeeded — also auto-accept the order for kitchen
-          await admin.from("orders").update({
-            status: "accepted",
-            accepted_at: new Date().toISOString(),
-          }).eq("id", orderId).eq("status", "placed");
+          throw new Error(`record_payment_capture failed: ${rpcErr.message}`);
         }
+        // RPC succeeded — also auto-accept the order for kitchen
+        await admin.from("orders").update({
+          status: "accepted",
+          accepted_at: new Date().toISOString(),
+        }).eq("id", orderId).eq("status", "placed");
         // Look up cafe_id for the log
         const { data: ord } = await admin.from("orders").select("cafe_id").eq("id", orderId).single();
         await admin.from("payment_attempts").insert({

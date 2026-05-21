@@ -54,7 +54,7 @@ export async function createBooking(input: CreateBookingInput) {
   if (bookingDateTime.getTime() < Date.now() - 60_000) throw new Error("Pick a future time");
 
   const { data: cafe } = await supabase
-    .from("cafes")
+    .from("cafes_safe")
     .select("slot_capacity, accept_reservations, opening_hours")
     .eq("id", input.cafeId)
     .maybeSingle();

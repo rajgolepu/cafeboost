@@ -73,7 +73,7 @@ export function useValidateActiveCafe() {
     if (!cafe) return;
     let cancel = false;
     void supabase
-      .from("cafes")
+      .from("cafes_safe")
       .select("id")
       .eq("id", cafe.id)
       .maybeSingle()
