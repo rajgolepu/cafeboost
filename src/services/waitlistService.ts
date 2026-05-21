@@ -67,7 +67,7 @@ export class WaitlistService {
     }
 
     const { data: cafe } = await supabase
-      .from("cafes")
+      .from("cafes_safe")
       .select("accept_reservations, opening_hours")
       .eq("id", input.cafeId)
       .maybeSingle();

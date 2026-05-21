@@ -33,7 +33,7 @@ export default function CustomerInvoice() {
       setOrder(o);
       const [{ data: oi }, { data: c }] = await Promise.all([
         supabase.from("order_items").select("id, name, price, quantity").eq("order_id", id),
-        supabase.from("cafes").select("name, address, city, phone, email, currency, tax_rate, gstin").eq("id", o.cafe_id).maybeSingle(),
+        supabase.from("cafes_safe").select("name, address, city, phone, email, currency, tax_rate, gstin").eq("id", o.cafe_id).maybeSingle(),
       ]);
       setItems((oi as Item[]) ?? []);
       setCafe((c as Cafe) ?? null);
