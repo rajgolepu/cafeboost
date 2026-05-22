@@ -38,7 +38,7 @@ import webpush from "npm:web-push@3.6.7";
 // Keep wildcard CORS since internal callers don't have an origin header.
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-push-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-push-secret, baggage, sentry-trace",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
