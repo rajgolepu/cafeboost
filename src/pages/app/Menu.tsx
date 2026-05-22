@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CustomerLayout } from "@/components/CustomerLayout";
-import { Card } from "@/components/ui/card";
+import { SurfaceCard } from "@/components/design-system/SurfaceCard";
+import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Minus, Search, UtensilsCrossed, Heart } from "lucide-react";
@@ -12,6 +13,7 @@ import { toast } from "sonner";
 import { useCart } from "@/lib/cartContext";
 import { useQuery } from "@tanstack/react-query";
 import { currencySymbol } from "@/lib/currency";
+import { motion, AnimatePresence } from "framer-motion";
 
 type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean; image_url: string | null };
 
@@ -34,14 +36,25 @@ export default function CustomerMenu() {
   }, [user, cafe]);
 
   const toggleFavorite = async (itemId: string) => {
-    if (!user || !cafe) return;
+    if (!user || !cafe) {
+      toast.error("Please sign in to favorite items");
+      return;
+    }
     const isFav = favoriteIds.has(itemId);
     if (isFav) {
-      await supabase.from("customer_favorites").delete().eq("customer_id", user.id).eq("cafe_id", cafe.id).eq("menu_item_id", itemId);
+      const { error } = await supabase.from("customer_favorites").delete().eq("customer_id", user.id).eq("cafe_id", cafe.id).eq("menu_item_id", itemId);
+      if (error) {
+        toast.error("Failed to update favorites");
+        return;
+      }
       setFavoriteIds(prev => { const next = new Set(prev); next.delete(itemId); return next; });
       toast.success("Removed from favorites");
     } else {
-      await supabase.from("customer_favorites").insert({ customer_id: user.id, cafe_id: cafe.id, menu_item_id: itemId });
+      const { error } = await supabase.from("customer_favorites").insert({ customer_id: user.id, cafe_id: cafe.id, menu_item_id: itemId });
+      if (error) {
+        toast.error("Failed to update favorites");
+        return;
+      }
       setFavoriteIds(prev => new Set(prev).add(itemId));
       toast.success("Added to favorites");
     }
@@ -82,62 +95,168 @@ export default function CustomerMenu() {
     add(item as unknown as Parameters<typeof add>[0]);
   };
 
-  if (isLoading && !items.length) return <CustomerLayout title="Menu"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
+  if (isLoading && !items.length) {
+    return (
+      <CustomerLayout title="Menu">
+        <div className="grid place-items-center py-20">
+          <Loader2 className="w-6 h-6 animate-spin text-accent" />
+        </div>
+      </CustomerLayout>
+    );
+  }
 
   return (
     <CustomerLayout title="Menu" subtitle={cafe?.name}>
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input placeholder="Search menu..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
+      <div className="space-y-4 max-w-xl mx-auto pb-16">
+        {/* Sleek Search Input */}
+        <div className="relative group px-1">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-accent" />
+          <Input 
+            placeholder="Search our coffee, snacks..." 
+            value={search} 
+            onChange={e => setSearch(e.target.value)} 
+            className="pl-11 pr-4 py-6 rounded-2xl border-border/80 focus-visible:ring-accent bg-card/60 backdrop-blur-md transition-swift shadow-soft"
+          />
+        </div>
+
+        {/* Glidable Category Carousel */}
+        {items.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-3 mb-2 -mx-4 px-4 scrollbar-none snap-x snap-mandatory">
+            {cats.map(c => (
+              <button 
+                key={c} 
+                type="button" 
+                onClick={() => setActiveCat(c)}
+                className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-spring snap-start ${
+                  activeCat === c 
+                    ? "bg-accent text-accent-foreground shadow-glow border border-accent/10" 
+                    : "bg-card border border-border/80 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Menu Items Render */}
+        {items.length === 0 ? (
+          <SurfaceCard className="p-10 text-center border-dashed">
+            <UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
+            <p className="font-display text-lg font-bold">No Menu Items Yet</p>
+            <p className="text-xs text-muted-foreground mt-1">This cafe hasn't populated their digital menu.</p>
+          </SurfaceCard>
+        ) : Array.from(grouped.entries()).map(([cat, list]) => (
+          <div key={cat} className="space-y-3.5">
+            <h3 className="font-display text-base font-extrabold tracking-tight text-foreground/90 pl-1 mt-6 first:mt-2">
+              {cat}
+            </h3>
+            
+            <div className="space-y-3">
+              <AnimatePresence>
+                {list.map(item => {
+                  const inCart = cart.find(c => c.id === item.id);
+                  return (
+                    <motion.div
+                      key={item.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
+                    >
+                      <SurfaceCard 
+                        className={`p-3.5 flex items-center gap-3.5 border-border/60 transition-swift ${
+                          !item.available ? "opacity-40" : ""
+                        }`}
+                      >
+                        {/* Image overlay */}
+                        {item.image_url ? (
+                          <img 
+                            src={item.image_url} 
+                            alt={item.name} 
+                            className="w-16 h-16 rounded-xl object-cover shrink-0 shadow-soft border border-border/40" 
+                            loading="lazy" 
+                          />
+                        ) : (
+                          <div className="w-16 h-16 rounded-xl bg-accent-soft/20 border border-accent-soft/30 flex items-center justify-center shrink-0">
+                            <UtensilsCrossed className="w-6 h-6 text-accent/60" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-extrabold text-foreground truncate">{item.name}</p>
+                            {!item.available && (
+                              <span className="text-[8px] font-black uppercase tracking-wider bg-destructive/15 text-destructive border border-destructive/10 px-1.5 py-0.5 rounded-full shrink-0">
+                                Sold Out
+                              </span>
+                            )}
+                          </div>
+                          {item.description && (
+                            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 line-clamp-2 leading-relaxed">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col items-end justify-between gap-3 shrink-0 self-stretch py-0.5 pl-2">
+                          <div className="flex items-center gap-1.5">
+                            {user && (
+                              <button 
+                                type="button"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-swift active:scale-90"
+                                onClick={() => toggleFavorite(item.id)} 
+                                aria-label={favoriteIds.has(item.id) ? "Remove from favorites" : "Add to favorites"}
+                              >
+                                <Heart className={`w-3.5 h-3.5 ${
+                                  favoriteIds.has(item.id) ? "fill-destructive text-destructive" : "text-muted-foreground"
+                                }`} />
+                              </button>
+                            )}
+                            <span className="font-mono-numbers text-xs font-black text-foreground">
+                              {currencySymbol(cafe?.currency)}{Number(item.price).toFixed(0)}
+                            </span>
+                          </div>
+
+                          {/* Spring controls */}
+                          {inCart ? (
+                            <div className="flex items-center gap-1 bg-muted p-0.5 rounded-xl border border-border/40">
+                              <button 
+                                onClick={() => dec(item.id)} 
+                                className="w-6.5 h-6.5 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift active:scale-90"
+                              >
+                                −
+                              </button>
+                              <span className="text-xs font-extrabold px-1 font-mono-numbers">{inCart.qty}</span>
+                              <button 
+                                onClick={() => inc(item.id)} 
+                                disabled={!item.available}
+                                className="w-6.5 h-6.5 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift active:scale-90"
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
+                            <Button 
+                              size="sm"
+                              variant="outline" 
+                              className="h-7 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 px-3 hover:bg-accent hover:text-accent-foreground hover:border-accent transition-swift" 
+                              onClick={() => handleAdd(item)} 
+                              disabled={!item.available}
+                            >
+                              Add
+                            </Button>
+                          )}
+                        </div>
+                      </SurfaceCard>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          </div>
+        ))}
       </div>
-      {items.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-3 -mx-4 px-4 scrollbar-none">
-          {cats.map(c => (
-            <button key={c} type="button" onClick={() => setActiveCat(c)}
-              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-smooth ${activeCat === c ? "bg-accent text-accent-foreground shadow-soft" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
-      {items.length === 0 ? (
-        <Card className="p-10 text-center"><UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No items yet</p><p className="text-sm text-muted-foreground mt-2">The cafe hasn't added their menu yet.</p></Card>
-      ) : Array.from(grouped.entries()).map(([cat, list]) => (
-        <div key={cat} className="mb-6">
-          <h3 className="font-display text-lg font-bold mb-3">{cat}</h3>
-          <div className="space-y-2">{list.map(item => {
-            const inCart = cart.find(c => c.id === item.id);
-            return (
-              <Card key={item.id} className={`p-4 flex items-center justify-between ${!item.available ? "opacity-50" : ""}`}>
-                {item.image_url && <img src={item.image_url} alt={item.name} className="w-14 h-14 rounded-lg object-cover shrink-0 mr-3" loading="lazy" />}
-                <div className="min-w-0 flex-1 mr-3">
-                  <p className="text-sm font-medium">{item.name}{!item.available && <span className="text-xs text-destructive ml-2">Unavailable</span>}</p>
-                  {item.description && <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  {user && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleFavorite(item.id)} aria-label={favoriteIds.has(item.id) ? "Remove from favorites" : "Add to favorites"}>
-                      <Heart className={`w-4 h-4 ${favoriteIds.has(item.id) ? "fill-destructive text-destructive" : "text-muted-foreground"}`} />
-                    </Button>
-                  )}
-                  <p className="text-sm font-semibold">{currencySymbol(cafe?.currency)}{Number(item.price).toFixed(2)}</p>
-                  {inCart ? (
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => dec(item.id)}><Minus className="w-3 h-3" /></Button>
-                      <span className="text-sm font-bold w-5 text-center">{inCart.qty}</span>
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => inc(item.id)} disabled={!item.available}><Plus className="w-3 h-3" /></Button>
-                    </div>
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => handleAdd(item)} disabled={!item.available}>
-                      <Plus className="w-3 h-3 mr-1" /> Add
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            );
-          })}</div>
-        </div>
-      ))}
     </CustomerLayout>
   );
 }

@@ -2,15 +2,24 @@
 // order id + key id for the client to launch checkout.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const SITE_URL = Deno.env.get("SITE_URL") ?? "https://cafeboost.vercel.app";
-const cors = {
-  "Access-Control-Allow-Origin": SITE_URL,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = [
+  "https://cafeboost.vercel.app",
+  "https://cafeboost-staged.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:8080",
+];
+
+function corsHeaders(origin: string | null) {
+  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   try {
     const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
     const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
@@ -24,7 +33,7 @@ Deno.serve(async (req) => {
     );
     const { data: userRes } = await supabase.auth.getUser();
     const user = userRes?.user;
-    if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...cors, "Content-Type": "application/json" } });
+    if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
 
     const { order_id } = await req.json();
     if (!order_id) throw new Error("order_id required");
@@ -40,7 +49,7 @@ Deno.serve(async (req) => {
 
     // If we already have a razorpay order id, reuse it
     if (order.razorpay_order_id) {
-      return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order }), { headers: { ...cors, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
     }
 
     const amountPaise = Math.round(Number(order.total_amount) * 100);
@@ -67,10 +76,10 @@ Deno.serve(async (req) => {
     });
 
     return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: rzpJson.id, amount: amountPaise, order }), {
-      headers: { ...cors, "Content-Type": "application/json" },
+      headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("razorpay-create-order error:", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
   }
 });
