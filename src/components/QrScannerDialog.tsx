@@ -30,7 +30,8 @@ export function QrScannerDialog({ open, onOpenChange }: Props) {
       try {
         const devices = await BrowserMultiFormatReader.listVideoInputDevices();
         if (cancelled) return;
-        const back = devices.find((d) => /back|rear|environment/i.test(d.label)) ?? devices[0];
+        let back = devices.find((d) => /back|rear|environment/i.test(d.label) && !/macro|ultra|wide/i.test(d.label));
+        if (!back) back = devices.find((d) => /back|rear|environment/i.test(d.label)) ?? devices[0];
         if (!back || !videoRef.current) {
           setError("No camera available on this device.");
           setStarting(false);

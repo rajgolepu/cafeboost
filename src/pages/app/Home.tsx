@@ -135,16 +135,10 @@ export default function CustomerHome() {
 
             <div className="flex items-end justify-between border-t border-white/15 pt-3.5 mt-2">
               <div className="flex items-center gap-5">
-                <div>
+                <div className="w-full text-right">
                   <p className="text-[8px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
                   <p className="font-mono-numbers text-sm font-extrabold mt-0.5">
                     {loyalty.total_visits}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[8px] font-bold text-white/60 uppercase tracking-wider">Active Tier</p>
-                  <p className="text-[10px] font-black uppercase tracking-wider mt-0.5 text-white/90">
-                    {loyalty.loyalty_points >= 500 ? "Gold 👑" : loyalty.loyalty_points >= 200 ? "Silver ⭐️" : "Bronze"}
                   </p>
                 </div>
               </div>

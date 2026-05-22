@@ -104,7 +104,28 @@ export function PaymentDialog({
         name: cafeName ?? "Cafe",
         description: `Order #${orderId.slice(0, 6).toUpperCase()}`,
         prefill: { name: customerName, contact: customerPhone ?? undefined },
-        onSuccess: () => { /* webhook will mark paid; polling will pick up */ },
+        onSuccess: async (resp) => {
+          setWaitingUpi(false);
+          setPaid(true); // Optimistic UI update for immediate feedback
+          try {
+            await supabase.functions.invoke("razorpay-verify", {
+              body: {
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature,
+                order_id: orderId
+              }
+            });
+            toast.success("Payment received");
+            onPaid?.();
+            setTimeout(() => onOpenChange(false), 900);
+          } catch (err) {
+             console.error(err);
+             toast.error("Verification failed, but if money was deducted it will be tracked.");
+             onPaid?.();
+             setTimeout(() => onOpenChange(false), 1500);
+          }
+        },
         onDismiss: () => { setWaitingUpi(false); toast("Checkout closed — you can retry anytime"); },
       });
     } catch (e) {

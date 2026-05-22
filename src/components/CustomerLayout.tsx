@@ -30,7 +30,7 @@ export function CustomerLayout({
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth pb-28 lg:pb-12">
+    <div className="min-h-screen bg-background text-foreground transition-smooth pb-36 lg:pb-12">
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/40">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
