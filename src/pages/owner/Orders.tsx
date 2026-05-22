@@ -85,7 +85,18 @@ export default function OwnerOrders() {
     if (!cafe) return;
     
     const ch = supabase.channel(`orders:${cafe.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, () => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, (payload) => {
+        if (payload.new && payload.eventType === "UPDATE") {
+           queryClient.setQueryData(["owner-orders", cafe.id], (old: any) => {
+             if (!old) return old;
+             return old.map((o: any) => o.id === (payload.new as any).id ? { ...o, ...(payload.new as any) } : o);
+           });
+        } else if (payload.eventType === "INSERT") {
+           invalidate(); // Let it re-fetch for new orders to ensure joins (items, cafe etc) are loaded
+        } else {
+           invalidate();
+        }
+        // Always trigger a debounced full refresh as a fallback and to update counts
         invalidate();
       })
       .subscribe();
