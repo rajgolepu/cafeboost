@@ -361,6 +361,7 @@ export function FloatingCart() {
         // Save cart items before clearing, then show payment dialog
         const orderTotal = result.totalAmount;
         setExpanded(false);
+        setJustPlacedOrder({ id: result.id, total: orderTotal });
         setPaidOrder({ id: result.id, total: orderTotal });
       }
     } catch (e: unknown) {

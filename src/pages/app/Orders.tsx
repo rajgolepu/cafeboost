@@ -151,13 +151,20 @@ export default function CustomerOrders() {
 
   const handleCancelConfirm = async () => {
     if (!cancelDialog.orderId) return;
-    const { error } = await supabase.rpc("cancel_order_by_customer", { _order_id: cancelDialog.orderId });
-    if (error) toast.error(error.message);
-    else {
+    const orderId = cancelDialog.orderId;
+    setCancelDialog({ open: false, orderId: null });
+    queryClient.setQueryData(["customer-orders", user?.id], (old: Order[] | undefined) => {
+      if (!old) return old;
+      return old.map((o: Order) => o.id === orderId ? { ...o, cancellation_requested: true } : o);
+    });
+    const { error } = await supabase.rpc("cancel_order_by_customer", { _order_id: orderId });
+    if (error) {
+      toast.error(error.message);
+      invalidate();
+    } else {
       toast.success("Request sent");
       invalidate();
     }
-    setCancelDialog({ open: false, orderId: null });
   };
 
   const requestRefund = async (id: string) => {
@@ -166,16 +173,24 @@ export default function CustomerOrders() {
 
   const handleRefundConfirm = async () => {
     if (!refundDialog.orderId) return;
+    const orderId = refundDialog.orderId;
+    setRefundDialog({ open: false, orderId: null });
+    queryClient.setQueryData(["customer-orders", user?.id], (old: Order[] | undefined) => {
+      if (!old) return old;
+      return old.map((o: Order) => o.id === orderId ? { ...o, refund_workflow_status: 'requested' } : o);
+    });
     type RefundResponse = { success?: boolean; error?: string };
-    const { data, error } = await supabase.rpc("initiate_refund_request", { _order_id: refundDialog.orderId });
-    if (error) toast.error(error.message);
-    else if (data && !(data as RefundResponse).success) {
+    const { data, error } = await supabase.rpc("initiate_refund_request", { _order_id: orderId });
+    if (error) {
+      toast.error(error.message);
+      invalidate();
+    } else if (data && !(data as RefundResponse).success) {
       toast.error((data as RefundResponse).error || "Unknown error");
+      invalidate();
     } else {
       toast.success("Refund request sent");
       invalidate();
     }
-    setRefundDialog({ open: false, orderId: null });
   };
 
   const handleReorder = async (o: Order) => {

@@ -220,18 +220,18 @@ export default function CustomerMenu() {
 
                           {/* Spring controls */}
                           {inCart ? (
-                            <div className="flex items-center gap-1 bg-muted p-0.5 rounded-xl border border-border/40">
+                            <div className="flex items-center gap-2 bg-muted p-1 rounded-xl border border-border/40">
                               <button 
                                 onClick={() => dec(item.id)} 
-                                className="w-6.5 h-6.5 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift active:scale-90"
+                                className="w-9 h-9 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90"
                               >
                                 −
                               </button>
-                              <span className="text-xs font-extrabold px-1 font-mono-numbers">{inCart.qty}</span>
+                              <span className="text-sm font-extrabold px-2 font-mono-numbers min-w-[20px] text-center">{inCart.qty}</span>
                               <button 
                                 onClick={() => inc(item.id)} 
                                 disabled={!item.available}
-                                className="w-6.5 h-6.5 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift active:scale-90"
+                                className="w-9 h-9 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90"
                               >
                                 +
                               </button>

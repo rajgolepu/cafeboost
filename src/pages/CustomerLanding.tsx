@@ -23,11 +23,7 @@ const howItWorks = [
   { step: "3", title: "Tap to Order", desc: "Check out securely, earn loyalty points, and watch your virtual stamp card fill up." },
 ];
 
-const mockCafes = [
-  { id: "daily-drip", name: "The Daily Drip", area: "Koramangala", rating: "4.9", distance: "0.8 km", tag: "Cozy" },
-  { id: "craft-roasters", name: "Craft Coffee Roasters", area: "Jayanagar", rating: "4.8", distance: "1.2 km", tag: "Roastery" },
-  { id: "araku", name: "Araku Cafe", area: "Indiranagar", rating: "4.9", distance: "2.4 km", tag: "Premium" },
-];
+import { supabase } from "@/integrations/supabase/client";
 
 function PhoneMockup() {
   return (
@@ -138,6 +134,7 @@ export default function CustomerLanding() {
   const [scanOpen, setScanOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [cafes, setCafes] = useState<{id: string; name: string; slug: string; address: string | null}[]>([]);
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -150,6 +147,12 @@ export default function CustomerLanding() {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
+
+    // Fetch popular cafes
+    supabase.from("cafes_safe").select("id, name, slug, address").limit(5).then(({data}) => {
+      if (data) setCafes(data);
+    });
+
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
@@ -163,8 +166,8 @@ export default function CustomerLanding() {
   };
 
   const filteredCafes = searchQuery
-    ? mockCafes.filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : mockCafes;
+    ? cafes.filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : cafes;
 
   return (
     <div className="min-h-screen bg-[#fcfbfa] text-foreground transition-smooth">
@@ -238,7 +241,7 @@ export default function CustomerLanding() {
                         onClick={() => {
                           setSearchQuery(c.name);
                           setShowSuggestions(false);
-                          navigate(`/discover?q=${encodeURIComponent(c.name)}`);
+                          navigate(`/app/menu?cafe=${c.slug}`);
                         }}
                         className="w-full px-4 py-3 hover:bg-muted/30 flex items-center justify-between text-left transition-smooth"
                       >
@@ -249,16 +252,13 @@ export default function CustomerLanding() {
                           <div>
                             <p className="text-xs font-bold text-foreground">{c.name}</p>
                             <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-3 h-3 text-accent" /> {c.area}
+                              <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
                             </p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-[9px] font-black bg-accent-soft text-accent px-1.5 py-0.5 rounded">
-                            {c.tag}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground font-semibold">
-                            {c.distance}
+                            Popular
                           </span>
                         </div>
                       </button>

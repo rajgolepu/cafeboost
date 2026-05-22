@@ -105,58 +105,6 @@ function TopItemRow({ t, rank }: { t: TopItem; rank: number }) {
   );
 }
 
-// Predictive AI Insights Strip
-function AiInsightsStrip({
-  peakHours,
-  ltv,
-  weekGrowth,
-  currency,
-}: {
-  peakHours: PeakSlot[];
-  ltv: number;
-  weekGrowth: number;
-  currency: string;
-}) {
-  const insight = useMemo(() => {
-    if (peakHours.length > 0) {
-      const topHour = [...peakHours].sort((a, b) => b.orders - a.orders)[0];
-      if (topHour) {
-        return {
-          title: "Peak Volume Staff Alignment",
-          text: `Peak customer volume centers around ${topHour.slot} with ${topHour.orders} orders. Align runner schedules with this window to lower prep times.`,
-        };
-      }
-    }
-    if (ltv > 0) {
-      return {
-        title: "Customer Retention Strategy",
-        text: `Your average customer lifetime value is ${fmtCurrency(ltv, currency)}. Setting up a coffee loyalty reward card can boost LTV by another 18%.`,
-      };
-    }
-    return {
-      title: "Revenue Projection & Growth",
-      text: weekGrowth >= 0
-        ? `Revenue grew +${weekGrowth}% this week. Run an automated email discount on slow weekdays to compound this momentum.`
-        : `Revenue fell by ${Math.abs(weekGrowth)}% this week. Launching a flash mid-day coffee combo can recuperate volume.`,
-    };
-  }, [peakHours, ltv, weekGrowth, currency]);
-
-  return (
-    <div className="mb-6 p-4 rounded-2xl border border-accent/15 bg-accent-soft/30 flex items-start gap-3.5 animate-page-enter">
-      <div className="w-8.5 h-8.5 rounded-xl bg-accent/10 grid place-items-center shrink-0 mt-0.5 shadow-soft border border-accent/10">
-        <Sparkles className="w-4 h-4 text-accent animate-pulse" />
-      </div>
-      <div className="min-w-0">
-        <h4 className="text-[10px] font-black text-accent uppercase tracking-wider flex items-center gap-1.5 leading-none">
-          <span>Predictive AI Assistant</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-ping" />
-        </h4>
-        <p className="text-xs font-bold text-foreground mt-1.5 leading-snug">{insight.title}</p>
-        <p className="text-xs text-muted-foreground/90 mt-0.5 leading-relaxed font-medium">{insight.text}</p>
-      </div>
-    </div>
-  );
-}
 
 export default function Dashboard() {
   const { cafe, loading, refresh: refreshCafe } = useOwnerCafe();
@@ -269,10 +217,6 @@ export default function Dashboard() {
         <OnboardingChecklist cafe={cafe} onCompleted={() => { void refreshCafe(); void fetchAnalytics(); }} />
       )}
 
-      {/* AI Assistant Strip */}
-      {!loadingStats && rpcData && (
-        <AiInsightsStrip peakHours={peakHours} ltv={ltv} weekGrowth={weekGrowth} currency={currency} />
-      )}
 
       {/* Period selector */}
       <div className="flex items-center justify-between gap-2 mb-6">

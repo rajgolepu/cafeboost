@@ -71,7 +71,7 @@ export default function OwnerOrders() {
 
   // Confirmation dialogs (replace browser confirm()/prompt())
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
-  const [refundDialog, setRefundDialog] = useState<{ open: boolean; orderId: string | null; label: string }>({ open: false, orderId: null, label: "" });
+  const [refundDialog, setRefundDialog] = useState<{ open: boolean; order: any | null; label: string }>({ open: false, order: null, label: "" });
   const [denyRefundDialog, setDenyRefundDialog] = useState<{ open: boolean; orderId: string | null; reason: string }>({ open: false, orderId: null, reason: "" });
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -94,33 +94,59 @@ export default function OwnerOrders() {
   }, [cafe, invalidate]);
 
   const updateStatus = async (id: string, status: Status) => {
+    queryClient.setQueryData(["owner-orders", cafe?.id], (old: any) => {
+      if (!old) return old;
+      return old.map((o: any) => o.id === id ? { ...o, status } : o);
+    });
     const { error } = await supabase.rpc("advance_order_workflow", { _order_id: id, _next_status: status });
-    if (error) toast.error(error.message);
-    else invalidate();
+    if (error) {
+      toast.error(error.message);
+      invalidate();
+    } else {
+      invalidate();
+    }
   };
   const cancelOrder = (id: string) => {
     setCancelDialog({ open: true, orderId: id });
   };
   const handleCancelConfirm = async () => {
     if (!cancelDialog.orderId) return;
-    const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: cancelDialog.orderId });
+    const orderId = cancelDialog.orderId;
     setCancelDialog({ open: false, orderId: null });
-    if (error) toast.error(error.message);
-    else invalidate();
+    queryClient.setQueryData(["owner-orders", cafe?.id], (old: any) => {
+      if (!old) return old;
+      return old.map((o: any) => o.id === orderId ? { ...o, status: "cancelled" } : o);
+    });
+    const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: orderId });
+    if (error) {
+      toast.error(error.message);
+      invalidate();
+    } else {
+      invalidate();
+    }
   };
   const denyCancellation = async (id: string) => {
     const { error } = await supabase.rpc("deny_order_cancellation", { _order_id: id });
     if (error) toast.error(error.message);
     else invalidate();
   };
-  const handleRefund = (orderId: string, label: string) => {
-    setRefundDialog({ open: true, orderId, label });
+  const handleRefund = (order: any, label: string) => {
+    setRefundDialog({ open: true, order, label });
   };
   const handleRefundConfirm = async () => {
-    if (!refundDialog.orderId) return;
-    const orderId = refundDialog.orderId;
-    setRefundDialog({ open: false, orderId: null, label: "" });
+    if (!refundDialog.order) return;
+    const order = refundDialog.order;
+    const orderId = order.id;
+    setRefundDialog({ open: false, order: null, label: "" });
     try {
+      if (order.payment_status === 'paid' && order.payment_method !== 'cash') {
+         const { data: edgeData, error: edgeErr } = await supabase.functions.invoke("razorpay-refund", {
+           body: { order_id: orderId }
+         });
+         if (edgeErr) throw edgeErr;
+         if (edgeData?.error) throw new Error(edgeData.error);
+      }
+
       type RpcResponse = { success?: boolean; error?: string };
       const { data, error } = await supabase.rpc('finalize_order_refund', { _order_id: orderId });
       if (error) throw error;
@@ -236,7 +262,7 @@ export default function OwnerOrders() {
                           <span className="text-xs font-bold uppercase">Customer Requested Refund</span>
                         </div>
                         <div className="flex gap-2">
-                          <Button variant="hero" size="sm" className="flex-1" onClick={() => handleRefund(o.id, "Approve Refund")}>Approve Refund</Button>
+                          <Button variant="hero" size="sm" className="flex-1" onClick={() => handleRefund(o, "Approve Refund")}>Approve Refund</Button>
                           <Button variant="outline" size="sm" className="flex-1 border-destructive/20 text-destructive" onClick={() => denyRefund(o.id)}>Reject Request</Button>
                         </div>
                       </div>
@@ -247,12 +273,12 @@ export default function OwnerOrders() {
                           <span className="text-xs font-bold uppercase">Refund Request Rejected</span>
                         </div>
                         <p className="text-[10px] text-muted-foreground italic mb-2">Reason: "{o.refund_rejection_reason}"</p>
-                        <Button variant="outline" size="sm" className="w-full text-[10px]" onClick={() => handleRefund(o.id, "Override rejection and Refund anyway")}>Override & Refund Anyway</Button>
+                        <Button variant="outline" size="sm" className="w-full text-[10px]" onClick={() => handleRefund(o, "Override rejection and Refund anyway")}>Override & Refund Anyway</Button>
                       </div>
                     ) : (
                       <div className="space-y-2">
                         <p className="text-[10px] text-muted-foreground mb-2 italic text-center">No refund request initiated by customer yet.</p>
-                        <Button variant="outline" size="sm" className="w-full gap-2 border-destructive/20 text-destructive hover:bg-destructive hover:text-white" onClick={() => handleRefund(o.id, "Manually Process Refund")}>
+                        <Button variant="outline" size="sm" className="w-full gap-2 border-destructive/20 text-destructive hover:bg-destructive hover:text-white" onClick={() => handleRefund(o, "Manually Process Refund")}>
                           <AlertCircle className="w-3.5 h-3.5" /> Record Manual Refund
                         </Button>
                       </div>
@@ -320,7 +346,7 @@ export default function OwnerOrders() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={refundDialog.open} onOpenChange={(open) => setRefundDialog((d) => ({ ...d, open, orderId: open ? d.orderId : null }))}>
+      <AlertDialog open={refundDialog.open} onOpenChange={(open) => setRefundDialog((d) => ({ ...d, open, order: open ? d.order : null }))}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{refundDialog.label || "Process refund"}?</AlertDialogTitle>
