@@ -40,6 +40,17 @@ Deno.serve(async (req) => {
     const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
     if (!KEY_SECRET) throw new Error("Razorpay keys not configured");
 
+    // Authenticate the caller
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: userRes } = await supabase.auth.getUser();
+    const user = userRes?.user;
+    if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id } = await req.json();
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !order_id) {
       throw new Error("Missing parameters");
@@ -54,14 +65,23 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Mark as paid
+    // Fetch order to get the actual amount and verify ownership
+    const { data: order } = await admin
+      .from("orders")
+      .select("id, cafe_id, total_amount, customer_user_id")
+      .eq("id", order_id)
+      .single();
+    if (!order) return new Response(JSON.stringify({ error: "Order not found" }), { status: 404, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (order.customer_user_id !== user.id) return new Response(JSON.stringify({ error: "Not authorised" }), { status: 403, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+
+    // Mark as paid — pass actual amount in paise so RPC can validate
     const { error: rpcErr } = await admin.rpc("record_payment_capture", {
       _order_id: order_id,
-      _method: "upi", // Default since checkout gives us payment details but method needs fetch
+      _method: null, // Let Razorpay determine the actual method
       _rzp_order_id: razorpay_order_id,
       _rzp_payment_id: razorpay_payment_id,
       _rzp_signature: razorpay_signature,
-      _paid_amount_paise: null, // Allow RPC to skip strict amount check or use db amount
+      _paid_amount_paise: Math.round(Number(order.total_amount) * 100),
     });
     
     if (rpcErr) {

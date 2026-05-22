@@ -43,7 +43,7 @@ function DashboardMockup() {
               <Users className="w-3.5 h-3.5" /> Customers
             </div>
             <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-muted-foreground hover:bg-muted/30 hover:text-foreground text-[11px] font-medium transition-smooth">
-              <Sparkles className="w-3.5 h-3.5" /> AI Engine
+              <Sparkles className="w-3.5 h-3.5" /> Reports
             </div>
           </div>
           <div className="text-[9px] text-muted-foreground/60 px-2 font-mono">
@@ -55,9 +55,9 @@ function DashboardMockup() {
         <div className="flex-1 bg-muted/5 p-4 overflow-y-auto space-y-3">
           {/* AI Banner */}
           <div className="bg-accent/5 border border-accent/10 rounded-xl p-2.5 flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-accent shrink-0" />
+            <Zap className="w-4 h-4 text-accent shrink-0" />
             <p className="text-[10px] text-foreground font-semibold leading-normal text-left">
-              <strong className="text-accent">AI Insight:</strong> Cold Brew demand is projected to spike by 35% in 2 hours based on local weather spikes (32°C).
+              <strong className="text-accent">Peak Alert:</strong> Lunch rush starting — 8 pending orders. Prep time averaging 4 min.
             </p>
           </div>
 
@@ -221,7 +221,7 @@ const bentoFeatures = [
   },
   {
     icon: Sparkles,
-    title: "Auto Marketing",
+    title: "Auto Marketing (Coming Soon)",
     desc: "Re-engage slipping customers automatically via SMS or email when their visits drop. Built-in automation recipes.",
     colSpan: 1,
     preview: (
@@ -301,7 +301,7 @@ export default function Landing() {
       price: billingPeriod === "monthly" ? "₹2,499" : "₹1,999",
       period: "/mo",
       desc: "Most popular for busy neighborhood spots.",
-      features: ["Unlimited customers", "Full QR ordering at tables", "SMS auto marketing campaigns", "Advanced live analytics dashboard", "Priority 24/7 chat support"],
+      features: ["Unlimited customers", "Full QR ordering at tables", "Staff management & role-based access", "Advanced live analytics dashboard", "Priority 24/7 chat support"],
       cta: "Start Free Trial",
       featured: true
     },

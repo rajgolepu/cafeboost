@@ -28,14 +28,20 @@ export function QrScannerDialog({ open, onOpenChange }: Props) {
 
     (async () => {
       try {
+        // Explicitly request permission first
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          stream.getTracks().forEach(t => t.stop());
+        } catch (e) {
+          throw new Error("Camera permission denied. Please allow camera access in your browser settings.");
+        }
+
         const devices = await BrowserMultiFormatReader.listVideoInputDevices();
         if (cancelled) return;
         let back = devices.find((d) => /back|rear|environment/i.test(d.label) && !/macro|ultra|wide/i.test(d.label));
         if (!back) back = devices.find((d) => /back|rear|environment/i.test(d.label)) ?? devices[0];
         if (!back || !videoRef.current) {
-          setError("No camera available on this device.");
-          setStarting(false);
-          return;
+          throw new Error("No camera available on this device.");
         }
         controlsRef.current = await reader.decodeFromVideoDevice(back.deviceId, videoRef.current, (result) => {
           if (!result) return;

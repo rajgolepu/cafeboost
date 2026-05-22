@@ -110,7 +110,7 @@ export default function StaffJoin() {
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             {mode === "signup" && <div className="space-y-2"><Label htmlFor="staff-name">Full name</Label><Input id="staff-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={80} /></div>}
             <div className="space-y-2"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-            <div className="space-y-2"><Label htmlFor="staff-password">Password</Label><Input id="staff-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} /></div>
+            <div className="space-y-2"><Label htmlFor="staff-password">Password</Label><Input id="staff-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /></div>
             {!invite && <div className="space-y-2"><Label htmlFor="staff-code">Invite code</Label><Input id="staff-code" value={code} onChange={(e) => setCode(e.target.value.trim())} required placeholder="Paste staff invite code" /></div>}
             {invite && <p className="text-sm rounded-lg bg-accent-soft px-3 py-2 text-accent-foreground">Staff invite detected. Sign in or create your account to activate access.</p>}
             {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}

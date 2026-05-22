@@ -38,16 +38,23 @@ export function CustomerLayout({
             <Link to="/app" className="transition-transform active:scale-95 duration-100">
               <Logo />
             </Link>
-            <button
-              type="button"
-              onClick={switchCafe}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full hover:bg-accent/10 transition-swift active:scale-95"
-              title="Switch cafe"
-            >
-              <Coffee className="w-3.5 h-3.5" />
-              <span className="max-w-[120px] sm:max-w-[160px] truncate">{cafe?.name ?? "Pick a cafe"}</span>
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
+            {!user ? (
+              <button
+                type="button"
+                onClick={switchCafe}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full hover:bg-accent/10 transition-swift active:scale-95 max-w-[160px] sm:max-w-[200px]"
+                title="Switch cafe"
+              >
+                <Coffee className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{cafe?.name ?? "Pick a cafe"}</span>
+                <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full max-w-[160px] sm:max-w-[200px]" title="Current cafe">
+                <Coffee className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{cafe?.name ?? "Pick a cafe"}</span>
+              </div>
+            )}
             {cafe?.table && (
               <span className="text-[10px] font-bold bg-foreground text-background px-2.5 py-1 rounded-full shadow-soft" title="Ordering for table">
                 Table {cafe.table}
