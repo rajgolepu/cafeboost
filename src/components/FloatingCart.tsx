@@ -133,10 +133,9 @@ export function FloatingCart() {
   // Hide cart bar on orders page
   if (location.pathname === "/app/orders") return null;
 
-  // Show order bar for just placed order (waiting for payment)
   if (justPlacedOrder && !hasCart) {
     return (
-      <div className="fixed bottom-20 left-0 right-0 z-30 px-3 pointer-events-none flex items-center">
+      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -160,11 +159,10 @@ export function FloatingCart() {
     );
   }
 
-  // Show order bar for already paid order
   if (hasActiveOrder && !hasCart) {
     const isDone = ORDER_DONE_STATUSES.includes(activeOrder.status);
     return (
-      <div className="fixed bottom-20 left-0 right-0 z-30 px-3 pointer-events-none flex items-center">
+      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -197,7 +195,7 @@ export function FloatingCart() {
     <>
       {/* Collapsed bar */}
       {!expanded && (
-        <div className="fixed bottom-20 left-0 right-0 z-30 px-3 pointer-events-none flex items-center">
+        <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
           <button
             onClick={() => setExpanded(true)}
             className={`pointer-events-auto w-full flex items-center justify-between h-12 px-3 rounded-2xl shadow-lg transition-all duration-200 bg-background/95 backdrop-blur-md border border-border ${
@@ -330,6 +328,7 @@ export function FloatingCart() {
           customerPhone={profile?.phone}
           onPaid={() => {
             setPaidOrder(null);
+            setJustPlacedOrder(null);
             clear();
             navigate("/app/orders");
           }}

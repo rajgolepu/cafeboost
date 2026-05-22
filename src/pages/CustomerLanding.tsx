@@ -170,8 +170,8 @@ export default function CustomerLanding() {
     : cafes;
 
   return (
-    <div className="min-h-screen bg-[#fcfbfa] text-foreground transition-smooth">
-      <header className="sticky top-0 z-50 bg-[#fcfbfa]/80 backdrop-blur-md border-b border-border/40">
+    <div className="min-h-screen bg-background text-foreground transition-smooth">
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
@@ -202,7 +202,7 @@ export default function CustomerLanding() {
             </p>
 
             {/* Interactive Search Overlay Bar */}
-            <div className="mt-8 max-w-xl relative" ref={suggestionsRef}>
+            <div className="mt-8 max-w-xl relative z-10" ref={suggestionsRef}>
               <form onSubmit={handleSearchSubmit} className="flex gap-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -299,7 +299,7 @@ export default function CustomerLanding() {
       </section>
 
       {/* PERKS */}
-      <section id="perks" className="py-20 bg-[#fcfbfa]">
+      <section id="perks" className="py-20 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto">
             <p className="text-xs font-black text-accent uppercase tracking-widest">App Benefits</p>
