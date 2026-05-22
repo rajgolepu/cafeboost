@@ -223,24 +223,24 @@ export default function CustomerMenu() {
                             <div className="flex items-center gap-2 bg-muted p-1 rounded-xl border border-border/40">
                               <button 
                                 onClick={() => dec(item.id)} 
-                                className="w-9 h-9 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90"
+                                className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90 flex items-center justify-center"
                               >
-                                −
+                                <Minus className="w-4 h-4" />
                               </button>
-                              <span className="text-sm font-extrabold px-2 font-mono-numbers min-w-[20px] text-center">{inCart.qty}</span>
+                              <span className="text-sm font-extrabold px-1 font-mono-numbers min-w-[24px] text-center">{inCart.qty}</span>
                               <button 
                                 onClick={() => inc(item.id)} 
                                 disabled={!item.available}
-                                className="w-9 h-9 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90"
+                                className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90 flex items-center justify-center"
                               >
-                                +
+                                <Plus className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
                             <Button 
                               size="sm"
                               variant="outline" 
-                              className="h-7 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 px-3 hover:bg-accent hover:text-accent-foreground hover:border-accent transition-swift" 
+                              className="h-11 text-xs font-black rounded-xl uppercase tracking-wider border-border/80 px-5 hover:bg-accent hover:text-accent-foreground hover:border-accent transition-swift" 
                               onClick={() => handleAdd(item)} 
                               disabled={!item.available}
                             >

@@ -38,14 +38,14 @@ export default function CustomerHome() {
   });
 
   const { data: featured = [], isLoading: featuredLoading } = useQuery({
-    queryKey: ["featured-items", cafe?.id],
+    queryKey: ["customer-favorites", cafe?.id, user?.id],
     queryFn: async () => {
-      if (!cafe) return [];
-      const { data } = await supabase.from("menu_items").select("id, name, price, description, category")
-        .eq("cafe_id", cafe.id).eq("available", true).limit(4);
-      return (data as Featured[]) || [];
+      if (!cafe || !user) return [];
+      const { data } = await supabase.from("customer_favorites").select("menu_items(id, name, price, description, category)")
+        .eq("cafe_id", cafe.id).eq("customer_id", user.id).limit(6);
+      return (data?.map(d => d.menu_items).filter(Boolean) as Featured[]) || [];
     },
-    enabled: !!cafe,
+    enabled: !!cafe && !!user,
   });
 
   const { data: recent = [], isLoading: recentLoading } = useQuery({
@@ -115,12 +115,9 @@ export default function CustomerHome() {
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-white" />
                 <span className="text-[10px] font-black tracking-widest uppercase text-white/90">
-                  {cafe.name} Club Pass
+                  {cafe.name} Rewards
                 </span>
               </div>
-              <span className="text-[9px] font-bold bg-white/20 border border-white/10 px-2 py-0.5 rounded-full">
-                Member
-              </span>
             </div>
 
             <div className="mt-2.5">
