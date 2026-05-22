@@ -23,6 +23,7 @@ Deno.serve(async (req) => {
   try {
     const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
     const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
+    if (!KEY_ID || !KEY_SECRET) throw new Error("Razorpay keys not configured");
     const authHeader = req.headers.get("Authorization") ?? "";
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
