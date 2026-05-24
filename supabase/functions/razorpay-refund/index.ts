@@ -42,14 +42,33 @@ Deno.serve(async (req) => {
       .from("orders").select("id, cafe_id, total_amount, razorpay_payment_id, payment_status").eq("id", order_id).single();
     if (!order) return new Response(JSON.stringify({ error: "Order not found" }), { status: 404, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
 
-    // Verify owner
+    // Verify caller is owner or staff with refund permission
     const { data: cafe } = await admin.from("cafes").select("owner_user_id").eq("id", order.cafe_id).single();
-    if (cafe?.owner_user_id !== user.id) return new Response(JSON.stringify({ error: "Not authorised" }), { status: 403, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    const isOwner = cafe?.owner_user_id === user.id;
+    if (!isOwner) {
+      // Check if caller is staff with refund/manager role
+      const { data: staff } = await admin
+        .from("cafe_staff")
+        .select("role")
+        .eq("cafe_id", order.cafe_id)
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      const allowedRoles = ["manager", "owner"];
+      if (!staff || !allowedRoles.includes(staff.role)) {
+        return new Response(JSON.stringify({ error: "Not authorised" }), { status: 403, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+      }
+    }
 
     if (!order.razorpay_payment_id) return new Response(JSON.stringify({ error: "No Razorpay payment to refund" }), { status: 400, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
     if (order.payment_status === "refunded") return new Response(JSON.stringify({ error: "Already refunded" }), { status: 409, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
 
-    const refundAmount = Math.round((amount ?? Number(order.total_amount)) * 100);
+    // Validate refund amount doesn't exceed order total
+    const requestedAmount = amount ?? Number(order.total_amount);
+    if (requestedAmount > Number(order.total_amount)) {
+      return new Response(JSON.stringify({ error: `Refund amount ₹${requestedAmount} exceeds order total ₹${order.total_amount}` }), { status: 400, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    }
+    const refundAmount = Math.round(requestedAmount * 100);
     const auth = btoa(`${KEY_ID}:${KEY_SECRET}`);
     const r = await fetch(`https://api.razorpay.com/v1/payments/${order.razorpay_payment_id}/refund`, {
       method: "POST",
