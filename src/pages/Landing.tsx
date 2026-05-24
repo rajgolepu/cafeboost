@@ -427,7 +427,7 @@ export default function Landing() {
               Simple plans that scale with your cafe
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
-              Every package comes with a 30-day trial period, zero lock-ins, and free QR template assets.
+              Every package comes with a 14-day trial period, zero lock-ins, and free QR template assets.
             </p>
           </div>
 
@@ -484,7 +484,7 @@ export default function Landing() {
 
                   {p.cta === "Start Free Trial" && (
                     <p className="text-[10px] text-success font-extrabold mt-1.5 uppercase tracking-wider flex items-center gap-1">
-                      <Zap className="w-3 h-3" /> 30-day free trial · Cancel anytime
+                      <Zap className="w-3 h-3" /> 14-day free trial · Cancel anytime
                     </p>
                   )}
 

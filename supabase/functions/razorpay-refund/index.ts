@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
         .select("role")
         .eq("cafe_id", order.cafe_id)
         .eq("user_id", user.id)
-        .eq("is_active", true)
+        .eq("status", "active")
         .maybeSingle();
       const allowedRoles = ["manager", "owner"];
       if (!staff || !allowedRoles.includes(staff.role)) {

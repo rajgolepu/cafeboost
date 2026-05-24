@@ -8,17 +8,8 @@ import { Loader2, Heart, Trash2, Edit, Plus, ExternalLink } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { toast } from "sonner";
-import { CustomerFavoritesService } from "@/services/customerFavoritesService";
+import { CustomerFavoritesService, type FavoriteMenuItem } from "@/services/customerFavoritesService";
 import { currencySymbol } from "@/lib/currency";
-
-type FavoriteMenuItem = {
-  id: string;
-  menu_item_id: string;
-  menu_item_name: string;
-  menu_item_price: number;
-  notes: string | null;
-  created_at: string;
-};
 
 export default function CustomerFavorites() {
   const { user } = useAuth();
@@ -30,6 +21,8 @@ export default function CustomerFavorites() {
   const [editFavoriteDialog, setEditFavoriteDialog] = useState<{ open: boolean; favorite: FavoriteMenuItem | null }>({ open: false, favorite: null });
   const [editNotes, setEditNotes] = useState("");
   const cur = currencySymbol(cafe?.currency);
+
+  useEffect(() => { if (!cafe) navigate('/discover'); }, [cafe, navigate]);
 
   const loadData = useCallback(async () => {
     if (!cafe || !user) return;
@@ -67,7 +60,7 @@ export default function CustomerFavorites() {
     if (!editFavoriteDialog.favorite) return;
 
     try {
-      await CustomerFavoritesService.updateFavoriteNotes(editFavoriteDialog.favorite.id, editNotes);
+      await CustomerFavoritesService.updateFavoriteNotes(editFavoriteDialog.favorite.favorite_id, editNotes);
       toast.success("Notes updated");
       setEditFavoriteDialog({ open: false, favorite: null });
       setEditNotes("");
@@ -117,19 +110,19 @@ export default function CustomerFavorites() {
           ) : (
             <div className="grid gap-3">
               {favorites.map((fav) => (
-                <Card key={fav.id} className="p-4">
+                <Card key={fav.favorite_id} className="p-4">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="font-medium text-sm">{fav.menu_item_name}</h3>
+                        <h3 className="font-medium text-sm">{fav.item_name}</h3>
                         <span className="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Favorite</span>
                       </div>
-                      <p className="text-sm font-bold text-accent mt-1">{cur}{fav.menu_item_price.toFixed(2)}</p>
+                      <p className="text-sm font-bold text-accent mt-1">{cur}{fav.item_price.toFixed(2)}</p>
                       {fav.notes && (
                         <p className="text-xs text-muted-foreground mt-2 italic">"{fav.notes}"</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
-                        Added {new Date(fav.created_at).toLocaleDateString()}
+                        Added {new Date(fav.added_at).toLocaleDateString()}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 ml-4">
@@ -148,7 +141,7 @@ export default function CustomerFavorites() {
                         variant="outline"
                         size="sm"
                         className="text-destructive border-destructive/20"
-                        onClick={() => handleRemoveFavorite(fav.id)}
+                        onClick={() => handleRemoveFavorite(fav.favorite_id)}
                       >
                         <Trash2 className="w-3 h-3 mr-1" />
                         Remove

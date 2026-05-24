@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,10 +19,13 @@ type Cafe = { id: string; slug: string; name: string; city: string | null; descr
 export default function Discover() {
   const [cafes, setCafes] = useState<Cafe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [scanOpen, setScanOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  useEffect(() => { const initial = searchParams.get("q"); if (initial) setQ(initial); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.title = "Discover Cafes — CafeBoost";

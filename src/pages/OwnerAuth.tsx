@@ -26,6 +26,7 @@ export default function OwnerAuth() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
+  const [canRetryPromotion, setCanRetryPromotion] = useState(false);
   const navigate = useNavigate();
 
   const handleCafeNameChange = (value: string) => {
@@ -194,7 +195,8 @@ export default function OwnerAuth() {
         const { error: promoteErr } = await supabase.rpc("become_cafe_owner");
         if (promoteErr) {
           console.error("[BecomeCafeOwner]", promoteErr);
-          setError("Cafe created, but couldn't complete owner setup. Please sign in again or contact support.");
+          setError("Cafe created, but couldn't complete owner setup. Please try again.");
+          setCanRetryPromotion(true);
           setLoading(false);
           return;
         }
@@ -330,6 +332,16 @@ export default function OwnerAuth() {
                   )}
 
                   {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+                  {canRetryPromotion && (
+                    <Button type="button" variant="outline" className="w-full" onClick={async () => {
+                      setLoading(true); setError(null);
+                      const { error: retryErr } = await supabase.rpc("become_cafe_owner");
+                      if (retryErr) { setError("Still couldn't complete owner setup. Please contact support."); setLoading(false); }
+                      else { setCanRetryPromotion(false); toast.success("Cafe created! Let's set up your menu and QR codes."); navigate("/dashboard", { replace: true }); }
+                    }} disabled={loading}>
+                      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Retry owner setup"}
+                    </Button>
+                  )}
                   <Button type="submit" variant="hero" className="w-full" size="lg" disabled={loading}>
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> :
                       signupStep === 1 ? <><ArrowRight className="w-4 h-4 mr-1" /> Continue</> : <><Rocket className="w-4 h-4 mr-1" /> Launch my cafe</>}
