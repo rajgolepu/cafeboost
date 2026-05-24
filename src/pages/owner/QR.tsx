@@ -79,14 +79,22 @@ export default function OwnerQR() {
     a.href = dataUrl; a.download = `${slug}-${label}.png`; a.click();
     toast.success("PNG downloaded");
   };
+  const openPrintWindow = (html: string) => {
+    const blob = new Blob([html], { type: "text/html" });
+    const blobUrl = URL.createObjectURL(blob);
+    const w = window.open(blobUrl, "_blank");
+    // Revoke after a delay to allow the window to load
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    return w;
+  };
   const printPoster = async (u: string, label: string) => {
     const dataUrl = await QRCode.toDataURL(u, { width: 720, margin: 2 });
-    const w = window.open("", "_blank"); if (!w) return;
     const safeName = escapeHtml(cafe?.name ?? "Cafe");
     const safeLabel = escapeHtml(label);
-    w.document.write(`<html><head><title>${safeName} — ${safeLabel}</title>
+    const safeUrl = escapeHtml(u);
+    openPrintWindow(`<html><head><title>${safeName} — ${safeLabel}</title>
       <style>body{font-family:'Helvetica Neue',system-ui,sans-serif;text-align:center;padding:80px 24px;color:#1a1a1a;background:#faf7f2}h1{font-size:42px;margin-bottom:8px;letter-spacing:-.02em}h2{font-size:18px;color:#7a6f5f;margin-top:0;font-weight:500}img{margin:36px auto;display:block;max-width:380px;border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,.08)}p{color:#9a8e7d;font-size:11px;font-family:'SF Mono',monospace;word-break:break-all;margin-top:20px}.footer{margin-top:48px;font-size:13px;color:#7a6f5f;font-weight:500}</style></head>
-      <body><h1>${safeName}</h1><h2>Scan to order, book & earn rewards</h2><img src="${dataUrl}" alt="QR"/><p>${escapeHtml(u)}</p><div class="footer">Powered by CafeBoost</div><script>window.print()</script></body></html>`);
+      <body><h1>${safeName}</h1><h2>Scan to order, book & earn rewards</h2><img src="${dataUrl}" alt="QR"/><p>${safeUrl}</p><div class="footer">Powered by CafeBoost</div><script>window.print()</script></body></html>`);
   };
   const copyLink = async (u: string) => {
     await navigator.clipboard.writeText(u);
@@ -172,13 +180,12 @@ export default function OwnerQR() {
   const printTableQR = async (table: Table) => {
     const url = getTableQRUrl(table);
     const dataUrl = await QRCode.toDataURL(url, { width: 720, margin: 2 });
-    const w = window.open("", "_blank");
-    if (!w) return;
     const safeName = escapeHtml(cafe?.name ?? "Cafe");
     const safeTable = escapeHtml(table.table_number);
-    w.document.write(`<html><head><title>${safeName} — Table ${safeTable} QR</title>
+    const safeUrl = escapeHtml(url);
+    openPrintWindow(`<html><head><title>${safeName} — Table ${safeTable} QR</title>
       <style>body{font-family:'Helvetica Neue',system-ui,sans-serif;text-align:center;padding:80px 24px;color:#1a1a1a;background:#faf7f2}h1{font-size:42px;margin-bottom:8px;letter-spacing:-.02em}h2{font-size:18px;color:#7a6f5f;margin-top:0;font-weight:500}img{margin:36px auto;display:block;max-width:380px;border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,.08)}p{color:#9a8e7d;font-size:11px;font-family:'SF Mono',monospace;word-break:break-all;margin-top:20px}.footer{margin-top:48px;font-size:13px;color:#7a6f5f;font-weight:500}</style></head>
-      <body><h1>${safeName}</h1><h2>Table ${safeTable} • Scan to order</h2><img src="${dataUrl}" alt="QR"/><p>${escapeHtml(url)}</p><div class="footer">Powered by CafeBoost</div><script>window.print()</script></body></html>`);
+      <body><h1>${safeName}</h1><h2>Table ${safeTable} • Scan to order</h2><img src="${dataUrl}" alt="QR"/><p>${safeUrl}</p><div class="footer">Powered by CafeBoost</div><script>window.print()</script></body></html>`);
   };
 
   const copyTableLink = async (table: Table) => {

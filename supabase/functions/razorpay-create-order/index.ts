@@ -41,15 +41,16 @@ Deno.serve(async (req) => {
     // Verify the caller owns this order (RLS will allow read)
     const { data: order, error: oerr } = await supabase
       .from("orders")
-      .select("id, cafe_id, total_amount, payment_status, customer_user_id, razorpay_order_id, customer_name, customer_phone")
+      .select("id, cafe_id, total_amount, payment_status, customer_user_id, razorpay_order_id")
       .eq("id", order_id)
       .single();
     if (oerr || !order) throw new Error("Order not found or not yours");
     if (order.payment_status === "paid") throw new Error("Order already paid");
 
-    // If we already have a razorpay order id, reuse it
+    // If we already have a razorpay order id, reuse it (strip internal fields from response)
     if (order.razorpay_order_id) {
-      return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+      const { customer_user_id: _, ...safeOrder } = order;
+      return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order: safeOrder }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
     }
 
     const amountPaise = Math.round(Number(order.total_amount) * 100);
@@ -75,7 +76,8 @@ Deno.serve(async (req) => {
       razorpay_order_id: rzpJson.id, amount: Number(order.total_amount), status: rzpJson.status, raw: rzpJson,
     });
 
-    return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: rzpJson.id, amount: amountPaise, order }), {
+    const { customer_user_id: _, ...safeOrder } = order;
+    return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: rzpJson.id, amount: amountPaise, order: safeOrder }), {
       headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" },
     });
   } catch (e) {

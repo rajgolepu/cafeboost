@@ -47,6 +47,14 @@ const mockSupabase = {
     }
     return Promise.resolve({ data: null, error: null });
   }),
+  maybeSingle: vi.fn().mockImplementation(function() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const table = (this as any)._table;
+    if (table === 'cafe_staff') {
+      return Promise.resolve({ data: null, error: null });
+    }
+    return Promise.resolve({ data: null, error: null });
+  }),
   rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   _table: '',
 };
