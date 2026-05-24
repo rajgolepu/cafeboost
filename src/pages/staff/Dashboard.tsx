@@ -32,6 +32,7 @@ type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & { order_items: {
 /** What each role sees in their queue. */
 const visibleByRole: Record<string, Status[]> = {
   runner: ["placed", "ready"],
+  chef: ["accepted", "preparing"],
 };
 
 function pillClass(status: Status) {
@@ -78,7 +79,7 @@ export default function StaffDashboard() {
   }, [cafe, invalidate]);
 
   const visible = useMemo(() => {
-    const allowed = role ? visibleByRole[role] : [];
+    const allowed = role ? (visibleByRole[role] ?? []) : [];
     return (orders as OrderRow[]).filter((o) => allowed.includes(o.status));
   }, [orders, role]);
 

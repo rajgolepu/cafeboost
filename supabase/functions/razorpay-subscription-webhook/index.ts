@@ -141,14 +141,18 @@ Deno.serve(async (req) => {
         break;
       }
 
-      case "subscription.halted":
-      case "subscription.pending": {
+      case "subscription.halted": {
         if (cafeSubId) {
           await admin
             .from("cafe_subscriptions")
             .update({ status: "past_due", past_due_since: new Date().toISOString() })
             .eq("id", cafeSubId);
         }
+        break;
+      }
+
+      case "subscription.pending": {
+        console.log("[razorpay-subscription-webhook] subscription.pending — no status change", { subId, cafeSubId });
         break;
       }
 
