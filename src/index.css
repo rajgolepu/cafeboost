@@ -4,34 +4,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CafeBoost design system — warm, editorial, café-inspired.
-   All colors MUST be HSL. Tokens map to tailwind config below. */
+/* CafeBoost design system — beige & dark grey palette */
 
 @layer base {
   :root {
-    /* Modern warm-neutral palette with vibrant orange accent */
-    --background: 0 0% 99%;
-    --foreground: 220 14% 10%;
+    /* Beige (#DDDOC8) and Dark Grey (#323232) palette */
+    --background: 48 23% 95%;
+    --foreground: 0 0% 20%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 220 14% 10%;
+    --card: 48 23% 92%;
+    --card-foreground: 0 0% 20%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 14% 10%;
+    --popover: 48 23% 92%;
+    --popover-foreground: 0 0% 20%;
 
-    --primary: 220 14% 10%;
-    --primary-foreground: 0 0% 99%;
-    --primary-glow: 220 10% 24%;
+    --primary: 0 0% 20%;
+    --primary-foreground: 48 23% 95%;
+    --primary-glow: 0 0% 30%;
 
-    --secondary: 220 8% 96%;
-    --secondary-foreground: 220 14% 10%;
+    --secondary: 48 20% 88%;
+    --secondary-foreground: 0 0% 20%;
 
-    --muted: 220 8% 95%;
-    --muted-foreground: 220 8% 46%;
+    --muted: 48 15% 85%;
+    --muted-foreground: 0 0% 45%;
 
-    --accent: 24 95% 53%;
-    --accent-foreground: 0 0% 100%;
-    --accent-soft: 24 90% 95%;
+    --accent: 48 23% 83%;
+    --accent-foreground: 0 0% 20%;
+    --accent-soft: 48 25% 90%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
@@ -42,48 +41,58 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
-    --border: 220 8% 92%;
-    --input: 220 8% 92%;
-    --ring: 24 95% 53%;
+    --border: 48 15% 80%;
+    --input: 48 15% 80%;
+    --ring: 48 23% 83%;
 
     --radius: 0.75rem;
 
-    --sidebar-background: 220 14% 10%;
-    --sidebar-foreground: 220 8% 92%;
-    --sidebar-primary: 24 95% 53%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 10% 18%;
-    --sidebar-accent-foreground: 220 8% 92%;
-    --sidebar-border: 220 10% 20%;
-    --sidebar-ring: 24 95% 53%;
+    --sidebar-background: 0 0% 20%;
+    --sidebar-foreground: 48 15% 80%;
+    --sidebar-primary: 48 23% 83%;
+    --sidebar-primary-foreground: 0 0% 20%;
+    --sidebar-accent: 0 0% 25%;
+    --sidebar-accent-foreground: 48 15% 80%;
+    --sidebar-border: 0 0% 30%;
+    --sidebar-ring: 48 23% 83%;
   }
 
   .dark {
-    /* Warm, bistro-inspired premium dark charcoal palette */
-    --background: 30 8% 7%;
-    --foreground: 30 5% 90%;
-    --card: 30 7% 10%;
-    --card-foreground: 30 5% 90%;
-    --popover: 30 7% 10%;
-    --popover-foreground: 30 5% 90%;
-    --primary: 24 95% 53%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 30 6% 14%;
-    --secondary-foreground: 30 5% 90%;
-    --muted: 30 6% 13%;
-    --muted-foreground: 30 4% 56%;
-    --accent: 24 95% 53%;
-    --accent-foreground: 0 0% 100%;
-    --accent-soft: 24 40% 15%;
+    /* Dark grey (#323232) with beige accents */
+    --background: 0 0% 20%;
+    --foreground: 48 23% 83%;
+
+    --card: 0 0% 25%;
+    --card-foreground: 48 23% 83%;
+
+    --popover: 0 0% 25%;
+    --popover-foreground: 48 23% 83%;
+
+    --primary: 48 23% 83%;
+    --primary-foreground: 0 0% 20%;
+
+    --secondary: 0 0% 30%;
+    --secondary-foreground: 48 23% 83%;
+
+    --muted: 0 0% 28%;
+    --muted-foreground: 48 15% 60%;
+
+    --accent: 48 23% 83%;
+    --accent-foreground: 0 0% 20%;
+    --accent-soft: 48 20% 30%;
+
     --destructive: 0 62% 50%;
     --destructive-foreground: 0 0% 100%;
+
     --success: 152 46% 44%;
     --success-foreground: 0 0% 100%;
+
     --warning: 38 80% 50%;
     --warning-foreground: 0 0% 100%;
-    --border: 30 6% 15%;
-    --input: 30 6% 15%;
-    --ring: 24 95% 53%;
+
+    --border: 0 0% 35%;
+    --input: 0 0% 35%;
+    --ring: 48 23% 83%;
   }
 }
 
@@ -125,48 +134,48 @@
   }
 
   .bg-gradient-hero {
-    background: linear-gradient(135deg, hsl(0 0% 99%) 0%, hsl(24 40% 97%) 100%);
+    background: linear-gradient(135deg, hsl(48 23% 95%) 0%, hsl(48 20% 90%) 100%);
   }
   .dark .bg-gradient-hero {
-    background: linear-gradient(135deg, hsl(30 8% 7%) 0%, hsl(30 7% 9%) 100%);
+    background: linear-gradient(135deg, hsl(0 0% 20%) 0%, hsl(0 0% 22%) 100%);
   }
   .bg-gradient-primary {
-    background: linear-gradient(135deg, hsl(30 8% 7%) 0%, hsl(30 7% 12%) 100%);
+    background: linear-gradient(135deg, hsl(0 0% 20%) 0%, hsl(0 0% 25%) 100%);
   }
   .bg-gradient-accent {
-    background: linear-gradient(135deg, hsl(24 95% 53%) 0%, hsl(16 90% 48%) 100%);
+    background: linear-gradient(135deg, hsl(48 23% 83%) 0%, hsl(48 20% 75%) 100%);
   }
   .bg-gradient-card {
-    background: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(24 20% 98%) 100%);
+    background: linear-gradient(180deg, hsl(48 23% 92%) 0%, hsl(48 20% 88%) 100%);
   }
   .dark .bg-gradient-card {
-    background: linear-gradient(180deg, hsl(30 7% 10%) 0%, hsl(30 8% 8%) 100%);
+    background: linear-gradient(180deg, hsl(0 0% 25%) 0%, hsl(0 0% 22%) 100%);
   }
   
   .shadow-elegant { 
-    box-shadow: 0 12px 30px -10px hsl(30 8% 5% / 0.08), 0 4px 12px -2px hsl(30 8% 5% / 0.04); 
+    box-shadow: 0 12px 30px -10px hsl(0 0% 20% / 0.08), 0 4px 12px -2px hsl(0 0% 20% / 0.04); 
   }
   .dark .shadow-elegant {
     box-shadow: 0 16px 36px -12px hsl(0 0% 0% / 0.4), 0 4px 12px -2px hsl(0 0% 0% / 0.2);
   }
   
   .shadow-soft { 
-    box-shadow: 0 2px 8px -2px hsl(30 8% 5% / 0.04), 0 1px 2px hsl(30 8% 5% / 0.02); 
+    box-shadow: 0 2px 8px -2px hsl(0 0% 20% / 0.04), 0 1px 2px hsl(0 0% 20% / 0.02); 
   }
   .dark .shadow-soft {
     box-shadow: 0 4px 12px -4px hsl(0 0% 0% / 0.3), 0 1px 3px hsl(0 0% 0% / 0.15);
   }
 
-  .shadow-glow { box-shadow: 0 8px 32px -4px hsl(24 95% 53% / 0.25); }
+  .shadow-glow { box-shadow: 0 8px 32px -4px hsl(48 23% 83% / 0.25); }
 
   /* Selective Glassmorphism to preserve layout performance */
   .glass {
-    background: hsl(0 0% 100% / 0.75);
+    background: hsl(48 23% 92% / 0.75);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
   .dark .glass {
-    background: hsl(30 7% 10% / 0.75);
+    background: hsl(0 0% 25% / 0.75);
   }
 
   /* Motion Curves (Benchmarked against Linear) */
