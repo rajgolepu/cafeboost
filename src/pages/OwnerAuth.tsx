@@ -9,6 +9,7 @@ import { ArrowLeft, Loader2, Store, Rocket, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { slugify } from "@/lib/validation";
+import { useAuth } from "@/hooks/useAuth";
 
 type Mode = "signin" | "signup" | "forgot";
 type SignupStep = 1 | 2;
@@ -28,6 +29,7 @@ export default function OwnerAuth() {
   const [forgotSent, setForgotSent] = useState(false);
   const [canRetryPromotion, setCanRetryPromotion] = useState(false);
   const navigate = useNavigate();
+  const { refreshProfile } = useAuth();
 
   const handleCafeNameChange = (value: string) => {
     setCafeName(value);
@@ -200,6 +202,10 @@ export default function OwnerAuth() {
           setLoading(false);
           return;
         }
+
+        // Refresh auth state so RequireRole sees the new 'owner' role
+        // before the navigate triggers a role check.
+        await refreshProfile();
 
         toast.success("Cafe created! Let's set up your menu and QR codes.");
         navigate("/dashboard", { replace: true });
