@@ -713,43 +713,172 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* CTA Footer Block — HARD-CODED dark base ensures white text is always readable in both themes */}
-      <div
-        className="relative overflow-hidden bg-foreground text-background"
-      >
-        <div className="absolute inset-0 opacity-30">
-          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#1a0f0a", "#0a0604"]} />
+      {/* ==================== CTA FOOTER BLOCK ==================== */}
+      {/* Theme-aware final-CTA section. bg-foreground/text-background auto-flip
+          (dark band in light mode, light band in dark mode). Layered mesh
+          gradient + floating orbs give the section depth without competing
+          with the heading. Three quick-win pills + three live stat cards +
+          dual buttons (primary + secondary) — same animation vocabulary as
+          the rest of the page (FadeInOnView, TextReveal, AnimatedCounter,
+          MagneticButton, StaggerList, motion floats). */}
+      <div className="relative overflow-hidden bg-foreground text-background">
+        {/* Layered mesh gradient — saturated warm tones (orange → amber →
+            coffee) that read as 'glow' on the dark band. Auto-flip friendly. */}
+        <div className="absolute inset-0 opacity-40">
+          <MeshGradient colors={["#FF7A2C", "#E54A1A", "#FFB347", "#3a1a0d", "#0a0604"]} />
         </div>
-        <section className="py-24 md:py-32 relative z-10">
-          <div className="max-w-3xl mx-auto px-4 text-center">
-            <motion.div
-              className="inline-block mb-5"
-              animate={{ y: [0, -10, 0], rotate: [0, -5, 5, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <Coffee className="w-14 h-14 mx-auto text-accent" />
-            </motion.div>
-            <h2 className="font-display text-4xl md:text-6xl font-black tracking-tight text-background">
+
+        {/* Floating decorative orbs — gentle parallax-free float. Subtle,
+            only on lg+ to avoid mobile weight. */}
+        <div className="hidden md:block absolute inset-0 pointer-events-none" aria-hidden>
+          <motion.div
+            className="absolute top-12 left-[8%] w-40 h-40 rounded-full bg-accent/30 blur-3xl"
+            animate={{ y: [0, -22, 0], scale: [1, 1.08, 1] }}
+            transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.div
+            className="absolute bottom-16 right-[10%] w-56 h-56 rounded-full bg-orange-400/25 blur-3xl"
+            animate={{ y: [0, 18, 0], scale: [1, 1.1, 1] }}
+            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          />
+          <motion.div
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full bg-amber-500/10 blur-3xl"
+            animate={{ scale: [1, 1.15, 1] }}
+            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+          />
+        </div>
+
+        <section className="py-20 md:py-28 relative z-10">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6">
+
+            {/* Top row: badge + floating coffee icon */}
+            <FadeInOnView y={-10}>
+              <div className="flex items-center justify-center gap-3 mb-6">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/20 text-accent text-[10px] font-black uppercase tracking-widest border border-accent/30">
+                  <Sparkles className="w-3 h-3" /> Built for independent cafes
+                </span>
+              </div>
+            </FadeInOnView>
+
+            {/* Animated coffee icon — gentle bob + rotate */}
+            <FadeInOnView y={-14}>
+              <div className="flex justify-center mb-5">
+                <motion.div
+                  className="relative"
+                  animate={{ y: [0, -8, 0], rotate: [0, -4, 4, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <div className="absolute inset-0 blur-2xl bg-accent/40 rounded-full" />
+                  <div className="relative w-20 h-20 rounded-2xl bg-gradient-accent flex items-center justify-center shadow-2xl border border-accent-foreground/20">
+                    <Coffee className="w-10 h-10 text-accent-foreground" />
+                  </div>
+                </motion.div>
+              </div>
+            </FadeInOnView>
+
+            {/* Heading */}
+            <h2 className="font-display text-4xl md:text-6xl lg:text-7xl font-black tracking-tight text-background text-center leading-[1.05]">
               <TextReveal>Ready to grow</TextReveal>
               <br />
               <TextReveal delay={0.15}>
-                <span className="italic text-background">your cafe?</span>
+                <span className="italic bg-gradient-to-r from-accent via-orange-300 to-amber-200 bg-clip-text text-transparent">
+                  your cafe?
+                </span>
               </TextReveal>
             </h2>
-            <TextReveal delay={0.3} splitBy="words" className="mt-5 text-sm sm:text-base text-background/95 max-w-lg mx-auto leading-relaxed block">
+
+            <TextReveal
+              delay={0.3}
+              splitBy="words"
+              className="mt-6 text-sm sm:text-base md:text-lg text-background/90 max-w-2xl mx-auto leading-relaxed block text-center font-medium"
+            >
               Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
             </TextReveal>
-            <FadeInOnView delay={0.5} y={16}>
-              <Link to="/for-cafes/auth" className="inline-block mt-10">
-                <MagneticButton
-                  strength={0.25}
-                  data-cursor="Start now"
-                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-14 px-8 rounded-2xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
-                >
-                  Start Free Trial
-                  <ArrowRight className="w-4 h-4" />
-                </MagneticButton>
-              </Link>
+
+            {/* Three quick-win pills — animated stagger entry */}
+            <StaggerList className="mt-10 flex flex-wrap items-center justify-center gap-3" delayStep={0.1} initialDelay={0.45}>
+              {[
+                { Icon: Zap, label: "20-min setup" },
+                { Icon: Gift, label: "14-day free trial" },
+                { Icon: TrendingUp, label: "Built for retention" },
+              ].map(({ Icon, label }) => (
+                <StaggerItem key={label} variant="fadeUp">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-background/10 border border-background/15 text-background text-xs font-extrabold backdrop-blur-sm">
+                    <Icon className="w-3.5 h-3.5 text-accent" />
+                    {label}
+                  </div>
+                </StaggerItem>
+              ))}
+            </StaggerList>
+
+            {/* Three stat cards — live count-up */}
+            <StaggerList className="mt-12 grid grid-cols-3 gap-3 sm:gap-4 max-w-2xl mx-auto" delayStep={0.1} initialDelay={0.55}>
+              {[
+                { to: 20, suffix: " min", label: "Avg. setup time" },
+                { to: 14, suffix: " days", label: "Free trial" },
+                { to: 0, prefix: "₹", label: "To get started" },
+              ].map((s, i) => (
+                <StaggerItem key={i} variant="fadeUp">
+                  <div className="text-center p-4 sm:p-5 rounded-2xl bg-background/5 border border-background/10 backdrop-blur-sm">
+                    <div className="font-display text-3xl sm:text-4xl font-black text-background font-mono-numbers">
+                      <AnimatedCounter
+                        to={s.to}
+                        duration={1.6}
+                        format={(n) => {
+                          const rounded = Math.round(n);
+                          return `${s.prefix || ""}${rounded}${s.suffix || ""}`;
+                        }}
+                      />
+                    </div>
+                    <div className="text-[10px] sm:text-xs text-background/70 font-bold uppercase tracking-wider mt-1">
+                      {s.label}
+                    </div>
+                  </div>
+                </StaggerItem>
+              ))}
+            </StaggerList>
+
+            {/* Dual CTAs */}
+            <FadeInOnView delay={0.7} y={16}>
+              <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+                <Link to="/for-cafes/auth" className="inline-block">
+                  <MagneticButton
+                    strength={0.25}
+                    data-cursor="Start now"
+                    className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-14 px-8 rounded-2xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20 w-full sm:w-auto justify-center"
+                  >
+                    Start Free Trial
+                    <ArrowRight className="w-4 h-4" />
+                  </MagneticButton>
+                </Link>
+                <Link to="#how-it-works" className="inline-block">
+                  <MagneticButton
+                    strength={0.2}
+                    data-cursor="See how"
+                    className="bg-background/10 hover:bg-background/20 text-background font-extrabold text-sm h-14 px-7 rounded-2xl inline-flex items-center gap-2 border border-background/20 backdrop-blur-sm w-full sm:w-auto justify-center"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    See how it works
+                  </MagneticButton>
+                </Link>
+              </div>
+            </FadeInOnView>
+
+            {/* Trust line */}
+            <FadeInOnView delay={0.85} y={10}>
+              <p className="mt-6 text-center text-xs text-background/60 font-semibold flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3 h-3 text-accent" /> No credit card required
+                </span>
+                <span className="hidden sm:inline opacity-50">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3 h-3 text-accent" /> Cancel anytime
+                </span>
+                <span className="hidden sm:inline opacity-50">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3 h-3 text-accent" /> Free during early access
+                </span>
+              </p>
             </FadeInOnView>
           </div>
         </section>
