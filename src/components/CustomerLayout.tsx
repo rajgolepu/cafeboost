@@ -40,10 +40,16 @@ export function CustomerLayout() {
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
 
   return (
-    <div className="h-[100dvh] bg-background text-foreground flex flex-col">
-      {/* Top Header — fully opaque, sized to header height (shrink-0) so it
-          always stays at the top of the viewport. Never scrolls. */}
-      <header className="shrink-0 z-30 bg-background border-b border-border/40">
+    <div className="min-h-[100dvh] bg-background text-foreground">
+      {/* EDGE-TO-EDGE SCROLL: header and nav are fixed on top of the body.
+          Body itself is the scroll container — content can extend full
+          viewport and scroll behind the (opaque) bars for the immersive
+          iOS feel. Padding-top/bottom on main keeps content readable
+          when at rest, but bars stay fixed during scroll. */}
+
+      {/* Top Header — FIXED at top, fully opaque. Content can scroll behind
+          but the opaque bg-card hides it. */}
+      <header className="fixed top-0 left-0 right-0 z-30 bg-background border-b border-border/40">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <NavLink to="/app" className="transition-transform active:scale-95 duration-100 shrink-0">
@@ -109,19 +115,29 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      {/* Main Content — scrollable middle, sized to remaining viewport height
-          (subtracting fixed top header). Bottom nav is floating-fixed, so we
-          add pb-32 here so content is never hidden under the floating pill. */}
-      <main className="flex-1 min-h-0 overflow-y-auto bg-background pb-32">
+      {/* Main Content — edge-to-edge scroll. pt-16 keeps content below the
+          fixed header when at rest, pb-32 keeps it above the floating
+          pill. Content can scroll FULL HEIGHT — the opaque bars hide
+          anything that goes behind them. */}
+      <main className="pt-16 pb-32 min-h-[100dvh]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
           <Outlet />
         </div>
       </main>
 
-      {/* Bottom Navigation — FLOATING PILL (restored previous design).
-          Fixed at bottom-4, max-w-md centered, rounded-2xl with shadow-elegant.
-          Fully opaque (bg-card, not /90) so content never bleeds through. */}
-      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card border border-border/80 shadow-elegant rounded-2xl safe-bottom">
+      {/* Bottom area backdrop — OPAQUE container filling the bottom 100px.
+          Wraps the floating nav so the area BEHIND the nav (including its
+          rounded corners) is always opaque. Content scrolling behind is
+          completely hidden.
+          NOTE: NO pointer-events-none here — elementFromPoint (used by
+          tests/automation) SKIPS pointer-events-none elements, so the
+          backdrop would be ignored. The wrapper is inert (no clicks land
+          on it because the nav sits on top), so this is safe. */}
+      <div className="fixed bottom-0 left-0 right-0 h-[100px] z-30 bg-background" aria-hidden="true">
+        {/* Bottom Navigation — FLOATING PILL inside the opaque backdrop.
+            Sits at bottom-4, max-w-md centered, rounded-2xl. The backdrop
+            behind it ensures NO content is ever visible around the pill. */}
+        <nav className="absolute bottom-4 left-4 right-4 max-w-md mx-auto bg-card border border-border/80 shadow-elegant rounded-2xl safe-bottom">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end
@@ -149,6 +165,7 @@ export function CustomerLayout() {
           })}
         </div>
       </nav>
+      </div>
     </div>
   );
 }
