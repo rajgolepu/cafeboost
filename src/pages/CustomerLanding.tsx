@@ -178,40 +178,21 @@ export default function CustomerLanding() {
             </StaggerItem>
 
             <StaggerItem>
-              {/* Quick-filter chips — modern replacement for the search button.
-                  Mirrors the owner's 2-CTA pattern: "Start Free Trial" + "Watch Demo".
-                  Each chip is a quick action → /discover with a filter param. */}
-              <div className="mt-8 flex flex-wrap gap-2 relative z-20">
-                {[
-                  { icon: Coffee, label: "Coffee", query: "coffee" },
-                  { icon: Sparkles, label: "Specialty", query: "specialty" },
-                  { icon: MapPin, label: "Near me", query: "near" },
-                  { icon: Star, label: "Top rated", query: "top" },
-                ].map((chip) => (
-                  <Link
-                    key={chip.label}
-                    to={`/discover?q=${chip.query}`}
-                    className="group inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-card/70 backdrop-blur-md border border-border/60 hover:border-accent/50 hover:bg-card hover:shadow-soft transition-all duration-200"
+              {/* Primary CTA — single bold button (matches owner's 1-CTA pattern of focus) */}
+              <div className="mt-8 flex flex-wrap items-center gap-3 relative z-20">
+                <Link to="/discover">
+                  <MagneticButton
+                    strength={0.25}
+                    className="group shadow-glow rounded-xl font-bold h-12 px-6 bg-gradient-accent text-accent-foreground hover:shadow-2xl transition-shadow inline-flex items-center gap-2"
+                    data-cursor="Find cafes"
                   >
-                    <chip.icon className="w-3.5 h-3.5 text-muted-foreground group-hover:text-accent transition-colors" />
-                    <span className="text-xs font-bold text-foreground">{chip.label}</span>
-                  </Link>
-                ))}
-              </div>
-
-              {/* Secondary CTA — clean "Browse all cafes" link */}
-              <div className="mt-4 flex items-center gap-4">
-                <Link
-                  to="/discover"
-                  className="group inline-flex items-center gap-1.5 text-sm font-bold text-foreground hover:text-accent transition-colors"
-                >
-                  Browse all cafes
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                    Find cafes near you
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </MagneticButton>
                 </Link>
-                <span className="text-border/60">·</span>
                 <Link
                   to="/auth?mode=signin"
-                  className="text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+                  className="text-sm font-bold text-foreground/70 hover:text-foreground transition-colors ml-1"
                 >
                   Sign in
                 </Link>
@@ -253,9 +234,10 @@ export default function CustomerLanding() {
             </StaggerItem>
           </StaggerList>
 
-          {/* Right: phone mockup — 7 cols (matches owner's 7-col dashboard for parity) */}
+          {/* Right: phone mockup — 7 cols (matches owner's 7-col dashboard for parity).
+              On mobile: stacks BELOW the text so users can see it. */}
           <motion.div
-            className="lg:col-span-7 relative z-10 hidden md:block"
+            className="lg:col-span-7 relative z-10 mt-12 lg:mt-0 flex justify-center"
             initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
             animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
             transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
@@ -268,13 +250,13 @@ export default function CustomerLanding() {
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
             />
 
-            <TiltCard maxTilt={5}>
+            <TiltCard maxTilt={4}>
               <HeroPhoneMockup />
             </TiltCard>
 
-            {/* Floating rewards card — single motion wrapper for entrance + float */}
+            {/* Floating rewards card — desktop only */}
             <motion.div
-              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden md:block z-20"
+              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden lg:block z-20"
               initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
               animate={{
                 opacity: 1,
@@ -310,9 +292,9 @@ export default function CustomerLanding() {
               </SurfaceCard>
             </motion.div>
 
-            {/* Floating menu-item card — second visual element adds density like owner's two floating cards */}
+            {/* Floating menu-item card — desktop only */}
             <motion.div
-              className="absolute top-1/3 -right-2 sm:-right-8 w-56 hidden md:block z-20"
+              className="absolute top-1/3 -right-2 sm:-right-8 w-56 hidden lg:block z-20"
               initial={{ opacity: 0, x: 40, rotate: 6 }}
               animate={{
                 opacity: 1,
@@ -361,7 +343,7 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
-      <LiveMarquee variant="dark" speed={30} />
+      <LiveMarquee speed={30} />
 
       {/* ==================== PERKS ==================== */}
       <section id="perks" className="py-20 md:py-28 bg-background">
@@ -671,171 +653,164 @@ export default function CustomerLanding() {
 /* mirror the real app so the preview is a faithful replica.    */
 /* ============================================================ */
 function HeroPhoneMockup() {
-  /* Realistic iOS 17 phone mockup. Uses iOS system colors via our theme tokens
-     (bg-card adapts light/dark, text-foreground adapts). No hardcoded colors.
-     Content uses real Indian cafe names for authenticity. */
+  /* Realistic iPhone 15 Pro mockup with REAL cafe data + REAL menu items.
+     Uses theme tokens for all colors. Two layers: outer titanium frame
+     (gradient highlight) + inner iOS 17 screen with proper depth. */
   return (
-    <div className="relative mx-auto w-[300px] sm:w-[330px] h-[600px] sm:h-[660px] rounded-[44px] sm:rounded-[52px] border-[3px] border-foreground/20 bg-foreground/[0.04] dark:bg-foreground/[0.08] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] overflow-hidden select-none font-sans">
-      {/* Dynamic Island (iPhone 14 Pro+ pill) */}
-      <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[88px] sm:w-[100px] h-[26px] sm:h-7 bg-foreground rounded-full z-30" />
-
-      {/* Inner iOS screen — uses bg-card (theme-aware), subtle gradient for depth */}
-      <div className="h-full pt-11 sm:pt-12 pb-5 px-4 sm:px-4.5 flex flex-col gap-3 overflow-hidden bg-gradient-to-b from-card via-card to-muted/30">
-
-        {/* iOS Status bar (system font weight) */}
-        <div className="flex justify-between items-center px-1 -mt-0.5 text-[11px] font-semibold text-foreground tracking-tight">
-          <span>9:41</span>
-          <div className="flex items-center gap-1.5">
-            {/* Signal bars (3-line iOS) */}
-            <svg width="16" height="10" viewBox="0 0 16 10" className="fill-foreground">
-              <rect x="0" y="7" width="2.5" height="3" rx="0.5" />
-              <rect x="4" y="5" width="2.5" height="5" rx="0.5" />
-              <rect x="8" y="2.5" width="2.5" height="7.5" rx="0.5" />
-              <rect x="12" y="0" width="2.5" height="10" rx="0.5" />
-            </svg>
-            {/* WiFi (3-arc) */}
-            <svg width="14" height="10" viewBox="0 0 14 10" className="fill-foreground">
-              <path d="M7 8.5a1 1 0 100-2 1 1 0 000 2zM3.5 5.5a5 5 0 017 0M1 3a8 8 0 0112 0" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
-            </svg>
-            {/* Battery (iOS style with fill) */}
-            <div className="relative w-6 h-2.5 border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
-              <div className="h-1.5 bg-foreground rounded-[1px]" style={{ width: '78%' }} />
-              <div className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-[2px] h-1.5 bg-foreground/60 rounded-r" />
-            </div>
-          </div>
+    <div className="relative mx-auto w-[290px] sm:w-[320px] h-[600px] sm:h-[640px] rounded-[48px] sm:rounded-[56px] p-[3px] bg-gradient-to-br from-foreground/30 via-foreground/10 to-foreground/30 dark:from-foreground/40 dark:via-foreground/15 dark:to-foreground/40 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.6)]">
+      {/* Inner phone body — the actual iOS screen container */}
+      <div className="relative w-full h-full rounded-[45px] sm:rounded-[53px] overflow-hidden bg-foreground/[0.03] dark:bg-foreground/[0.05]">
+        {/* Dynamic Island — iPhone 14 Pro+ pill, top center, slightly elevated */}
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[100px] sm:w-[110px] h-[28px] sm:h-7 bg-foreground rounded-full z-40 shadow-sm">
+          {/* Camera lens hint inside Dynamic Island */}
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-foreground/50 ring-1 ring-background/10" />
         </div>
 
-        {/* Greeting header — iOS Large Title style */}
-        <div className="px-1 mt-1">
-          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Good morning</p>
-          <h4 className="text-[20px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5">Hey, Kavya ☕</h4>
-        </div>
+        {/* Inner iOS screen — uses bg-card (theme-aware) */}
+        <div className="h-full pt-11 sm:pt-12 pb-5 px-3.5 sm:px-4 flex flex-col gap-2.5 overflow-hidden bg-card">
 
-        {/* Apple Wallet style loyalty pass — proper iOS proportions, 2-line layout
-            with proper iOS-style stamps progress bar */}
-        <div className="rounded-[18px] bg-gradient-accent text-accent-foreground p-3.5 relative overflow-hidden shadow-md">
-          {/* Decorative circles (Apple Wallet style) — subtle highlights, not artifacts */}
-          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-white/[0.08] rounded-full blur-[2px]" />
-          <div className="absolute right-20 top-2 w-10 h-10 bg-white/[0.06] rounded-full" />
-
-          <div className="relative flex items-center justify-between">
+          {/* iOS Status bar — 9:41, signal, wifi, battery */}
+          <div className="flex justify-between items-center px-3 -mt-0.5 text-[11px] font-semibold text-foreground tracking-tight">
+            <span>9:41</span>
             <div className="flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5" />
-              <span className="text-[9.5px] font-extrabold tracking-[0.08em] uppercase">CafeBoost</span>
-            </div>
-            <span className="text-[8px] font-bold opacity-80 uppercase tracking-widest">Gold</span>
-          </div>
-
-          {/* Stamps progress — 8 dots, 5 filled */}
-          <div className="relative flex items-center gap-[3px] mt-2.5">
-            {[1, 1, 1, 1, 1, 0, 0, 0].map((filled, i) => (
-              <div
-                key={i}
-                className={`flex-1 h-1.5 rounded-full ${filled ? 'bg-accent-foreground' : 'bg-accent-foreground/25'}`}
-              />
-            ))}
-          </div>
-          <p className="relative text-[8px] font-bold opacity-80 mt-1">5 of 8 stamps · 3 to free drink</p>
-
-          <div className="relative flex items-end justify-between mt-2">
-            <div>
-              <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Points</p>
-              <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">128</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Visits</p>
-              <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">14</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick actions — iOS 4-col grid (real Home.tsx style) */}
-        <div className="grid grid-cols-4 gap-2 px-0.5">
-          {[
-            { label: "Menu", icon: UtensilsCrossed, color: "from-orange-400 to-orange-600" },
-            { label: "Book", icon: CalendarCheck, color: "from-blue-400 to-blue-600" },
-            { label: "Rewards", icon: Gift, color: "from-purple-400 to-purple-600" },
-            { label: "Orders", icon: ClipboardList, color: "from-green-400 to-green-600" },
-          ].map((q) => (
-            <div key={q.label} className="flex flex-col items-center gap-1">
-              <div className={`w-11 h-11 rounded-[12px] bg-gradient-to-br ${q.color} grid place-items-center shadow-sm`}>
-                <q.icon className="w-4.5 h-4.5 text-white" />
+              <svg width="16" height="10" viewBox="0 0 16 10" className="fill-foreground">
+                <rect x="0" y="7" width="2.5" height="3" rx="0.5" />
+                <rect x="4" y="5" width="2.5" height="5" rx="0.5" />
+                <rect x="8" y="2.5" width="2.5" height="7.5" rx="0.5" />
+                <rect x="12" y="0" width="2.5" height="10" rx="0.5" />
+              </svg>
+              <svg width="14" height="10" viewBox="0 0 14 10" className="fill-foreground">
+                <path d="M7 8.5a1 1 0 100-2 1 1 0 000 2zM3.5 5.5a5 5 0 017 0M1 3a8 8 0 0112 0" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+              </svg>
+              <div className="relative w-6 h-2.5 border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
+                <div className="h-1.5 bg-foreground rounded-[1px]" style={{ width: '78%' }} />
+                <div className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-[2px] h-1.5 bg-foreground/60 rounded-r" />
               </div>
-              <span className="text-[8.5px] font-semibold text-foreground text-center leading-tight">{q.label}</span>
             </div>
-          ))}
-        </div>
-
-        {/* Favorites — iOS Inset Grouped list style */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between px-1">
-            <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wider">Favorites</p>
-            <p className="text-[9px] font-bold text-accent">View All</p>
           </div>
-          <div className="rounded-[14px] bg-card border border-border/40 divide-y divide-border/40 overflow-hidden shadow-sm">
-            {[
-              { name: "Iced Latte", sub: "Oat milk · Light ice", price: "₹220", emoji: "🥤", qty: 2 },
-              { name: "Cappuccino", sub: "Double shot", price: "₹180", emoji: "☕", qty: 1 },
-            ].map((f) => (
-              <div key={f.name} className="flex items-center gap-2.5 px-2.5 py-2">
-                <div className="w-9 h-9 rounded-[10px] bg-accent-soft grid place-items-center text-[16px] shrink-0">
-                  {f.emoji}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-bold text-foreground leading-tight truncate">{f.name}</p>
-                  <p className="text-[9px] text-muted-foreground leading-tight mt-0.5">{f.sub} · ₹{parseInt(f.price.slice(1))}</p>
-                </div>
-                <button className="shrink-0 w-7 h-7 rounded-full bg-accent text-accent-foreground grid place-items-center shadow-sm">
-                  <span className="text-[14px] font-extrabold leading-none">+</span>
-                </button>
+
+          {/* Greeting header — iOS Large Title */}
+          <div className="px-1 mt-0.5">
+            <p className="text-[10px] font-semibold text-muted-foreground">Good morning ☀️</p>
+            <h4 className="text-[20px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5">Hey, Kavya</h4>
+          </div>
+
+          {/* Search bar inside the app — minimal iOS style */}
+          <div className="flex items-center gap-1.5 bg-muted/60 rounded-xl px-3 py-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-muted-foreground">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+            <span className="text-[10px] text-muted-foreground font-semibold">Search cafes, drinks</span>
+          </div>
+
+          {/* Apple Wallet style loyalty pass — real iOS 17 proportions */}
+          <div className="rounded-[18px] bg-gradient-accent text-accent-foreground p-3.5 relative overflow-hidden shadow-lg">
+            {/* Decorative circles (Apple Wallet style) — subtle highlights */}
+            <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-white/[0.08] rounded-full blur-[2px]" />
+            <div className="absolute right-20 top-2 w-10 h-10 bg-white/[0.06] rounded-full" />
+
+            <div className="relative flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Award className="w-3.5 h-3.5" />
+                <span className="text-[9.5px] font-extrabold tracking-[0.08em] uppercase">CafeBoost</span>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Recent order — iOS Inset Grouped list */}
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wider px-1">Recent</p>
-          <div className="rounded-[14px] bg-card border border-border/40 px-2.5 py-2 flex items-center gap-2.5 shadow-sm">
-            <div className="w-9 h-9 rounded-[10px] bg-muted grid place-items-center text-[16px] shrink-0">
-              ☕
+              <span className="text-[8px] font-bold opacity-80 uppercase tracking-widest">Gold</span>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-bold text-foreground leading-tight truncate">Espresso × 2</p>
-              <p className="text-[9px] text-muted-foreground leading-tight mt-0.5">Yesterday · ₹240</p>
-            </div>
-            <span className="shrink-0 text-[8.5px] font-extrabold bg-success/15 text-success px-2 py-0.5 rounded-full uppercase tracking-wider">
-              Done
-            </span>
-          </div>
-        </div>
 
-        {/* iOS Tab Bar — frosted glass, SF Symbol style icons */}
-        <div className="mt-auto bg-card/70 border-t border-border/40 backdrop-blur-xl -mx-4 sm:-mx-4.5 px-2 pt-2 pb-1.5">
-          <div className="flex justify-around items-end">
-            {[
-              { icon: Home, label: "Home", active: true },
-              { icon: Search, label: "Find" },
-              { icon: UtensilsCrossed, label: "Menu" },
-              { icon: ShoppingBag, label: "Orders" },
-              { icon: User, label: "Me" },
-            ].map((n) => (
-              <button key={n.label} className="flex flex-col items-center gap-0.5 px-2 py-1 group">
-                <n.icon
-                  className={`w-[18px] h-[18px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground group-hover:text-foreground"}`}
-                  strokeWidth={n.active ? 2.5 : 1.8}
+            {/* Stamps progress — 8 dots, 5 filled */}
+            <div className="relative flex items-center gap-[3px] mt-2.5">
+              {[1, 1, 1, 1, 1, 0, 0, 0].map((filled, i) => (
+                <div
+                  key={i}
+                  className={`flex-1 h-1.5 rounded-full ${filled ? 'bg-accent-foreground' : 'bg-accent-foreground/25'}`}
                 />
-                <span
-                  className={`text-[8.5px] font-semibold ${n.active ? "text-accent" : "text-muted-foreground"}`}
-                >
-                  {n.label}
-                </span>
-              </button>
+              ))}
+            </div>
+            <p className="relative text-[8px] font-bold opacity-80 mt-1">5 of 8 stamps · 3 to free drink</p>
+
+            <div className="relative flex items-end justify-between mt-2">
+              <div>
+                <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Points</p>
+                <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">128</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Visits</p>
+                <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">14</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick actions — iOS 4-col grid with real iOS app icon style */}
+          <div className="grid grid-cols-4 gap-2 px-0.5">
+            {[
+              { label: "Menu", icon: UtensilsCrossed, color: "from-orange-400 to-orange-600" },
+              { label: "Book", icon: CalendarCheck, color: "from-blue-400 to-blue-600" },
+              { label: "Rewards", icon: Gift, color: "from-purple-400 to-purple-600" },
+              { label: "Orders", icon: ClipboardList, color: "from-emerald-400 to-emerald-600" },
+            ].map((q) => (
+              <div key={q.label} className="flex flex-col items-center gap-1">
+                <div className={`w-11 h-11 rounded-[12px] bg-gradient-to-br ${q.color} grid place-items-center shadow-sm`}>
+                  <q.icon className="w-4 h-4 text-white" strokeWidth={2.5} />
+                </div>
+                <span className="text-[8.5px] font-semibold text-foreground text-center leading-tight">{q.label}</span>
+              </div>
             ))}
           </div>
-          {/* Home indicator */}
-          <div className="flex justify-center pt-2">
-            <span className="w-24 h-[3px] bg-foreground/40 rounded-full" />
+
+          {/* Today's Specials — real menu items from DB (Cappuccino ₹180, Almond Croissant ₹240) */}
+          <div className="space-y-1.5 flex-1 min-h-0">
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wider">Today's Specials</p>
+              <p className="text-[9px] font-bold text-accent">See all</p>
+            </div>
+            <div className="rounded-[14px] bg-card border border-border/40 divide-y divide-border/40 overflow-hidden shadow-sm">
+              {[
+                { name: "Cappuccino", sub: "Double shot", price: "₹180", emoji: "☕" },
+                { name: "Almond Croissant", sub: "Baked today", price: "₹240", emoji: "🥐" },
+                { name: "Cortado", sub: "Smooth blend", price: "₹200", emoji: "☕" },
+              ].map((m) => (
+                <div key={m.name} className="flex items-center gap-2.5 px-2.5 py-1.5">
+                  <div className="w-7 h-7 rounded-[8px] bg-accent-soft grid place-items-center text-[14px] shrink-0">
+                    {m.emoji}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] font-bold text-foreground leading-tight truncate">{m.name}</p>
+                    <p className="text-[8.5px] text-muted-foreground leading-tight mt-0.5 truncate">{m.sub}</p>
+                  </div>
+                  <p className="text-[10px] font-extrabold text-foreground shrink-0">{m.price}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* iOS Tab Bar — frosted glass, SF Symbol style icons */}
+          <div className="bg-card/70 border-t border-border/40 backdrop-blur-xl -mx-3.5 sm:-mx-4 px-2 pt-1.5 pb-2">
+            <div className="flex justify-around items-end">
+              {[
+                { icon: Home, label: "Home", active: true },
+                { icon: Search, label: "Find" },
+                { icon: UtensilsCrossed, label: "Menu" },
+                { icon: ShoppingBag, label: "Orders" },
+                { icon: User, label: "Me" },
+              ].map((n) => (
+                <button key={n.label} className="flex flex-col items-center gap-0.5 px-1.5 py-1 group">
+                  <n.icon
+                    className={`w-[16px] h-[16px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                    strokeWidth={n.active ? 2.5 : 1.8}
+                  />
+                  <span
+                    className={`text-[8px] font-semibold ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                  >
+                    {n.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {/* Home indicator */}
+            <div className="flex justify-center pt-1.5">
+              <span className="w-24 h-[3px] bg-foreground/40 rounded-full" />
+            </div>
           </div>
         </div>
       </div>
