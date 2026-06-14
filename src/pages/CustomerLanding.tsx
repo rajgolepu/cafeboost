@@ -526,7 +526,7 @@ export default function CustomerLanding() {
               From Bangalore to Mumbai — independent cafes and their regulars.
             </p>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 auto-rows-fr">
             {[
               { label: "Live cafes", value: liveStats.liveCafes },
               { label: "Orders completed", value: liveStats.completedOrders },
@@ -534,11 +534,11 @@ export default function CustomerLanding() {
               { label: "Cities live", value: liveStats.distinctCities },
             ].map((s) => (
               <FadeInOnView key={s.label} y={20}>
-                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                  <p className="font-display text-5xl sm:text-6xl font-extrabold tracking-tighter text-foreground">
+                <div className="h-full text-center p-5 sm:p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft flex flex-col items-center justify-center">
+                  <p className="font-display text-4xl sm:text-6xl font-extrabold tracking-tighter text-foreground leading-none">
                     <AnimatedCounter value={s.value} />
                   </p>
-                  <p className="mt-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  <p className="mt-2.5 text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider leading-tight">
                     {s.label}
                   </p>
                 </div>
