@@ -110,18 +110,18 @@ export function CustomerLayout() {
       </header>
 
       {/* Main Content — scrollable middle, sized to remaining viewport height
-          (subtracting fixed top header + fixed bottom nav) */}
-      <main className="flex-1 min-h-0 overflow-y-auto bg-background">
+          (subtracting fixed top header). Bottom nav is floating-fixed, so we
+          add pb-32 here so content is never hidden under the floating pill. */}
+      <main className="flex-1 min-h-0 overflow-y-auto bg-background pb-32">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
           <Outlet />
         </div>
-        {/* Bottom safe-area spacer (above the fixed dock) */}
-        <div className="h-20" aria-hidden="true" />
       </main>
 
-      {/* Bottom Navigation — FIXED full-width, fully opaque card.
-          Sits above the content so menu items never bleed through. */}
-      <nav className="shrink-0 z-40 bg-card border-t border-border/60 shadow-[0_-4px_24px_-4px_rgba(0,0,0,0.08)] safe-bottom">
+      {/* Bottom Navigation — FLOATING PILL (restored previous design).
+          Fixed at bottom-4, max-w-md centered, rounded-2xl with shadow-elegant.
+          Fully opaque (bg-card, not /90) so content never bleeds through. */}
+      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card border border-border/80 shadow-elegant rounded-2xl safe-bottom">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end
