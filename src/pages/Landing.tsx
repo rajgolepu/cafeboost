@@ -35,7 +35,7 @@ function DashboardMockup() {
         </div>
         <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-          The Daily Drip · Live Control Center
+          CafeBoost Console · Live Control
         </div>
         <div className="w-12" />
       </div>
