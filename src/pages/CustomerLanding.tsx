@@ -704,7 +704,7 @@ function HeroPhoneMockup() {
           </div>
 
           {/* Scrollable iOS screen content — EXACT mirror of src/pages/app/Home.tsx */}
-          <div className="h-full pt-12 sm:pt-[52px] pb-[68px] px-3 sm:px-3.5 flex flex-col gap-3 overflow-hidden">
+          <div className="h-full pt-12 sm:pt-[52px] pb-[120px] px-3 sm:px-3.5 flex flex-col gap-2.5 overflow-hidden">
 
             {/* === SECTION 1: Welcome (matches Home.tsx) — avatar circle + greeting */}
             <div className="px-1 mt-1 flex items-center gap-2.5">
@@ -730,7 +730,7 @@ function HeroPhoneMockup() {
                 { label: "Rewards", sub: "Redeem free drinks", icon: Gift },
                 { label: "My Orders", sub: "Track live", icon: ShoppingBag },
               ].map((t) => (
-                <div key={t.label} className="rounded-xl border border-border/60 bg-card p-2.5 h-[58px] flex flex-col justify-between">
+                <div key={t.label} className="rounded-xl border border-border/60 bg-card p-2.5 h-[56px] flex flex-col justify-between">
                   <div className="w-7 h-7 rounded-lg bg-accent-soft border border-accent/15 flex items-center justify-center">
                     <t.icon className="w-3.5 h-3.5 text-accent" />
                   </div>
@@ -775,11 +775,31 @@ function HeroPhoneMockup() {
             </div>
           </div>
 
-          {/* iOS Tab Bar — FLOATING PILL (matches CustomerLayout design).
-              Fixed at bottom of iPhone screen, max-w-xs centered, rounded-2xl
-              with frosted glass backdrop. Mirrors real iOS floating tab bars
-              used by Instagram, Spotify, etc. */}
-          <div className="absolute bottom-3 left-3 right-3 mx-auto max-w-[260px] bg-card/85 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-2xl z-30 px-1.5 py-1">
+          {/* === FLOATING CART (matches actual app FloatingCart bar) ===
+              Sits ABOVE the dock, between the content and the tab bar.
+              Shows item count, total price, and "View Cart" CTA. */}
+          <div className="absolute bottom-[78px] left-2.5 right-2.5 mx-auto max-w-[220px] z-30">
+            <button
+              type="button"
+              className="w-full flex items-center justify-between gap-2 bg-gradient-accent text-accent-foreground rounded-full pl-2 pr-1 py-1 shadow-[0_8px_24px_-4px_rgba(249,115,22,0.4)] border border-accent-foreground/15"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-5 h-5 rounded-full bg-accent-foreground/20 grid place-items-center text-[10px] font-black tabular-nums">3</span>
+                <span className="text-[9px] font-extrabold tracking-wide">View Cart</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-mono-numbers text-[9.5px] font-black tabular-nums">₹580</span>
+                <span className="w-5 h-5 rounded-full bg-accent-foreground/25 grid place-items-center">
+                  <ArrowRight className="w-2.5 h-2.5" />
+                </span>
+              </div>
+            </button>
+          </div>
+
+          {/* === iOS Tab Bar (DOCK) — floating pill, no home indicator inside.
+              Home indicator is now SEPARATE at the very bottom edge of the
+              screen (see below). */}
+          <div className="absolute bottom-3 left-3 right-3 mx-auto max-w-[260px] bg-card/90 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-2xl z-30 px-1.5 py-1">
             <div className="flex justify-around items-end px-0.5">
               {[
                 { icon: Home, label: "Home", active: true },
@@ -806,10 +826,13 @@ function HeroPhoneMockup() {
                 </button>
               ))}
             </div>
-            {/* Home indicator — wider iOS-17-style pill, centered above bottom edge */}
-            <div className="flex justify-center pt-1.5 pb-1">
-              <span className="w-[108px] h-[4px] bg-foreground/45 rounded-full" />
-            </div>
+          </div>
+
+          {/* === Home Indicator (GESTURE BAR) — SEPARATE from dock.
+              Real iOS has the home indicator at the very bottom edge of the
+              screen, NOT inside the dock. Sits below the floating dock. */}
+          <div className="absolute bottom-1.5 left-0 right-0 flex justify-center z-20 pointer-events-none">
+            <span className="w-[108px] h-[4px] bg-foreground/55 rounded-full" />
           </div>
         </div>
       </div>
