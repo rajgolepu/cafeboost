@@ -706,18 +706,23 @@ function HeroPhoneMockup() {
           {/* Scrollable iOS screen content — EXACT mirror of src/pages/app/Home.tsx */}
           <div className="h-full pt-12 sm:pt-[52px] pb-[68px] px-3 sm:px-3.5 flex flex-col gap-3 overflow-hidden">
 
-            {/* === SECTION 1: Welcome (matches Home.tsx line 100-109) === */}
-            <div className="px-1 mt-1">
-              <p className="text-[9px] font-bold text-accent uppercase tracking-wider">Good morning</p>
-              <h4 className="text-[18px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5">
-                Kavya <span className="inline-block">☕</span>
-              </h4>
-              <p className="text-[9px] text-muted-foreground font-semibold mt-0.5 leading-snug">
-                Ready for a fresh cup of coffee?
-              </p>
+            {/* === SECTION 1: Welcome (matches Home.tsx) — avatar circle + greeting */}
+            <div className="px-1 mt-1 flex items-center gap-2.5">
+              <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[12px] shadow-soft">
+                K
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-bold text-accent uppercase tracking-wider leading-none">Good morning</p>
+                <h4 className="text-[15px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
+                  Kavya <span className="inline-block">☕</span>
+                </h4>
+                <p className="text-[8.5px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
+                  Ready for a fresh cup?
+                </p>
+              </div>
             </div>
 
-            {/* Quick action 2x2 grid (matches Home.tsx line 174-194) */}
+            {/* Quick action 2x2 grid (matches Home.tsx quick actions) */}
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
@@ -737,31 +742,33 @@ function HeroPhoneMockup() {
               ))}
             </div>
 
-            {/* Customer Favorites — horizontal scroll mirrors Home.tsx */}
-            <div className="space-y-1.5 flex-1 min-h-0">
+            {/* Customer Favorites — compact LIST rows (matches Home.tsx redesigned list) */}
+            <div className="space-y-1 flex-1 min-h-0">
               <div className="flex items-center justify-between px-0.5">
                 <p className="text-[9px] font-bold text-foreground flex items-center gap-1">
-                  <Star className="w-2.5 h-2.5 text-accent fill-accent" /> Customer Favorites
+                  <Star className="w-2.5 h-2.5 text-accent fill-accent" /> Your Favorites
                 </p>
                 <p className="text-[8px] text-accent font-extrabold">View All</p>
               </div>
-              {/* Horizontal-scroll cards (matches Home.tsx) — 3 visible at a time */}
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Compact list rows — small thumb + name + price + add */}
+              <div className="rounded-xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
                 {[
-                  { name: "Cappuccino", desc: "Double shot espresso", price: "180", cat: "Hot Coffee" },
-                  { name: "Almond Croissant", desc: "Baked this morning", price: "240", cat: "Bakery" },
-                  { name: "Cold Brew", desc: "Smooth 12hr steep", price: "210", cat: "Cold Coffee" },
-                  { name: "Avocado Toast", desc: "Sourdough + lemon", price: "280", cat: "Food" },
+                  { name: "Cappuccino", price: "180", cat: "Coffee", emoji: "☕" },
+                  { name: "Almond Croissant", price: "240", cat: "Bakery", emoji: "🥐" },
+                  { name: "Cold Brew", price: "210", cat: "Drinks", emoji: "🥤" },
                 ].map((m) => (
-                  <div key={m.name} className="rounded-lg border border-border/60 bg-card p-2 flex flex-col justify-between h-[64px] w-[78px] shrink-0 snap-start">
-                    <div className="min-w-0">
-                      <p className="text-[7px] font-black uppercase tracking-wider text-muted-foreground truncate">{m.cat}</p>
-                      <p className="text-[8.5px] font-extrabold text-foreground mt-0.5 truncate leading-tight">{m.name}</p>
+                  <div key={m.name} className="flex items-center gap-2 px-2 py-1.5">
+                    <div className="w-7 h-7 shrink-0 rounded-md bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-[12px]">
+                      {m.emoji}
                     </div>
-                    <div className="flex items-center justify-between mt-0.5">
-                      <span className="font-mono-numbers text-[8px] font-black text-foreground">₹{m.price}</span>
-                      <span className="text-[7px] font-black uppercase tracking-wider border border-border/80 rounded-md px-1 py-px text-foreground">Add</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[9px] font-extrabold text-foreground truncate leading-tight">{m.name}</p>
+                      <p className="text-[6.5px] text-muted-foreground font-semibold uppercase tracking-wider leading-tight mt-0.5">
+                        {m.cat}
+                      </p>
                     </div>
+                    <span className="font-mono-numbers text-[8.5px] font-black text-foreground shrink-0">₹{m.price}</span>
+                    <span className="text-[6.5px] font-black uppercase tracking-wider border border-border/80 rounded px-1 py-px text-foreground shrink-0">Add</span>
                   </div>
                 ))}
               </div>
