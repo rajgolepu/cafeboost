@@ -125,12 +125,27 @@ export function CustomerLayout() {
         </div>
       </main>
 
+      {/* Bottom fade gradient — creates the GRADUAL DISAPPEAR effect.
+          Content approaching the dock smoothly fades from clear to the
+          background color over ~80px, so items "disappear gradually by
+          going blurry" rather than hitting a hard wall. The dock's
+          backdrop-blur then takes over for the final frosted effect. */}
+      <div
+        className="fixed left-0 right-0 bottom-0 h-[100px] z-30 pointer-events-none"
+        style={{
+          background:
+            "linear-gradient(to bottom, transparent 0%, transparent 40%, hsl(var(--background) / 0.6) 70%, hsl(var(--background) / 0.92) 100%)",
+        }}
+        aria-hidden="true"
+      />
+
       {/* Bottom Navigation — FLOATING PILL with FROSTED GLASS.
           bg-card/80 + backdrop-blur-2xl creates the iOS premium feel:
           content scrolling behind is visible but smoothly blurred (not
-          directly disappearing). The dock itself is the visual barrier
-          — no separate opaque wrapper needed, so the blur effect is
-          actually visible to the user. */}
+          directly disappearing). Combined with the fade gradient above,
+          items "disappear gradually by going blurry" — first they fade
+          into the background, then the frosted glass blurs whatever
+          remains visible behind the dock. */}
       <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl safe-bottom transition-shadow duration-300">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
