@@ -22,18 +22,18 @@ export function LiveMarquee({ speed = 30 }: LiveMarqueeProps) {
 
   return (
     <section
-      className="py-5 border-y border-border/40 bg-muted/40 dark:bg-foreground dark:border-border/10 overflow-hidden"
+      className="py-5 border-y border-foreground/15 bg-foreground/[0.97] dark:bg-zinc-900 dark:border-white/10 overflow-hidden"
     >
       <Marquee speed={speed} className="opacity-95">
         {cafes.map((c) => (
           <span
             key={c.id}
-            className="text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6 text-foreground/80 dark:text-background/80"
+            className="text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6 text-background dark:text-white"
           >
             <Coffee className="w-3.5 h-3.5 text-accent" />
             {c.name}
             {c.city && (
-              <span className="text-[10px] font-medium text-muted-foreground/70">
+              <span className="text-[10px] font-medium text-background/70 dark:text-white/60">
                 · {c.city}
               </span>
             )}
