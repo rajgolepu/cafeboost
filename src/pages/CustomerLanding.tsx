@@ -775,25 +775,35 @@ function HeroPhoneMockup() {
             </div>
           </div>
 
-          {/* === FLOATING CART (matches actual app FloatingCart bar) ===
-              Sits ABOVE the dock, between the content and the tab bar.
-              Shows item count, total price, and "View Cart" CTA. */}
-          <div className="absolute bottom-[78px] left-2.5 right-2.5 mx-auto max-w-[220px] z-30">
-            <button
-              type="button"
-              className="w-full flex items-center justify-between gap-2 bg-gradient-accent text-accent-foreground rounded-full pl-2 pr-1 py-1 shadow-[0_8px_24px_-4px_rgba(249,115,22,0.4)] border border-accent-foreground/15"
-            >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-5 h-5 rounded-full bg-accent-foreground/20 grid place-items-center text-[10px] font-black tabular-nums">3</span>
-                <span className="text-[9px] font-extrabold tracking-wide">View Cart</span>
+          {/* === FLOATING CART — mirrors actual FloatingCart.tsx design ===
+              At bottom-24 (96px) so it sits ABOVE the floating dock.
+              Uses bg-card/95 backdrop-blur-xl for the same frosted glass
+              as the real app, with the ShoppingBag icon (gradient-accent
+              to amber-500) + count badge + 'View cart' label + price
+              + 'Open' pill with ChevronUp. h-14 (56px) to match. */}
+          <div className="absolute bottom-[68px] left-0 right-0 z-30 px-1.5 pointer-events-none flex items-center max-w-[260px] mx-auto">
+            <div className="pointer-events-auto w-full flex items-center justify-between h-11 px-2.5 rounded-2xl shadow-2xl bg-card/95 backdrop-blur-xl border border-border/60">
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-foreground">
+                      <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                      <path d="M3 6h18" />
+                      <path d="M16 10a4 4 0 0 1-8 0" />
+                    </svg>
+                  </div>
+                  <span className="absolute -top-1 -right-1 min-w-3.5 h-3.5 px-0.5 rounded-full bg-foreground text-background text-[7px] font-black grid place-items-center border border-card tabular-nums">3</span>
+                </div>
+                <div className="flex flex-col items-start">
+                  <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider leading-none">View cart</span>
+                  <span className="text-[9.5px] font-display font-extrabold text-foreground tabular-nums leading-tight mt-0.5">₹580.00</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-mono-numbers text-[9.5px] font-black tabular-nums">₹580</span>
-                <span className="w-5 h-5 rounded-full bg-accent-foreground/25 grid place-items-center">
-                  <ArrowRight className="w-2.5 h-2.5" />
-                </span>
+              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent text-accent-foreground">
+                <span className="text-[7.5px] font-black uppercase tracking-wider">Open</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
               </div>
-            </button>
+            </div>
           </div>
 
           {/* === iOS Tab Bar (DOCK) — floating pill, no home indicator inside.

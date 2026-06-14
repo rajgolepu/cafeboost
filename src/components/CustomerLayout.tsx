@@ -125,19 +125,13 @@ export function CustomerLayout() {
         </div>
       </main>
 
-      {/* Bottom area backdrop — OPAQUE container filling the bottom 100px.
-          Wraps the floating nav so the area BEHIND the nav (including its
-          rounded corners) is always opaque. Content scrolling behind is
-          completely hidden.
-          NOTE: NO pointer-events-none here — elementFromPoint (used by
-          tests/automation) SKIPS pointer-events-none elements, so the
-          backdrop would be ignored. The wrapper is inert (no clicks land
-          on it because the nav sits on top), so this is safe. */}
-      <div className="fixed bottom-0 left-0 right-0 h-[100px] z-30 bg-background" aria-hidden="true">
-        {/* Bottom Navigation — FLOATING PILL inside the opaque backdrop.
-            Sits at bottom-4, max-w-md centered, rounded-2xl. The backdrop
-            behind it ensures NO content is ever visible around the pill. */}
-        <nav className="absolute bottom-4 left-4 right-4 max-w-md mx-auto bg-card border border-border/80 shadow-elegant rounded-2xl safe-bottom">
+      {/* Bottom Navigation — FLOATING PILL with FROSTED GLASS.
+          bg-card/80 + backdrop-blur-2xl creates the iOS premium feel:
+          content scrolling behind is visible but smoothly blurred (not
+          directly disappearing). The dock itself is the visual barrier
+          — no separate opaque wrapper needed, so the blur effect is
+          actually visible to the user. */}
+      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl safe-bottom transition-shadow duration-300">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end
@@ -165,7 +159,6 @@ export function CustomerLayout() {
           })}
         </div>
       </nav>
-      </div>
     </div>
   );
 }
