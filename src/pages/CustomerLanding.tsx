@@ -737,7 +737,7 @@ function HeroPhoneMockup() {
               ))}
             </div>
 
-            {/* === SECTION 4: Customer Favorites (matches Home.tsx line 196-265) === */}
+            {/* Customer Favorites — horizontal scroll mirrors Home.tsx */}
             <div className="space-y-1.5 flex-1 min-h-0">
               <div className="flex items-center justify-between px-0.5">
                 <p className="text-[9px] font-bold text-foreground flex items-center gap-1">
@@ -745,22 +745,22 @@ function HeroPhoneMockup() {
                 </p>
                 <p className="text-[8px] text-accent font-extrabold">View All</p>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              {/* Horizontal-scroll cards (matches Home.tsx) — 3 visible at a time */}
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-3.5 px-3.5 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {[
                   { name: "Cappuccino", desc: "Double shot espresso", price: "180", cat: "Hot Coffee" },
                   { name: "Almond Croissant", desc: "Baked this morning", price: "240", cat: "Bakery" },
+                  { name: "Cold Brew", desc: "Smooth 12hr steep", price: "210", cat: "Cold Coffee" },
+                  { name: "Avocado Toast", desc: "Sourdough + lemon", price: "280", cat: "Food" },
                 ].map((m) => (
-                  <div key={m.name} className="rounded-lg border border-border/60 bg-card p-2 flex flex-col justify-between h-[64px]">
+                  <div key={m.name} className="rounded-lg border border-border/60 bg-card p-2 flex flex-col justify-between h-[64px] w-[78px] shrink-0 snap-start">
                     <div className="min-w-0">
-                      <p className="text-[7px] font-black uppercase tracking-wider text-muted-foreground">{m.cat}</p>
+                      <p className="text-[7px] font-black uppercase tracking-wider text-muted-foreground truncate">{m.cat}</p>
                       <p className="text-[8.5px] font-extrabold text-foreground mt-0.5 truncate leading-tight">{m.name}</p>
-                      <p className="text-[7px] text-muted-foreground font-medium mt-0.5 leading-tight line-clamp-1">{m.desc}</p>
                     </div>
-                    <div className="flex items-center justify-between mt-1 pt-1 border-t border-border/40">
-                      <span className="font-mono-numbers text-[8.5px] font-black text-foreground">₹{m.price}</span>
-                      <span className="text-[7px] font-black uppercase tracking-wider border border-border/80 rounded-md px-1.5 py-0.5 text-foreground">
-                        Add
-                      </span>
+                    <div className="flex items-center justify-between mt-0.5">
+                      <span className="font-mono-numbers text-[8px] font-black text-foreground">₹{m.price}</span>
+                      <span className="text-[7px] font-black uppercase tracking-wider border border-border/80 rounded-md px-1 py-px text-foreground">Add</span>
                     </div>
                   </div>
                 ))}
@@ -768,27 +768,28 @@ function HeroPhoneMockup() {
             </div>
           </div>
 
-          {/* iOS Tab Bar — frosted glass, fixed to bottom, SF Symbol style icons */}
+          {/* iOS Tab Bar — frosted glass, fixed to bottom, mirrors CustomerLayout 6-item nav */}
           <div className="absolute bottom-0 left-0 right-0 bg-card/65 border-t border-border/40 backdrop-blur-2xl pt-1.5 pb-1 z-30">
-            <div className="flex justify-around items-end px-1">
+            <div className="flex justify-around items-end px-0.5">
               {[
                 { icon: Home, label: "Home", active: true },
-                { icon: Search, label: "Find" },
                 { icon: UtensilsCrossed, label: "Menu" },
+                { icon: CalendarCheck, label: "Bookings" },
+                { icon: Gift, label: "Rewards" },
                 { icon: ShoppingBag, label: "Orders" },
-                { icon: User, label: "Me" },
+                { icon: User, label: "Profile" },
               ].map((n) => (
                 <button
                   key={n.label}
-                  className="flex flex-col items-center gap-[3px] px-2 py-1 group min-w-[44px]"
+                  className="flex flex-col items-center gap-[3px] px-1 py-1 group min-w-[36px]"
                   aria-label={n.label}
                 >
                   <n.icon
-                    className={`w-[20px] h-[20px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                    className={`w-[18px] h-[18px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
                     strokeWidth={n.active ? 2.25 : 1.75}
                   />
                   <span
-                    className={`text-[9px] tracking-[-0.01em] ${n.active ? "text-accent font-semibold" : "text-muted-foreground font-medium"}`}
+                    className={`text-[8px] tracking-[-0.01em] ${n.active ? "text-accent font-semibold" : "text-muted-foreground font-medium"}`}
                   >
                     {n.label}
                   </span>

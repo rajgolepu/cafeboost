@@ -96,15 +96,20 @@ export default function CustomerHome() {
   return (
     <>
       <div className="space-y-6 max-w-xl mx-auto pb-12">
-        {/* Welcome Section */}
-        <div className="px-1.5 pt-2">
-          <p className="text-xs font-bold text-accent uppercase tracking-wider">{timeGreeting}</p>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight mt-1 text-foreground">
-            {firstName ? `${firstName} ☕` : `${cafe.name}`}
-          </h1>
-          <p className="text-xs text-muted-foreground font-semibold mt-1">
-            {user ? "Ready for a fresh cup of coffee?" : "Sign in to track orders, earn rewards, and book a table."}
-          </p>
+        {/* Welcome Section — with avatar circle (iOS-accurate) */}
+        <div className="px-1.5 pt-2 flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-base shrink-0 shadow-soft">
+            {(firstName || cafe.name || "C").charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-accent uppercase tracking-wider">{timeGreeting}</p>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight mt-0.5 text-foreground leading-tight truncate">
+              {firstName ? `${firstName} ☕` : `${cafe.name}`}
+            </h1>
+            <p className="text-xs text-muted-foreground font-semibold mt-0.5 truncate">
+              {user ? "Ready for a fresh cup of coffee?" : "Sign in to track orders, earn rewards, and book a table."}
+            </p>
+          </div>
         </div>
 
         {/* Quick Action Navigation Grid — unified editorial style */}
@@ -202,44 +207,63 @@ export default function CustomerHome() {
           </div>
         )}
 
-        {/* Recent Order History */}
+        {/* Recent Order History — friendly date formatting */}
         {recent.length > 0 && (
           <div className="space-y-3">
-            <h2 className="font-display text-lg font-bold px-1 text-foreground">Order History</h2>
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-display text-lg font-bold text-foreground">Recent Orders</h2>
+              <Link to="/app/orders" className="text-xs text-accent font-extrabold hover:underline">
+                View All
+              </Link>
+            </div>
             <div className="space-y-2">
-              {recent.map(r => (
-                <Link to="/app/orders" key={r.id} className="block">
-                  <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center">
-                        <ShoppingBag className="w-5 h-5 text-accent" />
+              {recent.map(r => {
+                // Friendly relative date: "Today", "Yesterday", "2 days ago", or full date
+                const orderDate = new Date(r.created_at);
+                const now = new Date();
+                const diffMs = now.getTime() - orderDate.getTime();
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                const friendlyDate = diffDays === 0
+                  ? "Today"
+                  : diffDays === 1
+                  ? "Yesterday"
+                  : diffDays < 7
+                  ? `${diffDays} days ago`
+                  : orderDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                return (
+                  <Link to="/app/orders" key={r.id} className="block">
+                    <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+                          <ShoppingBag className="w-5 h-5 text-accent" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-foreground truncate">
+                            Order #{r.id.slice(0, 6).toUpperCase()}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                            {friendlyDate}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-black text-foreground uppercase">
-                          #{r.id.slice(0, 6)}
+                      <div className="text-right shrink-0 ml-3">
+                        <p className="text-xs font-black text-foreground">
+                          {currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(0)}
                         </p>
-                        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
-                          {new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
+                        <span className={`inline-block text-[9px] font-black uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
+                          r.status === "completed"
+                            ? "bg-success/15 text-success"
+                            : r.status === "cancelled"
+                            ? "bg-destructive/15 text-destructive"
+                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        }`}>
+                          {r.status}
+                        </span>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-black text-foreground">
-                        {currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(2)}
-                      </p>
-                      <span className={`inline-block text-[9px] font-black uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
-                        r.status === "completed" 
-                          ? "bg-success/15 text-success" 
-                          : r.status === "cancelled" 
-                          ? "bg-destructive/15 text-destructive" 
-                          : "bg-amber-500/15 text-amber-500"
-                      }`}>
-                        {r.status}
-                      </span>
-                    </div>
-                  </SurfaceCard>
-                </Link>
-              ))}
+                    </SurfaceCard>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
