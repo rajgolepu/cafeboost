@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
 import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
-import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Loader2, Award, QrCode, ArrowRight } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { NoCafeSelected } from "@/components/NoCafeSelected";
+import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Award, QrCode, ArrowRight } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +26,9 @@ export default function CustomerHome() {
   const { cart, add, inc, dec } = useCart();
   const navigate = useNavigate();
 
-  useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
+  useEffect(() => {
+    document.title = "Home · CafeBoost";
+  }, []);
 
   const { data: loyalty, isLoading: loyaltyLoading } = useQuery({
     queryKey: ["loyalty", cafe?.id, user?.id],
@@ -69,14 +73,18 @@ export default function CustomerHome() {
 
   const loading = loyaltyLoading || featuredLoading || recentLoading;
 
-  if (!cafe) return null;
+  if (!cafe) {
+    return (
+      <>
+        <NoCafeSelected message="Pick a cafe to see your loyalty pass, featured items, and recent orders." />
+      </>
+    );
+  }
   if (loading && !featured.length) {
     return (
-      <CustomerLayout>
-        <div className="grid place-items-center py-20">
-          <Loader2 className="w-6 h-6 animate-spin text-accent" />
-        </div>
-      </CustomerLayout>
+      <>
+        <PageSkeleton variant="list" rows={4} />
+      </>
     );
   }
 
@@ -87,7 +95,7 @@ export default function CustomerHome() {
   };
 
   return (
-    <CustomerLayout>
+    <>
       <div className="space-y-6 max-w-xl mx-auto pb-12">
         {/* Welcome Section */}
         <div className="px-1.5 pt-2">
@@ -163,18 +171,18 @@ export default function CustomerHome() {
           </SurfaceCard>
         )}
 
-        {/* Quick Action Navigation Grid */}
+        {/* Quick Action Navigation Grid — unified editorial style */}
         <div className="grid grid-cols-2 gap-3">
           {[
-            { to: "/app/menu", label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed, bg: "bg-orange-500/5 hover:bg-orange-500/10 border-orange-500/10" },
-            { to: "/app/book", label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck, bg: "bg-emerald-500/5 hover:bg-emerald-500/10 border-emerald-500/10" },
-            { to: "/app/rewards", label: "Rewards", sub: "Redeem free drinks", icon: Gift, bg: "bg-indigo-500/5 hover:bg-indigo-500/10 border-indigo-500/10" },
-            { to: "/app/orders", label: "My Orders", sub: "Track live preparation", icon: ShoppingBag, bg: "bg-pink-500/5 hover:bg-pink-500/10 border-pink-500/10" },
+            { to: "/app/menu", label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
+            { to: "/app/book", label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
+            { to: "/app/rewards", label: "Rewards", sub: "Redeem free drinks", icon: Gift },
+            { to: "/app/orders", label: "My Orders", sub: "Track live preparation", icon: ShoppingBag },
           ].map(t => (
             <Link key={t.to} to={t.to} className="block group">
-              <SurfaceCard elevation="interactive" className={`p-4 h-full border ${t.bg} flex flex-col justify-between items-start text-left`}>
-                <div className="w-8 h-8 rounded-xl bg-background flex items-center justify-center shadow-soft group-hover:scale-110 transition-transform">
-                  <t.icon className="w-4 h-4 text-accent" />
+              <SurfaceCard elevation="interactive" className="p-4 h-full border border-border/60 hover:border-accent/40 bg-card/80 backdrop-blur-sm flex flex-col justify-between items-start text-left transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-soft">
+                <div className="w-11 h-11 rounded-xl bg-accent-soft border border-accent/15 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
+                  <t.icon className="w-5 h-5 text-accent" />
                 </div>
                 <div className="mt-4">
                   <p className="font-extrabold text-sm text-foreground">{t.label}</p>
@@ -220,26 +228,30 @@ export default function CustomerHome() {
                         {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
                       </span>
                       {inCart ? (
-                        <div className="flex items-center gap-2 bg-muted p-0.5 rounded-xl border border-border/40 shrink-0">
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); dec(f.id); }} 
-                            className="w-6 h-6 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift"
+                        <div className="flex items-center gap-1.5 bg-muted p-0.5 rounded-xl border border-border/40 shrink-0">
+                          <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            onClick={(e) => { e.stopPropagation(); dec(f.id); }}
+                            className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft active:scale-90 transition-transform inline-flex items-center justify-center"
                           >
                             −
                           </button>
-                          <span className="text-xs font-extrabold px-0.5">{inCart.qty}</span>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); inc(f.id); }} 
-                            className="w-6 h-6 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift"
+                          <span className="text-sm font-extrabold px-1 min-w-[20px] text-center font-mono-numbers">{inCart.qty}</span>
+                          <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            onClick={(e) => { e.stopPropagation(); inc(f.id); }}
+                            className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft active:scale-90 transition-transform inline-flex items-center justify-center"
                           >
                             +
                           </button>
                         </div>
                       ) : (
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="h-7 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 px-3 hover:bg-accent-soft hover:text-accent hover:border-accent/20 transition-swift shrink-0" 
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-11 min-w-[44px] text-xs font-black rounded-lg uppercase tracking-wider border-border/80 px-4 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
                           onClick={() => handleAdd(f)}
                         >
                           Add
@@ -260,10 +272,10 @@ export default function CustomerHome() {
             <div className="space-y-2">
               {recent.map(r => (
                 <Link to="/app/orders" key={r.id} className="block">
-                  <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:-translate-y-0 duration-100">
+                  <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
                     <div className="flex items-center gap-3">
-                      <div className="w-8.5 h-8.5 rounded-xl bg-accent-soft flex items-center justify-center">
-                        <ShoppingBag className="w-4.5 h-4.5 text-accent" />
+                      <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center">
+                        <ShoppingBag className="w-5 h-5 text-accent" />
                       </div>
                       <div>
                         <p className="text-xs font-black text-foreground uppercase">
@@ -295,6 +307,6 @@ export default function CustomerHome() {
           </div>
         )}
       </div>
-    </CustomerLayout>
+    </>
   );
 }

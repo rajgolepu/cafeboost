@@ -4,9 +4,22 @@ import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Logo } from "@/components/Logo";
 import { BentoGrid, BentoItem } from "@/components/design-system/BentoGrid";
 import {
-  ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star, Sparkles, Zap, TrendingUp, Search
+  FadeInOnView,
+  MagneticButton,
+  StaggerItem,
+  StaggerList,
+  TiltCard,
+} from "@/components/design-system/AnimatedPrimitives";
+import { MeshGradient } from "@/components/MeshGradient";
+import { TextReveal } from "@/components/TextReveal";
+import { Marquee } from "@/components/Marquee";
+import { HeroParallax } from "@/components/HeroParallax";
+import { AnimatedCounter } from "@/components/AnimatedCounter";
+import {
+  ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star, Sparkles, Zap, TrendingUp, Search, Play, ChevronDown
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 
 function DashboardMockup() {
   return (
@@ -333,64 +346,198 @@ export default function Landing() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24">
-          <div className="lg:col-span-5 text-left animate-fade-in">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-black uppercase tracking-wider mb-6 border border-accent/10">
-              <Sparkles className="w-3.5 h-3.5 animate-pulse" /> Built for Independent Cafes
-            </div>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05]">
-              Increase Repeat <br className="hidden sm:block" />
-              Customers for <br className="hidden sm:block" />
-              Your Cafe <span className="inline-block">☕</span>
-            </h1>
-            <p className="mt-6 text-sm sm:text-base text-muted-foreground max-w-lg leading-relaxed font-medium">
-              Loyalty rewards, table bookings, customer CRM, and contactless QR ordering combined into one gorgeous platform. The all-in-one growth engine your brand deserves.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/for-cafes/auth">
-                <Button variant="hero" size="xl" className="group shadow-glow rounded-xl font-bold h-12 px-6">
-                  Start Free Trial <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
-            </div>
-            <div className="mt-8 flex items-center gap-6 text-xs text-muted-foreground font-semibold">
-              <div className="flex items-center gap-1.5">
-                <div className="flex">
-                  {[...Array(5)].map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-accent text-accent" />)}
-                </div>
-                <span className="font-bold text-foreground">Early Access Partner</span> — Free for founding cafes
-              </div>
-            </div>
-          </div>
+      {/* Hero Section — Apple-level with mesh gradient, text split, scroll-driven */}
+      <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40 min-h-[90vh] flex items-center">
+        <MeshGradient colors={["#FF7849", "#FFB199", "#FFD9B8", "#FFE9D9"]} />
 
-          <div className="lg:col-span-7 relative animate-fade-in" style={{ animationDelay: "120ms" }}>
-            {/* Glowing background underlay */}
-            <div className="absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl opacity-15" />
-            
+        {/* Scroll-driven background parallax */}
+        <HeroParallax />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24 w-full">
+          <StaggerList speed="hero" className="lg:col-span-5 text-left relative z-10">
+            <StaggerItem>
+              <motion.div
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-black uppercase tracking-wider mb-6 border border-accent/10"
+                whileHover={{ scale: 1.04 }}
+                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+              >
+                <motion.span
+                  animate={{ rotate: [0, 15, -15, 0] }}
+                  transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                </motion.span>
+                Built for Independent Cafes
+              </motion.div>
+            </StaggerItem>
+            <StaggerItem>
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05]">
+                <TextReveal triggerOnView={false} delay={0.1} y={40}>Increase Repeat</TextReveal>
+                <br className="hidden sm:block" />
+                <TextReveal triggerOnView={false} delay={0.2} y={40}>Customers for</TextReveal>
+                <br className="hidden sm:block" />
+                <TextReveal triggerOnView={false} delay={0.3} y={40}>Your Cafe</TextReveal>{" "}
+                <motion.span
+                  className="inline-block"
+                  animate={{ rotate: [0, -10, 10, -10, 0] }}
+                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
+                >☕</motion.span>
+              </h1>
+            </StaggerItem>
+            <StaggerItem>
+              <p className="mt-6 text-sm sm:text-base text-muted-foreground max-w-lg leading-relaxed font-medium">
+                <TextReveal triggerOnView={false} delay={0.5} splitBy="words">
+                  Loyalty rewards, table bookings, customer CRM, and contactless QR ordering combined into one gorgeous platform. The all-in-one growth engine your brand deserves.
+                </TextReveal>
+              </p>
+            </StaggerItem>
+            <StaggerItem>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link to="/for-cafes/auth">
+                  <MagneticButton
+                    strength={0.2}
+                    className="group shadow-glow rounded-xl font-bold h-12 px-6 bg-gradient-accent text-accent-foreground hover:shadow-2xl transition-shadow inline-flex items-center gap-2"
+                    data-cursor="Get started"
+                  >
+                    Start Free Trial
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </MagneticButton>
+                </Link>
+                <button
+                  data-cursor="Watch demo"
+                  className="group h-12 px-6 rounded-xl font-bold border border-border/60 bg-card/40 backdrop-blur hover:bg-card/70 transition-colors inline-flex items-center gap-2"
+                >
+                  <span className="w-7 h-7 rounded-full bg-foreground text-background inline-flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Play className="w-3 h-3 fill-current ml-0.5" />
+                  </span>
+                  Watch Demo
+                </button>
+              </div>
+            </StaggerItem>
+            <StaggerItem>
+              <div className="mt-8 flex items-center gap-6 text-xs text-muted-foreground font-semibold">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex">
+                    {[...Array(5)].map((_, i) => (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, scale: 0, rotate: -180 }}
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        transition={{ delay: 1.2 + i * 0.08, type: "spring", stiffness: 200, damping: 15 }}
+                      >
+                        <Star className="w-3.5 h-3.5 fill-accent text-accent" />
+                      </motion.div>
+                    ))}
+                  </div>
+                  <span className="font-bold text-foreground">Early Access Partner</span> — Free for founding cafes
+                </div>
+              </div>
+            </StaggerItem>
+          </StaggerList>
+
+          <motion.div
+            className="lg:col-span-7 relative z-10"
+            initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+            transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
+            style={{ transformPerspective: 1200 }}
+          >
+            {/* Glowing background underlay — animated */}
+            <motion.div
+              className="absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
+              animate={{ opacity: [0.15, 0.25, 0.15] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            />
+
             {/* The Live Dashboard Mockup */}
-            <DashboardMockup />
+            <TiltCard maxTilt={5}>
+              <DashboardMockup />
+            </TiltCard>
 
-            {/* Overlapping Floating Pass to connect B2B dashboard with B2C app */}
-            <SurfaceCard glow glowColor="rgba(34, 197, 94, 0.12)" className="absolute -bottom-6 -left-4 sm:-left-8 p-4 shadow-elegant bg-card/95 border border-border/60 w-52 animate-float hidden sm:block">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0">
-                  <Gift className="w-4 h-4 text-success" />
-                </div>
-                <div className="text-left">
-                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Active Guest Pass</p>
-                  <p className="font-display font-black text-sm text-foreground mt-0.5">Aarav M. (Gold)</p>
-                </div>
-              </div>
-            </SurfaceCard>
-          </div>
+            {/* Overlapping Floating Pass — spring entrance + continuous float */}
+            <motion.div
+              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden sm:block z-20"
+              initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, rotate: -3, scale: 1 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1 }}
+            >
+              <motion.div
+                animate={{ y: [0, -8, 0], rotate: [-3, -1, -3] }}
+                transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              >
+                <SurfaceCard glow glowColor="rgba(34, 197, 94, 0.18)" className="p-4 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md">
+                  <div className="flex items-center gap-3">
+                    <motion.div
+                      className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0"
+                      animate={{ scale: [1, 1.08, 1] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                    >
+                      <Gift className="w-4 h-4 text-success" />
+                    </motion.div>
+                    <div className="text-left">
+                      <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Active Guest Pass</p>
+                      <p className="font-display font-black text-sm text-foreground mt-0.5">Aarav M. (Gold)</p>
+                    </div>
+                  </div>
+                </SurfaceCard>
+              </motion.div>
+            </motion.div>
+
+            {/* Second floating card — counter */}
+            <motion.div
+              className="absolute -top-4 -right-2 sm:-right-6 w-48 hidden sm:block z-20"
+              initial={{ opacity: 0, y: 20, rotate: 5 }}
+              animate={{ opacity: 1, y: 0, rotate: 3 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1.2 }}
+            >
+              <motion.div
+                animate={{ y: [0, 6, 0], rotate: [3, 1, 3] }}
+                transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              >
+                <SurfaceCard glow glowColor="rgba(255, 120, 73, 0.18)" className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Today's Revenue</p>
+                      <p className="font-display font-black text-lg text-foreground mt-0.5">₹<AnimatedCounter to={12847} duration={2} /></p>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                      <TrendingUp className="w-4 h-4 text-accent" />
+                    </div>
+                  </div>
+                </SurfaceCard>
+              </motion.div>
+            </motion.div>
+          </motion.div>
         </div>
+
+        {/* Scroll indicator */}
+        <motion.div
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 text-muted-foreground"
+          animate={{ y: [0, 8, 0] }}
+          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <ChevronDown className="w-5 h-5" />
+        </motion.div>
+      </section>
+
+      {/* Marquee — brand strip */}
+      <section className="border-b border-border/40 bg-secondary/20 py-8 overflow-hidden">
+        <p className="text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-4">Trusted by 200+ cafés across India</p>
+        <Marquee speed={40} className="text-2xl font-display font-black text-muted-foreground/40">
+          <span className="mx-12">☕ Brew &amp; Co</span>
+          <span className="mx-12">★ The Daily Drip</span>
+          <span className="mx-12">✦ Bean There</span>
+          <span className="mx-12">◆ Espresso Lane</span>
+          <span className="mx-12">☕ Roast House</span>
+          <span className="mx-12">★ The Grind</span>
+          <span className="mx-12">✦ Mocha Mingle</span>
+          <span className="mx-12">◆ Latte Craft</span>
+        </Marquee>
       </section>
 
       {/* Bento Grid Feature Mockups */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/40">
-        <div className="max-w-2xl mx-auto text-center mb-16">
+        <FadeInOnView className="max-w-2xl mx-auto text-center mb-16" y={20}>
           <p className="text-xs font-black text-accent uppercase tracking-widest">Digital Coffee Shop OS</p>
           <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
             Run a café guests love coming back to
@@ -398,22 +545,24 @@ export default function Landing() {
           <p className="text-sm text-muted-foreground mt-3 max-w-md mx-auto leading-relaxed">
             Beautifully modular components that work together to simplify ordering, bookings, and customer relationship building.
           </p>
-        </div>
+        </FadeInOnView>
 
         <BentoGrid cols={3}>
-          {bentoFeatures.map((f) => (
-            <BentoItem key={f.title} colSpan={f.colSpan as 1 | 2 | 3}>
-              <SurfaceCard className="p-7 bg-gradient-card border-border/65 hover:border-accent/40 flex flex-col justify-between h-full group text-left transition-smooth">
-                <div>
-                  <div className="w-11 h-11 rounded-xl bg-accent-soft border border-accent/15 flex items-center justify-center mb-6 group-hover:scale-105 duration-200 transition-transform">
-                    <f.icon className="w-5 h-5 text-accent" />
+          {bentoFeatures.map((f, i) => (
+            <FadeInOnView key={f.title} delay={i * 0.06} y={28}>
+              <BentoItem colSpan={f.colSpan as 1 | 2 | 3}>
+                <SurfaceCard className="p-7 bg-gradient-card border-border/65 hover:border-accent/40 flex flex-col justify-between h-full group text-left transition-smooth">
+                  <div>
+                    <div className="w-11 h-11 rounded-xl bg-accent-soft border border-accent/15 flex items-center justify-center mb-6 group-hover:scale-105 duration-200 transition-transform">
+                      <f.icon className="w-5 h-5 text-accent" />
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold tracking-tight text-foreground">{f.title}</h3>
+                    <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed font-medium">{f.desc}</p>
+                    {f.preview}
                   </div>
-                  <h3 className="font-display text-xl font-extrabold tracking-tight text-foreground">{f.title}</h3>
-                  <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed font-medium">{f.desc}</p>
-                  {f.preview}
-                </div>
-              </SurfaceCard>
-            </BentoItem>
+                </SurfaceCard>
+              </BentoItem>
+            </FadeInOnView>
           ))}
         </BentoGrid>
       </section>
@@ -461,13 +610,13 @@ export default function Landing() {
           </div>
 
           <div className="mt-10 grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
-            {pricing.map((p) => (
-              <SurfaceCard
-                key={p.name}
-                featured={p.featured}
-                elevation={p.featured ? "overlay" : "raised"}
-                className="p-8 relative flex flex-col justify-between h-full text-left"
-              >
+            {pricing.map((p, i) => (
+              <FadeInOnView key={p.name} delay={i * 0.08} y={24}>
+                <SurfaceCard
+                  featured={p.featured}
+                  elevation={p.featured ? "overlay" : "raised"}
+                  className="p-8 relative flex flex-col justify-between h-full text-left"
+                >
                 {p.featured && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-accent text-accent-foreground text-[10px] font-black uppercase tracking-wider shadow-soft">
                     Most Popular
@@ -504,12 +653,43 @@ export default function Landing() {
                   </ul>
                 </div>
               </SurfaceCard>
+            </FadeInOnView>
             ))}
           </div>
         </div>
       </section>
 
       {/* Customer Testimonials */}
+      <section id="stats" className="border-b border-border/40 py-20 md:py-28 bg-foreground text-background relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <FadeInOnView className="text-center mb-12" y={16}>
+            <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
+            <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+              Trusted by cafés that <em className="italic text-accent">mean</em> business
+            </h2>
+          </FadeInOnView>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+            {[
+              { value: 200, suffix: "+", label: "Cafés onboarded" },
+              { value: 1.2, suffix: "M", label: "QR orders served", decimals: 1 },
+              { value: 98, suffix: "%", label: "Customer retention" },
+              { value: 4.9, suffix: "★", label: "Average owner rating", decimals: 1 },
+            ].map((s, i) => (
+              <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
+                <div className="text-center">
+                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter">
+                    <AnimatedCounter to={s.value} duration={2.5} format={(n) => n.toFixed(s.decimals ?? 0)} />
+                    <span className="text-accent">{s.suffix}</span>
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-background/60 uppercase tracking-wider">{s.label}</p>
+                </div>
+              </FadeInOnView>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="testimonials" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/40">
         <div className="max-w-2xl mx-auto text-center mb-16">
           <p className="text-xs font-black text-accent uppercase tracking-widest">Cafe Reviews</p>
@@ -539,23 +719,43 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* CTA Footer Block */}
-      <section className="bg-gradient-accent py-16 md:py-24 text-accent-foreground">
-        <div className="max-w-3xl mx-auto px-4 text-center">
-          <Coffee className="w-12 h-12 mx-auto mb-5 opacity-90 animate-float" />
-          <h2 className="font-display text-3xl md:text-5xl font-black tracking-tight text-white">
-            Ready to grow your cafe?
-          </h2>
-          <p className="mt-4 text-sm sm:text-base opacity-85 max-w-lg mx-auto leading-relaxed">
-            Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
-          </p>
-          <Link to="/for-cafes/auth" className="inline-block mt-8">
-            <Button variant="outline" size="xl" className="bg-white/10 border-white/20 hover:bg-white/25 text-white font-extrabold text-sm h-12 px-6 rounded-xl shadow-glow">
-              Start Free Trial <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
-          </Link>
-        </div>
-      </section>
+      {/* CTA Footer Block — with mesh gradient + scroll trigger */}
+      <div className="relative overflow-hidden">
+        <MeshGradient colors={["#FF7849", "#FF5722", "#E64A19", "#BF360C"]} />
+        <section className="py-24 md:py-32 text-accent-foreground relative z-10">
+          <div className="max-w-3xl mx-auto px-4 text-center">
+            <motion.div
+              className="inline-block mb-5"
+              animate={{ y: [0, -10, 0], rotate: [0, -5, 5, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <Coffee className="w-14 h-14 mx-auto opacity-90" />
+            </motion.div>
+            <h2 className="font-display text-4xl md:text-6xl font-black tracking-tight text-white">
+              <TextReveal>Ready to grow</TextReveal>
+              <br />
+              <TextReveal delay={0.15}>
+                <span className="italic">your cafe?</span>
+              </TextReveal>
+            </h2>
+            <TextReveal delay={0.3} splitBy="words" className="mt-5 text-sm sm:text-base opacity-90 max-w-lg mx-auto leading-relaxed block">
+              Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
+            </TextReveal>
+            <FadeInOnView delay={0.5} y={16}>
+              <Link to="/for-cafes/auth" className="inline-block mt-10">
+                <MagneticButton
+                  strength={0.25}
+                  data-cursor="Start now"
+                  className="bg-white text-foreground hover:shadow-2xl font-extrabold text-sm h-14 px-8 rounded-2xl inline-flex items-center gap-2 shadow-2xl"
+                >
+                  Start Free Trial
+                  <ArrowRight className="w-4 h-4" />
+                </MagneticButton>
+              </Link>
+            </FadeInOnView>
+          </div>
+        </section>
+      </div>
 
       {/* Footer */}
       <footer className="border-t border-border bg-muted/20">

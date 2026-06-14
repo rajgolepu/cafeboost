@@ -11,6 +11,8 @@ import { GuestSessionGuard } from "@/components/GuestSessionGuard";
 import { CartProvider } from "@/lib/cartContext";
 import { FloatingCart } from "@/components/FloatingCart";
 import { PageShell } from "@/components/PageShell";
+import { PageTransition } from "@/components/PageTransition";
+import { CustomerLayout } from "@/components/CustomerLayout";
 import { useCustomerOrderSubscription } from "@/hooks/useCustomerOrderSubscription";
 
 const CustomerLanding = lazy(() => import("./pages/CustomerLanding"));
@@ -65,30 +67,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const CustomerAppRoutes = () => {
-  useCustomerOrderSubscription();
-  return (
-  <CartProvider>
-    <ErrorBoundary>
-      <Suspense fallback={<PageShell />}>
-        <Routes>
-          <Route path="/app" element={<RequireRole role="customer"><CustomerHome /></RequireRole>} />
-          <Route path="/app/menu" element={<RequireRole role="customer"><CustomerMenu /></RequireRole>} />
-          <Route path="/app/orders" element={<RequireRole role="customer"><CustomerOrders /></RequireRole>} />
-          <Route path="/app/profile" element={<RequireRole role="customer"><CustomerProfile /></RequireRole>} />
-          <Route path="/app/rewards" element={<RequireRole role="customer"><CustomerRewards /></RequireRole>} />
-          <Route path="/app/book" element={<RequireRole role="customer"><CustomerBook /></RequireRole>} />
-          <Route path="/app/bookings" element={<RequireRole role="customer"><CustomerBookings /></RequireRole>} />
-          <Route path="/app/favorites" element={<RequireRole role="customer"><CustomerFavorites /></RequireRole>} />
-          <Route path="/app/orders/:id/invoice" element={<RequireRole role="customer"><CustomerInvoice /></RequireRole>} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <FloatingCart />
-      </Suspense>
-    </ErrorBoundary>
-  </CartProvider>
-);
-};
+const CustomerAppRoutes = () => null; // Deprecated — routes now declared directly in App's <Routes>
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -143,8 +122,30 @@ const App = () => (
                 {/* KDS — paired kitchen device, no login */}
                 <Route path="/kds" element={<KDSPage />} />
 
-                {/* Customer — wrapped with CartProvider + FloatingCart */}
-                <Route path="/*" element={<CustomerAppRoutes />} />
+                {/* Customer app — persistent shell with bottom nav, wrapped in CartProvider for cart pages */}
+                <Route
+                  element={
+                    <RequireRole role="customer">
+                      <CartProvider>
+                        <CustomerLayout />
+                        <FloatingCart />
+                      </CartProvider>
+                    </RequireRole>
+                  }
+                >
+                  <Route path="/app" element={<CustomerHome />} />
+                  <Route path="/app/menu" element={<CustomerMenu />} />
+                  <Route path="/app/orders" element={<CustomerOrders />} />
+                  <Route path="/app/orders/:id/invoice" element={<CustomerInvoice />} />
+                  <Route path="/app/profile" element={<CustomerProfile />} />
+                  <Route path="/app/rewards" element={<CustomerRewards />} />
+                  <Route path="/app/book" element={<CustomerBook />} />
+                  <Route path="/app/bookings" element={<CustomerBookings />} />
+                  <Route path="/app/favorites" element={<CustomerFavorites />} />
+                </Route>
+
+                {/* NotFound must be the last catch-all — handles unknown routes */}
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </ErrorBoundary>

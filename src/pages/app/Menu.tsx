@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Plus, Minus, Search, UtensilsCrossed, Heart } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { NoCafeSelected } from "@/components/NoCafeSelected";
+import { Plus, Minus, Search, UtensilsCrossed, Heart } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +28,9 @@ export default function CustomerMenu() {
   const [activeCat, setActiveCat] = useState<string>("All");
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
-  useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
+  useEffect(() => {
+    document.title = "Menu · CafeBoost";
+  }, []);
 
   // Fetch favorites for this cafe
   useEffect(() => {
@@ -97,22 +101,29 @@ export default function CustomerMenu() {
 
   if (isLoading && !items.length) {
     return (
-      <CustomerLayout title="Menu">
-        <div className="grid place-items-center py-20">
-          <Loader2 className="w-6 h-6 animate-spin text-accent" />
-        </div>
-      </CustomerLayout>
+      <>
+        <PageSkeleton variant="menu" rows={5} />
+      </>
+    );
+  }
+
+  if (!cafe) {
+    return (
+      <>
+        <NoCafeSelected message="Pick a cafe to view its menu, customize drinks, and add to your cart." />
+      </>
     );
   }
 
   return (
-    <CustomerLayout title="Menu" subtitle={cafe?.name}>
+    <>
+      <PageHeader title="Menu" subtitle={cafe?.name} />
       <div className="space-y-4 max-w-xl mx-auto pb-16">
         {/* Sleek Search Input */}
         <div className="relative group px-1">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-accent" />
-          <Input 
-            placeholder="Search our coffee, snacks..." 
+          <Input
+            placeholder="Search our coffee, snacks..."
             value={search} 
             onChange={e => setSearch(e.target.value)} 
             className="pl-11 pr-4 py-6 rounded-2xl border-border/80 focus-visible:ring-accent bg-card/60 backdrop-blur-md transition-swift shadow-soft"
@@ -164,8 +175,8 @@ export default function CustomerMenu() {
                       exit={{ opacity: 0, y: -10 }}
                       transition={{ duration: 0.18, ease: "easeOut" }}
                     >
-                      <SurfaceCard 
-                        className={`p-3.5 flex items-center gap-3.5 border-border/60 transition-swift ${
+                      <SurfaceCard
+                        className={`p-3.5 flex items-center gap-3.5 border-border/60 transition-all duration-200 hover:border-accent/40 hover:shadow-soft ${
                           !item.available ? "opacity-40" : ""
                         }`}
                       >
@@ -237,11 +248,11 @@ export default function CustomerMenu() {
                               </button>
                             </div>
                           ) : (
-                            <Button 
+                            <Button
                               size="sm"
-                              variant="outline" 
-                              className="h-11 text-xs font-black rounded-xl uppercase tracking-wider border-border/80 px-5 hover:bg-accent hover:text-accent-foreground hover:border-accent transition-swift" 
-                              onClick={() => handleAdd(item)} 
+                              variant="outline"
+                              className="h-11 text-xs font-black rounded-xl uppercase tracking-wider border-border/80 px-5 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform"
+                              onClick={() => handleAdd(item)}
                               disabled={!item.available}
                             >
                               Add
@@ -257,6 +268,6 @@ export default function CustomerMenu() {
           </div>
         ))}
       </div>
-    </CustomerLayout>
+    </>
   );
 }

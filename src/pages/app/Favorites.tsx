@@ -1,9 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { NoCafeSelected } from "@/components/NoCafeSelected";
 import { Loader2, Heart, Trash2, Edit, Plus, ExternalLink } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useActiveCafe } from "@/lib/cafeContext";
@@ -22,7 +24,7 @@ export default function CustomerFavorites() {
   const [editNotes, setEditNotes] = useState("");
   const cur = currencySymbol(cafe?.currency);
 
-  useEffect(() => { if (!cafe) navigate('/discover'); }, [cafe, navigate]);
+  useEffect(() => { document.title = "Favorites · CafeBoost"; }, []);
 
   const loadData = useCallback(async () => {
     if (!cafe || !user) return;
@@ -73,16 +75,24 @@ export default function CustomerFavorites() {
 
   if (loading) {
     return (
-      <CustomerLayout title="Favorites">
-        <div className="grid place-items-center py-20">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-        </div>
-      </CustomerLayout>
+      <>
+        <PageHeader title="Favorites" />
+        <PageSkeleton variant="list" rows={3} />
+      </>
+    );
+  }
+
+  if (!cafe) {
+    return (
+      <>
+        <NoCafeSelected message="Pick a cafe to view and save your favorite drinks and snacks." />
+      </>
     );
   }
 
   return (
-    <CustomerLayout title="Favorites" subtitle="Your favorite menu items">
+    <>
+<PageHeader title="Favorites" subtitle="Your favorite menu items" />
       <div className="space-y-6 pb-20 px-4">
         <section>
           <div className="flex items-center justify-between mb-4">
@@ -215,6 +225,6 @@ export default function CustomerFavorites() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </CustomerLayout>
+    </>
   );
 }

@@ -151,7 +151,7 @@ export default function Auth() {
                     <Label htmlFor="forgot-email">Email</Label>
                     <Input id="forgot-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" required />
                   </div>
-                  {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+                  {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2 font-medium">{error}</p>}
                   <Button type="submit" variant="hero" className="w-full" size="lg" disabled={loading}>
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send reset link"}
                   </Button>
@@ -206,7 +206,34 @@ export default function Auth() {
                   </div>
                   <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} />
                 </div>
-                {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+                {error && (
+                  <div className="space-y-1.5">
+                    <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2 font-medium">
+                      {error}
+                    </p>
+                    {mode === "signin" && /invalid|credentials|password/i.test(error) && (
+                      <p className="text-xs text-muted-foreground px-1">
+                        Forgot your password?{" "}
+                        <button
+                          type="button"
+                          onClick={() => { setMode("forgot"); setError(null); }}
+                          className="text-accent font-bold hover:underline"
+                        >
+                          Reset it
+                        </button>
+                        {" "}·{" "}
+                        <span>New here?</span>{" "}
+                        <button
+                          type="button"
+                          onClick={() => { setMode("signup"); setError(null); }}
+                          className="text-accent font-bold hover:underline"
+                        >
+                          Create an account
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                )}
                 {magicSent && <p className="text-sm text-success bg-success/10 rounded-lg px-3 py-2">Magic link sent! Check {email}.</p>}
                 <Button type="submit" variant="hero" className="w-full" size="lg" disabled={loading}>
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : mode === "signin" ? "Sign in" : "Create account"}

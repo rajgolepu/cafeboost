@@ -115,12 +115,26 @@ export default function OwnerMenu() {
       </div>
       <Card className="p-4 mb-6">
         <p className="font-semibold text-sm mb-3">Add item</p>
-        <div className="grid sm:grid-cols-5 gap-3">
-          <Input placeholder="Category" value={draft.category} onChange={e => setDraft(p => ({ ...p, category: e.target.value }))} />
-          <Input placeholder="Name" value={draft.name} onChange={e => setDraft(p => ({ ...p, name: e.target.value }))} />
-          <Input placeholder="Description" value={draft.description} onChange={e => setDraft(p => ({ ...p, description: e.target.value }))} />
-          <Input type="number" step="0.01" placeholder="Price" value={draft.price || ""} onChange={e => setDraft(p => ({ ...p, price: parseFloat(e.target.value) || 0 }))} />
-          <Button variant="hero" onClick={add}><Plus className="w-4 h-4 mr-1" /> Add</Button>
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div className="sm:col-span-2 space-y-1.5">
+            <Label htmlFor="add-category" className="text-xs font-semibold text-muted-foreground">Category</Label>
+            <Input id="add-category" placeholder="e.g. Coffee" value={draft.category} onChange={e => setDraft(p => ({ ...p, category: e.target.value }))} className="h-10" />
+          </div>
+          <div className="sm:col-span-3 space-y-1.5">
+            <Label htmlFor="add-name" className="text-xs font-semibold text-muted-foreground">Name</Label>
+            <Input id="add-name" placeholder="e.g. Iced Latte" value={draft.name} onChange={e => setDraft(p => ({ ...p, name: e.target.value }))} className="h-10" />
+          </div>
+          <div className="sm:col-span-4 space-y-1.5">
+            <Label htmlFor="add-description" className="text-xs font-semibold text-muted-foreground">Description</Label>
+            <Input id="add-description" placeholder="Short description (optional)" value={draft.description} onChange={e => setDraft(p => ({ ...p, description: e.target.value }))} className="h-10" />
+          </div>
+          <div className="sm:col-span-2 space-y-1.5">
+            <Label htmlFor="add-price" className="text-xs font-semibold text-muted-foreground">Price (₹)</Label>
+            <Input id="add-price" type="number" step="0.01" min="0" placeholder="0" value={draft.price || ""} onChange={e => setDraft(p => ({ ...p, price: parseFloat(e.target.value) || 0 }))} className="h-10" />
+          </div>
+          <div className="sm:col-span-1">
+            <Button variant="hero" onClick={add} className="w-full h-10" aria-label="Add menu item"><Plus className="w-4 h-4" /></Button>
+          </div>
         </div>
       </Card>
       {filteredItems.length === 0 ? (
