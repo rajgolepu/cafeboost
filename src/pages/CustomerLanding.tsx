@@ -775,8 +775,11 @@ function HeroPhoneMockup() {
             </div>
           </div>
 
-          {/* iOS Tab Bar — frosted glass, fixed to bottom, mirrors CustomerLayout 6-item nav */}
-          <div className="absolute bottom-0 left-0 right-0 bg-card/65 border-t border-border/40 backdrop-blur-2xl pt-1.5 pb-1 z-30">
+          {/* iOS Tab Bar — FLOATING PILL (matches CustomerLayout design).
+              Fixed at bottom of iPhone screen, max-w-xs centered, rounded-2xl
+              with frosted glass backdrop. Mirrors real iOS floating tab bars
+              used by Instagram, Spotify, etc. */}
+          <div className="absolute bottom-3 left-3 right-3 mx-auto max-w-[260px] bg-card/85 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-2xl z-30 px-1.5 py-1">
             <div className="flex justify-around items-end px-0.5">
               {[
                 { icon: Home, label: "Home", active: true },
