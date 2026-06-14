@@ -60,11 +60,13 @@ export function TextReveal({
     }
   }, [children, splitBy, delay, stagger, y, triggerOnView]);
 
-  // If children is JSX (not a string), just wrap in a fade-in container
+  // If children is JSX (not a string), just wrap in a fade-in container.
+  // The `reveal-item` starts visible (opacity 1) so the page works even before
+  // GSAP initialises; gsap.from() then briefly hides and re-reveals it.
   if (typeof children !== "string") {
     return (
       <Tag ref={ref as React.Ref<unknown>} className={className}>
-        <span className="reveal-item inline-block" style={{ opacity: 0, transform: `translateY(${y}px)` }}>
+        <span className="reveal-item inline-block" style={{ opacity: 1, transform: "translateY(0)" }}>
           {children}
         </span>
       </Tag>

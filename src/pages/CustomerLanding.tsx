@@ -160,9 +160,9 @@ export default function CustomerLanding() {
 
       {/* ==================== HERO ==================== */}
       <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
-        {/* Mesh gradient + parallax — same as Landing.tsx hero */}
-        <div className="absolute inset-0 opacity-50">
-          <MeshGradient colors={["#FFB47A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
+        {/* Mesh gradient + parallax — same composition as Landing.tsx hero */}
+        <div className="absolute inset-0 opacity-70">
+          <MeshGradient colors={["#FFAE7A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
         </div>
         <HeroParallax />
 
@@ -190,8 +190,11 @@ export default function CustomerLanding() {
                 <TextReveal triggerOnView={false} delay={0.1} y={40}>Find your</TextReveal>
                 <br />
                 <TextReveal triggerOnView={false} delay={0.2} y={40}>
-                  <span className="bg-gradient-to-r from-accent to-amber-500 bg-clip-text text-transparent">
-                    next favorite
+                  <span className="relative inline-block">
+                    <span className="absolute inset-0 bg-gradient-to-r from-accent via-orange-500 to-amber-500 blur-2xl opacity-40" aria-hidden="true" />
+                    <span className="relative bg-gradient-to-r from-accent via-orange-500 to-amber-500 bg-clip-text text-transparent">
+                      next favorite
+                    </span>
                   </span>
                 </TextReveal>
                 <br />
@@ -278,6 +281,24 @@ export default function CustomerLanding() {
                     )}
                   </div>
                 )}
+
+                {/* Secondary CTA — matches owner landing's "Watch Demo" pattern */}
+                <div className="mt-4 flex items-center gap-4">
+                  <Link
+                    to="/discover"
+                    className="group inline-flex items-center gap-1.5 text-sm font-bold text-foreground hover:text-accent transition-colors"
+                  >
+                    Or browse all cafes
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  </Link>
+                  <span className="text-border/60">·</span>
+                  <Link
+                    to="/auth?mode=signin"
+                    className="text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Sign in
+                  </Link>
+                </div>
               </div>
             </StaggerItem>
 
@@ -303,6 +324,10 @@ export default function CustomerLanding() {
                 <div className="flex items-center gap-1.5">
                   <Shield className="w-4 h-4 text-success" />
                   <span>No card needed to browse</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-accent" />
+                  <span>Live in 42+ cities</span>
                 </div>
               </div>
             </StaggerItem>
@@ -365,35 +390,39 @@ export default function CustomerLanding() {
               </SurfaceCard>
             </motion.div>
 
-            {/* Floating live-orders card — single motion wrapper for entrance + float */}
+            {/* Floating menu-item card — second visual element adds density like owner's two floating cards */}
             <motion.div
-              className="absolute -top-4 -right-2 sm:-right-6 w-48 hidden md:block z-20"
-              initial={{ opacity: 0, y: 20, rotate: 5 }}
+              className="absolute top-1/3 -right-2 sm:-right-8 w-56 hidden md:block z-20"
+              initial={{ opacity: 0, x: 40, rotate: 6 }}
               animate={{
                 opacity: 1,
-                y: [0, 6, 0],
-                rotate: [3, 1, 3],
+                x: 0,
+                y: [0, -6, 0],
+                rotate: [2, 0, 2],
               }}
               transition={{
-                opacity: { type: "spring", stiffness: 120, damping: 18, delay: 1.2 },
-                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
-                rotate: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
+                opacity: { type: "spring", stiffness: 140, damping: 18, delay: 1.1 },
+                x: { type: "spring", stiffness: 140, damping: 18, delay: 1.1 },
+                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.5 },
+                rotate: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.5 },
               }}
             >
               <SurfaceCard
                 glow
-                glowColor="rgba(255, 120, 73, 0.18)"
-                className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                glowColor="rgba(249, 115, 22, 0.18)"
+                className="p-3.5 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Live Prep</p>
-                    <p className="font-display font-black text-lg text-foreground mt-0.5">
-                      <span className="font-mono-numbers">6</span> min
-                    </p>
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/10 grid place-items-center text-xl shrink-0">
+                    ☕
                   </div>
-                  <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
-                    <TrendingUp className="w-4 h-4 text-accent" />
+                  <div className="text-left min-w-0 flex-1">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">In your cart</p>
+                    <p className="font-display font-black text-sm text-foreground mt-0.5 truncate">Iced Latte · Oat Milk</p>
+                    <p className="text-[10px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
+                  </div>
+                  <div className="shrink-0 w-7 h-7 rounded-lg bg-accent text-accent-foreground grid place-items-center text-[11px] font-black shadow-sm">
+                    2
                   </div>
                 </div>
               </SurfaceCard>
