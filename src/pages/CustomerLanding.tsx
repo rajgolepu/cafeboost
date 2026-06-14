@@ -594,15 +594,15 @@ export default function CustomerLanding() {
 
       {/* ==================== FOR OWNERS STRIP ==================== */}
       {/* Simple closing CTA: heading + subtitle + 1 primary button only.
-          Hardcoded dark bg (deep coffee brown) so it stays dark in BOTH light
-          and dark mode — closing CTA should never invert. Matches the
-          /for-cafes pre-footer style for cross-page consistency. */}
-      <section className="relative py-16 md:py-20 bg-[#0f0a07] text-white overflow-hidden">
+          Theme-aware muted band (bg-muted/40) so it blends with the page in
+          BOTH light and dark mode — light cream in light, dark charcoal
+          in dark. Matches the /for-cafes pre-footer style. */}
+      <section className="relative py-16 md:py-20 bg-muted/40 border-t border-border/40 overflow-hidden">
         <div className="relative max-w-2xl mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-foreground">
             Run a cafe? Get more regulars.
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-white/80 max-w-xl mx-auto leading-relaxed">
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
             CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
           </p>
           <Link to="/for-cafes" className="inline-block mt-6">

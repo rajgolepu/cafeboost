@@ -715,18 +715,18 @@ export default function Landing() {
 
       {/* ==================== CTA FOOTER BLOCK ==================== */}
       {/* Simple closing CTA: heading + subtitle + 1 primary button only.
-          Hardcoded dark bg (deep coffee brown) so it stays dark in BOTH light
-          and dark mode — the closing CTA should always feel like a definitive
-          band, never invert. No badge, no icon, no pills, no stat cards, no
-          2nd button, no trust line — those duplicate info already in hero +
-          pricing above. The simplicity IS the design. */}
-      <div className="relative overflow-hidden bg-[#0f0a07] text-white">
+          Theme-aware muted band (bg-muted/40) so it blends with the page in
+          BOTH light and dark mode — light cream in light, dark charcoal
+          in dark. No inversion, no dark island. The "Start free trial"
+          button in the footer below was removed to avoid stacking two CTAs
+          on top of each other. */}
+      <div className="relative overflow-hidden bg-muted/40 border-t border-border/40">
         <section className="py-20 md:py-24 relative">
           <div className="max-w-2xl mx-auto px-4 sm:px-6 text-center">
-            <h2 className="font-display text-3xl md:text-5xl font-black tracking-tight text-white">
+            <h2 className="font-display text-3xl md:text-5xl font-black tracking-tight text-foreground">
               <TextReveal>Ready to grow your cafe?</TextReveal>
             </h2>
-            <p className="mt-4 text-sm sm:text-base text-white/80 max-w-xl mx-auto leading-relaxed">
+            <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
               Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
             </p>
             <FadeInOnView delay={0.2} y={12}>
@@ -745,7 +745,9 @@ export default function Landing() {
         </section>
       </div>
 
-      {/* Footer — modern minimal (matches CustomerLanding footer) */}
+      {/* Footer — modern minimal (matches CustomerLanding footer).
+          Removed the duplicate "Start free trial" button — the pre-footer
+          CTA above already has it. Footer is just brand + tagline + nav. */}
       <footer className="py-16 md:py-20 bg-muted/20 border-t border-border/40">
         <div className="max-w-5xl mx-auto px-6 sm:px-8">
           <div className="flex flex-col items-center text-center gap-6">
@@ -753,11 +755,6 @@ export default function Landing() {
             <p className="text-sm text-muted-foreground font-medium max-w-md leading-relaxed">
               The all-in-one growth software suite engineered for specialty cafes, roasters, and neighborhood dining.
             </p>
-            <Link to="/for-cafes/auth" className="inline-block">
-              <Button variant="hero" size="sm" className="font-bold text-xs h-10 px-5 rounded-xl shadow-glow">
-                Start free trial <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-              </Button>
-            </Link>
             <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-foreground/80">
               <a href="#features" className="hover:text-accent transition-colors">Features</a>
               <a href="#pricing" className="hover:text-accent transition-colors">Pricing</a>
