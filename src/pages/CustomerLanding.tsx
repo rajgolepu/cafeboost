@@ -29,7 +29,7 @@ import { ScrollToSection } from "@/components/ScrollToSection";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
-  Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown, Users,
+  Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown,
   Play, UtensilsCrossed, ShoppingBag, Award, TrendingUp, Bell, ClipboardList, Home, User
 } from "lucide-react";
 
@@ -593,33 +593,26 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== FOR OWNERS STRIP ==================== */}
-      {/* Theme-aware CTA strip: dark in light mode (high contrast), light in
-          dark mode. Text always uses text-background so it auto-flips. */}
-      <section
-        className="relative py-16 md:py-20 bg-foreground text-background overflow-hidden"
-      >
-        <div className="absolute inset-0 opacity-25">
-          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#2C1810", "#0a0604"]} />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="text-left flex-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/20 text-accent text-[10px] font-black uppercase tracking-widest mb-4 border border-accent/20">
-              <Users className="w-3 h-3" /> For Cafe Owners
-            </div>
-            <h3 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-background">
-              Run a cafe? Get more regulars.
-            </h3>
-            <p className="text-background/85 font-medium text-sm sm:text-base mt-2 max-w-2xl">
-              CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
-            </p>
-          </div>
-          <Link to="/for-cafes">
+      {/* Simple closing CTA: heading + subtitle + 1 primary button only.
+          Hardcoded dark bg (deep coffee brown) so it stays dark in BOTH light
+          and dark mode — closing CTA should never invert. Matches the
+          /for-cafes pre-footer style for cross-page consistency. */}
+      <section className="relative py-16 md:py-20 bg-[#0f0a07] text-white overflow-hidden">
+        <div className="relative max-w-2xl mx-auto px-4 sm:px-6 text-center">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white">
+            Run a cafe? Get more regulars.
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-white/80 max-w-xl mx-auto leading-relaxed">
+            CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
+          </p>
+          <Link to="/for-cafes" className="inline-block mt-6">
             <MagneticButton
-              strength={0.2}
-              className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow bg-gradient-accent text-accent-foreground shrink-0 inline-flex items-center"
+              strength={0.25}
               data-cursor="Owner info"
+              className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
             >
-              CafeBoost for Cafes <ArrowRight className="w-4 h-4" />
+              CafeBoost for Cafes
+              <ArrowRight className="w-4 h-4" />
             </MagneticButton>
           </Link>
         </div>
