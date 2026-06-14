@@ -30,7 +30,7 @@ import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
   Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown,
-  Play, UtensilsCrossed, ShoppingBag, Award, TrendingUp, Bell, ClipboardList, Home, User
+  Play, UtensilsCrossed, ShoppingBag, TrendingUp, Bell, ClipboardList, Home, User
 } from "lucide-react";
 
 const perks = [
@@ -714,41 +714,7 @@ function HeroPhoneMockup() {
               </p>
             </div>
 
-            {/* === SECTION 2: Apple Wallet loyalty pass (matches Home.tsx line 111-156) === */}
-            <div className="rounded-2xl bg-gradient-accent text-white p-3 relative overflow-hidden h-[110px] flex flex-col justify-between shadow-glow">
-              {/* Design accents */}
-              <div className="absolute -right-6 -bottom-6 w-20 h-20 bg-white/5 rounded-full border border-white/10" />
-              <div className="absolute right-10 bottom-4 w-12 h-12 bg-white/5 rounded-full border border-white/10" />
-
-              <div className="relative flex items-start justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Award className="w-3 h-3 text-white" />
-                  <span className="text-[8px] font-black tracking-widest uppercase text-white/90">
-                    Hermes Cafe Rewards
-                  </span>
-                </div>
-              </div>
-
-              <div className="relative">
-                <p className="text-[7px] font-black uppercase text-white/70 tracking-wider">Loyalty Balance</p>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="font-mono-numbers text-[18px] font-extrabold tracking-tighter">128</span>
-                  <span className="text-[7px] font-black uppercase tracking-wider text-white/90">points</span>
-                </div>
-              </div>
-
-              <div className="relative flex items-end justify-between border-t border-white/15 pt-2">
-                <div>
-                  <p className="text-[6.5px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
-                  <p className="font-mono-numbers text-[10px] font-extrabold mt-0.5">14</p>
-                </div>
-                <div className="bg-white text-accent rounded-lg h-5 px-2 text-[7.5px] font-black tracking-wider uppercase inline-flex items-center gap-0.5 shadow-soft">
-                  <QrCode className="w-2 h-2" /> Scan
-                </div>
-              </div>
-            </div>
-
-            {/* === SECTION 3: Quick action 2x2 grid (matches Home.tsx line 174-194) === */}
+            {/* Quick action 2x2 grid (matches Home.tsx line 174-194) */}
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
