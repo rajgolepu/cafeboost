@@ -12,6 +12,7 @@ import {
 } from "@/components/design-system/AnimatedPrimitives";
 import { MeshGradient } from "@/components/MeshGradient";
 import { TextReveal } from "@/components/TextReveal";
+import { ScrollToSection } from "@/components/ScrollToSection";
 import { Marquee } from "@/components/Marquee";
 import { HeroParallax } from "@/components/HeroParallax";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
@@ -335,9 +336,9 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
-            <a href="#features" className="hover:text-foreground transition-smooth">Features</a>
-            <a href="#pricing" className="hover:text-foreground transition-smooth">Pricing</a>
-            <a href="#testimonials" className="hover:text-foreground transition-smooth">Customers</a>
+            <ScrollToSection targetId="features" className="hover:text-foreground transition-smooth">Features</ScrollToSection>
+            <ScrollToSection targetId="pricing" className="hover:text-foreground transition-smooth">Pricing</ScrollToSection>
+            <ScrollToSection targetId="testimonials" className="hover:text-foreground transition-smooth">Customers</ScrollToSection>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/for-cafes/auth"><Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button></Link>
