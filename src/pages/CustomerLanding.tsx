@@ -30,7 +30,7 @@ import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Search, Heart,
   Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown, Users,
-  Play, UtensilsCrossed, ShoppingBag, Award, TrendingUp
+  Play, UtensilsCrossed, ShoppingBag, Award, TrendingUp, Bell, ClipboardList, Home, User
 } from "lucide-react";
 
 const perks = [
@@ -167,7 +167,7 @@ export default function CustomerLanding() {
         <HeroParallax />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24 w-full">
-          {/* Left: text + search — staggered entrance like Landing.tsx */}
+          {/* Left: text + search — staggered entrance on mount (this IS the hero) */}
           <StaggerList speed="hero" className="lg:col-span-7 text-left relative z-10">
             <StaggerItem>
               <motion.div
@@ -216,9 +216,11 @@ export default function CustomerLanding() {
             </StaggerItem>
 
             <StaggerItem>
-              {/* Search — wrapped in `relative z-20` so it stays above the phone glow on mobile */}
+              {/* Search — wraps in z-20 so it stays above the phone glow on mobile.
+                  Mobile layout: stacked column (full-width input, full-width Go button) — no cramping.
+                  Desktop layout: side-by-side input + compact Go button. */}
               <div className="mt-8 max-w-xl relative z-20" ref={suggestionsRef}>
-                <form onSubmit={handleSearchSubmit} className="flex gap-2">
+                <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                     <input
@@ -233,13 +235,17 @@ export default function CustomerLanding() {
                       className="w-full pl-11 pr-4 py-3.5 bg-card border border-border/80 rounded-xl text-sm font-bold placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent shadow-soft"
                     />
                   </div>
+                  {/* Mobile: full-width Go with text. Desktop: just arrow icon to save space. */}
                   <MagneticButton
                     type="submit"
                     strength={0.2}
-                    className="font-bold text-sm h-[50px] rounded-xl px-6 shadow-glow bg-gradient-accent text-accent-foreground shrink-0"
+                    aria-label="Find cafe"
+                    className="font-bold text-sm h-[50px] rounded-xl shadow-glow bg-gradient-accent text-accent-foreground shrink-0 inline-flex items-center justify-center gap-2 px-6"
                     data-cursor="Find cafe"
                   >
-                    Go
+                    <Search className="w-4 h-4 sm:hidden" />
+                    <ArrowRight className="w-4 h-4 hidden sm:block" />
+                    <span className="sm:hidden">Find a cafe</span>
                   </MagneticButton>
                 </form>
 
@@ -465,9 +471,10 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          <StaggerList speed="default" className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
-            {perks.map((p) => (
-              <StaggerItem key={p.title}>
+          {/* FadeInOnView fires per-card on scroll (same pattern as owner landing's bento features) */}
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
+            {perks.map((p, i) => (
+              <FadeInOnView key={p.title} delay={i * 0.08} y={28}>
                 <SurfaceCard
                   elevation="interactive"
                   className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
@@ -480,9 +487,9 @@ export default function CustomerLanding() {
                     <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
                   </div>
                 </SurfaceCard>
-              </StaggerItem>
+              </FadeInOnView>
             ))}
-          </StaggerList>
+          </div>
         </div>
       </section>
 
@@ -492,40 +499,50 @@ export default function CustomerLanding() {
           <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
         </div>
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-black text-accent uppercase tracking-widest">Simple flow</p>
-            <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
-              Three taps to coffee
-            </h2>
-            <p className="mt-4 text-base text-muted-foreground font-medium">
-              Seriously, that's it. No accounts, no apps to download, no friction.
-            </p>
-          </div>
+          <RevealOnScroll>
+            <div className="text-center max-w-2xl mx-auto">
+              <p className="text-xs font-black text-accent uppercase tracking-widest">Simple flow</p>
+              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+                Three taps to coffee
+              </h2>
+              <p className="mt-4 text-base text-muted-foreground font-medium">
+                Seriously, that's it. No accounts, no apps to download, no friction.
+              </p>
+            </div>
+          </RevealOnScroll>
           <div className="grid md:grid-cols-3 gap-6 mt-16">
-            {steps.map((s) => (
-              <div key={s.step} className="text-center group">
-                <div className="relative">
-                  <div className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-display font-black grid place-items-center mx-auto text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
-                    {s.step}
+            {steps.map((s, i) => (
+              <FadeInOnView key={s.step} delay={i * 0.12} y={32}>
+                <div className="text-center group">
+                  <div className="relative inline-block">
+                    <motion.div
+                      className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-display font-black grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
+                      whileHover={{ scale: 1.1, rotate: 6 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                    >
+                      {s.step}
+                    </motion.div>
+                    <div className="absolute -inset-2 bg-accent/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   </div>
-                  <div className="absolute -inset-2 bg-accent/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{s.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
                 </div>
-                <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{s.title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
-              </div>
+              </FadeInOnView>
             ))}
           </div>
-          <div className="mt-14 text-center">
-            <Link to="/discover">
-              <MagneticButton
-                strength={0.2}
-                className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow bg-gradient-accent text-accent-foreground inline-flex items-center"
-                data-cursor="Browse cafes"
-              >
-                <Coffee className="w-4 h-4" /> Browse Cafes Near Me <ArrowRight className="w-4 h-4" />
-              </MagneticButton>
-            </Link>
-          </div>
+          <FadeInOnView delay={0.4} y={16}>
+            <div className="mt-14 text-center">
+              <Link to="/discover">
+                <MagneticButton
+                  strength={0.2}
+                  className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow bg-gradient-accent text-accent-foreground inline-flex items-center"
+                  data-cursor="Browse cafes"
+                >
+                  <Coffee className="w-4 h-4" /> Browse Cafes Near Me <ArrowRight className="w-4 h-4" />
+                </MagneticButton>
+              </Link>
+            </div>
+          </FadeInOnView>
         </div>
       </section>
 
@@ -545,13 +562,13 @@ export default function CustomerLanding() {
               </Link>
             </div>
           </RevealOnScroll>
-          <StaggerList speed="default" className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {(cafes.length > 0 ? cafes : [
               { id: "demo-1", name: "Bean There", slug: "bean-there", address: "Indiranagar, Bangalore" },
               { id: "demo-2", name: "The Daily Drip", slug: "the-daily-drip", address: "Koramangala, Bangalore" },
               { id: "demo-3", name: "Espresso Lane", slug: "espresso-lane", address: "Bandra, Mumbai" },
-            ]).slice(0, 3).map((c) => (
-              <StaggerItem key={c.id}>
+            ]).slice(0, 3).map((c, i) => (
+              <FadeInOnView key={c.id} delay={i * 0.1} y={24}>
                 <SurfaceCard
                   elevation="interactive"
                   className="p-6 text-left h-full group hover:border-accent/30 hover:-translate-y-1 transition-all duration-300"
@@ -579,9 +596,9 @@ export default function CustomerLanding() {
                     </Link>
                   </div>
                 </SurfaceCard>
-              </StaggerItem>
+              </FadeInOnView>
             ))}
-          </StaggerList>
+          </div>
         </div>
       </section>
 
@@ -631,9 +648,9 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          <StaggerList speed="default" className="grid md:grid-cols-3 gap-5 mt-14">
-            {testimonials.map((t) => (
-              <StaggerItem key={t.name}>
+          <div className="grid md:grid-cols-3 gap-5 mt-14">
+            {testimonials.map((t, i) => (
+              <FadeInOnView key={t.name} delay={i * 0.1} y={24}>
                 <SurfaceCard
                   elevation="interactive"
                   className="p-7 text-left flex flex-col h-full hover:border-accent/30 hover:scale-[1.02] transition-all duration-300 hover:-translate-y-1"
@@ -651,9 +668,9 @@ export default function CustomerLanding() {
                     <p className="text-xs text-muted-foreground font-medium mt-0.5">{t.role}</p>
                   </div>
                 </SurfaceCard>
-              </StaggerItem>
+              </FadeInOnView>
             ))}
-          </StaggerList>
+          </div>
         </div>
       </section>
 
@@ -737,15 +754,16 @@ export default function CustomerLanding() {
 
 /* ============================================================ */
 /* Hero Phone Mockup — mirrors the REAL Customer Home screen    */
-/* (see src/pages/app/Home.tsx) so the preview is what you get  */
+/* (see src/pages/app/Home.tsx). Layout, copy, and components   */
+/* mirror the real app so the preview is a faithful replica.    */
 /* ============================================================ */
 function HeroPhoneMockup() {
   return (
-    <div className="relative mx-auto w-[280px] sm:w-[300px] h-[560px] sm:h-[600px] rounded-[40px] sm:rounded-[44px] border-[6px] border-foreground bg-card shadow-2xl overflow-hidden select-none font-sans">
+    <div className="relative mx-auto w-[280px] sm:w-[300px] h-[580px] sm:h-[620px] rounded-[40px] sm:rounded-[44px] border-[6px] border-foreground bg-card shadow-2xl overflow-hidden select-none font-sans">
       {/* Notch */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 sm:w-36 h-6 bg-foreground rounded-b-2xl z-20" />
 
-      <div className="h-full pt-8 pb-5 px-3 flex flex-col gap-2.5 overflow-hidden bg-gradient-to-b from-[#fbf9f6] to-[#f5ede0]">
+      <div className="h-full pt-8 pb-5 px-3 flex flex-col gap-2 overflow-hidden bg-gradient-to-b from-[#fbf9f6] to-[#f3ebde]">
         {/* Status bar */}
         <div className="flex justify-between items-center px-1.5 text-[10px] font-bold text-muted-foreground">
           <span>12:05</span>
@@ -755,55 +773,51 @@ function HeroPhoneMockup() {
           </div>
         </div>
 
-        {/* Greeting — matches Home.tsx "Good morning" + avatar */}
-        <div className="flex justify-between items-center mt-1">
+        {/* Greeting — matches Home.tsx "Good morning" + avatar (KM in real app) */}
+        <div className="flex justify-between items-center mt-0.5">
           <div>
             <p className="text-[10px] text-muted-foreground font-semibold">Good morning</p>
-            <h4 className="text-sm font-display font-black text-foreground mt-0.5">Hey, Regular ☕</h4>
+            <h4 className="text-sm font-display font-black text-foreground mt-0.5">Hey, Kavya ☕</h4>
           </div>
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent to-amber-500 text-accent-foreground flex items-center justify-center text-[11px] font-black border-2 border-white shadow-md">
             KM
           </div>
         </div>
 
-        {/* Loyalty pass — Apple-wallet style with gradient + glow (matches Home.tsx) */}
-        <div className="rounded-2xl bg-gradient-to-br from-[#FF6B2C] via-[#E54A1A] to-[#BF360C] text-white p-3.5 shadow-xl relative overflow-hidden">
-          <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/5 rounded-full border border-white/10" />
-          <div className="absolute right-12 bottom-6 w-16 h-16 bg-white/5 rounded-full border border-white/10" />
-          <div className="relative flex justify-between items-start">
-            <div className="flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5 text-white" />
-              <span className="text-[9px] font-black uppercase tracking-widest text-white/90">
-                Bean There Rewards
-              </span>
-            </div>
-            <span className="text-[8px] font-black bg-white/20 text-white px-1.5 py-0.5 rounded">5/8 Stamps</span>
+        {/* Apple Wallet Style Virtual Cafe Pass — uses brand bg-gradient-accent
+            (orange→deep-orange) + decorative circles, points, visits, Scan Pass.
+            Mirrors Home.tsx lines 113-156 exactly. */}
+        <div className="rounded-2xl bg-gradient-accent text-white p-3 shadow-xl relative overflow-hidden h-[88px] flex flex-col justify-between">
+          <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/5 rounded-full border border-white/10" />
+          <div className="absolute right-12 bottom-6 w-20 h-20 bg-white/5 rounded-full border border-white/10" />
+          <div className="relative flex items-center gap-1.5">
+            <Award className="w-3.5 h-3.5 text-white" />
+            <span className="text-[9px] font-black tracking-widest uppercase text-white/95">
+              Bean There Rewards
+            </span>
           </div>
-          <div className="relative mt-2.5">
-            <p className="text-[8px] font-black uppercase text-white/80 tracking-wider">Loyalty Balance</p>
-            <div className="flex items-baseline gap-1">
-              <span className="font-mono-numbers text-2xl font-extrabold tracking-tighter">128</span>
-              <span className="text-[9px] font-black uppercase tracking-wider text-white/90">points</span>
-            </div>
-          </div>
-          <div className="relative flex justify-between items-end mt-1.5 pt-2 border-t border-white/20">
+          <div className="relative flex items-end justify-between">
             <div>
-              <p className="text-[7px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
-              <p className="font-mono-numbers text-[11px] font-extrabold mt-0.5">14</p>
+              <p className="text-[8px] font-black uppercase text-white/80 tracking-wider">Points</p>
+              <p className="font-mono-numbers text-xl font-extrabold tracking-tighter leading-none mt-0.5">128</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[8px] font-black uppercase text-white/80 tracking-wider">Visits</p>
+              <p className="font-mono-numbers text-xl font-extrabold tracking-tighter leading-none mt-0.5">14</p>
             </div>
             <button className="bg-white text-accent rounded-md h-5 px-2 text-[8px] font-black tracking-wider uppercase shadow-sm">
-              Scan Pass
+              Scan
             </button>
           </div>
         </div>
 
-        {/* Quick action grid — 2x2 like Home.tsx real grid */}
+        {/* Quick action grid — 2x2 (matches Home.tsx Quick Action Navigation Grid) */}
         <div className="grid grid-cols-2 gap-1.5">
           {[
             { label: "Menu", sub: "Hot coffee", icon: UtensilsCrossed },
             { label: "Book", sub: "Reserve", icon: CalendarCheck },
             { label: "Rewards", sub: "Free drinks", icon: Gift },
-            { label: "Orders", sub: "Live prep", icon: ShoppingBag },
+            { label: "Orders", sub: "Live prep", icon: ClipboardList },
           ].map((q) => (
             <div
               key={q.label}
@@ -820,49 +834,67 @@ function HeroPhoneMockup() {
           ))}
         </div>
 
-        {/* Featured items — 2 items like Home.tsx "Customer Favorites" */}
+        {/* Customer Favorites — 2 items in 2-col grid (matches Home.tsx) */}
         <div className="space-y-1">
-          <p className="text-[8px] font-black text-muted-foreground uppercase tracking-wider">Customer Favorites</p>
-          {[
-            { name: "Iced Spanish Latte", price: "₹220", emoji: "🥤" },
-            { name: "Cappuccino", price: "₹180", emoji: "☕" },
-          ].map((f) => (
-            <div
-              key={f.name}
-              className="bg-white border border-border/40 rounded-lg p-1.5 flex items-center justify-between shadow-xs"
-            >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-6 h-6 rounded-md bg-accent/10 grid place-items-center text-[10px] shrink-0">{f.emoji}</span>
-                <div className="min-w-0">
-                  <p className="text-[9px] font-extrabold text-foreground leading-tight truncate">{f.name}</p>
-                  <p className="text-[7px] text-muted-foreground font-bold">{f.price}</p>
-                </div>
+          <div className="flex items-center justify-between">
+            <p className="text-[8px] font-black text-muted-foreground uppercase tracking-wider">⭐ Favorites</p>
+            <p className="text-[7px] font-bold text-accent">View All</p>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { name: "Iced Latte", price: "₹220", emoji: "🥤" },
+              { name: "Cappuccino", price: "₹180", emoji: "☕" },
+            ].map((f) => (
+              <div
+                key={f.name}
+                className="bg-white border border-border/40 rounded-lg p-1.5 shadow-xs"
+              >
+                <span className="w-5 h-5 rounded-md bg-accent/10 grid place-items-center text-[10px] block mb-1">{f.emoji}</span>
+                <p className="text-[8px] font-extrabold text-foreground leading-tight truncate">{f.name}</p>
+                <p className="text-[7px] text-muted-foreground font-bold mt-0.5">{f.price}</p>
+                <button className="mt-1 w-full h-4 rounded-md bg-accent text-accent-foreground text-[8px] font-black uppercase">
+                  + Add
+                </button>
               </div>
-              <button className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-[10px] font-black shadow-sm shrink-0">
-                +
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
-        {/* Bottom dock — matches real CustomerLayout bottom nav */}
+        {/* Recent Order — adds the missing Order History strip from real Home.tsx */}
+        <div className="space-y-1">
+          <p className="text-[8px] font-black text-muted-foreground uppercase tracking-wider">Recent</p>
+          <div className="bg-white border border-border/40 rounded-lg p-1.5 flex items-center justify-between shadow-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-5 h-5 rounded-md bg-accent/10 grid place-items-center shrink-0">
+                <ShoppingBag className="w-2.5 h-2.5 text-accent" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[8px] font-extrabold text-foreground leading-tight truncate">Espresso × 2</p>
+                <p className="text-[7px] text-muted-foreground font-medium">Yesterday · ₹240</p>
+              </div>
+            </div>
+            <span className="text-[7px] font-black bg-success/15 text-success px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">
+              ✓ Done
+            </span>
+          </div>
+        </div>
+
+        {/* Bottom dock — matches real CustomerLayout bottom nav (icon + label) */}
         <div className="mt-auto bg-white/95 border border-border/50 rounded-2xl py-1.5 px-3 flex justify-between items-center shadow-lg backdrop-blur-md">
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[11px] text-accent">🏠</span>
-            <span className="text-[7px] font-black text-accent uppercase">Home</span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[11px] text-muted-foreground">🔍</span>
-            <span className="text-[7px] font-medium text-muted-foreground uppercase">Find</span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[11px] text-muted-foreground">🛍️</span>
-            <span className="text-[7px] font-medium text-muted-foreground uppercase">Orders</span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[11px] text-muted-foreground">👤</span>
-            <span className="text-[7px] font-medium text-muted-foreground uppercase">Me</span>
-          </div>
+          {[
+            { icon: Home, label: "Home", active: true },
+            { icon: Search, label: "Find" },
+            { icon: UtensilsCrossed, label: "Menu" },
+            { icon: ShoppingBag, label: "Orders" },
+            { icon: User, label: "Me" },
+          ].map((n) => (
+            <div key={n.label} className="flex flex-col items-center gap-0.5">
+              <n.icon className={`w-3.5 h-3.5 ${n.active ? "text-accent" : "text-muted-foreground"}`} />
+              <span className={`text-[7px] font-black uppercase ${n.active ? "text-accent" : "text-muted-foreground"}`}>
+                {n.label}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 
