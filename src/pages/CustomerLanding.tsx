@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Logo } from "@/components/Logo";
 import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
-import { Marquee } from "@/components/Marquee";
+import { LiveMarquee } from "@/components/LiveMarquee";
 import { MeshGradient } from "@/components/MeshGradient";
-import { supabase } from "@/integrations/supabase/client";
+import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
 import {
   FadeInOnView,
   MagneticButton,
@@ -28,7 +28,7 @@ import { HeroParallax } from "@/components/HeroParallax";
 import { ScrollToSection } from "@/components/ScrollToSection";
 import { motion } from "framer-motion";
 import {
-  ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Search, Heart,
+  ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
   Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown, Users,
   Play, UtensilsCrossed, ShoppingBag, Award, TrendingUp, Bell, ClipboardList, Home, User
 } from "lucide-react";
@@ -85,53 +85,14 @@ const testimonials = [
   },
 ];
 
-const stats = [
-  { label: "Cafes on platform", value: 42, suffix: "+" },
-  { label: "Customer stamps earned", value: 12400, suffix: "" },
-  { label: "Tables booked this month", value: 890, suffix: "" },
-  { label: "Average wait reduction", value: 18, suffix: "min" },
-];
-
-const marqueeCafes = [
-  "Bean There", "The Daily Drip", "Espresso Lane", "Brew House", "Faze Coffee",
-  "Third Wave", "Cup & Saucer", "Roast Co.", "Aroma Lab", "Mocha Mama",
-  "Grind House", "Steam Room", "Doppio", "Pour Decisions",
-];
-
 export default function CustomerLanding() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [cafes, setCafes] = useState<Array<{id: string; name: string; slug: string; address: string | null}>>([]);
-  const suggestionsRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { cafes } = useLiveCafes(3);
+  const liveStats = useLiveStats();
 
   useEffect(() => {
     document.title = "CafeBoost — Find cafes, earn rewards, skip the queue";
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (suggestionsRef.current && !suggestionsRef.current.contains(event.target as Node)) {
-        setShowSuggestions(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    void supabase.from("cafes_safe").select("id, name, slug, address").limit(6).then(({data}) => {
-      if (data) setCafes(data as unknown as Array<{id: string; name: string; slug: string; address: string | null}>);
-    });
-    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/discover?q=${encodeURIComponent(searchQuery)}`);
-    } else {
-      navigate("/discover");
-    }
-  };
-
-  const filteredCafes = searchQuery
-    ? cafes.filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : cafes;
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
@@ -238,113 +199,56 @@ export default function CustomerLanding() {
                 ))}
               </div>
 
-              {/* Compact search input — Enter to search, no button.
-                  Sits below chips as a secondary action. */}
-              <div className="mt-4 max-w-md relative z-20" ref={suggestionsRef}>
-                <form onSubmit={handleSearchSubmit}>
-                  <label className="group flex items-center gap-2.5 bg-card/70 backdrop-blur-md border border-border/60 rounded-full pl-4 pr-4 py-2.5 transition-all duration-200 focus-within:border-accent focus-within:bg-card focus-within:ring-2 focus-within:ring-accent/15 hover:border-border">
-                    <Search className="w-4 h-4 text-muted-foreground shrink-0 group-focus-within:text-accent transition-colors" />
-                    <input
-                      type="text"
-                      placeholder="Search by cafe name or area…"
-                      value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        setShowSuggestions(true);
-                      }}
-                      onFocus={() => setShowSuggestions(true)}
-                      className="flex-1 min-w-0 bg-transparent text-sm font-bold text-foreground placeholder-muted-foreground focus:outline-none"
-                    />
-                    <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wider text-muted-foreground/60">Press ↵</span>
-                  </label>
-                </form>
-
-                {showSuggestions && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-card/95 border border-border/80 rounded-xl shadow-elegant z-50 overflow-hidden divide-y divide-border/30 backdrop-blur-md">
-                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-4 py-2.5 bg-muted/20 text-left">
-                      Popular Spots Near You
-                    </p>
-                    {filteredCafes.length > 0 ? (
-                      filteredCafes.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setSearchQuery(c.name);
-                            setShowSuggestions(false);
-                            navigate(`/app/menu?cafe=${c.slug}`);
-                          }}
-                          className="w-full px-4 py-3 hover:bg-muted/30 flex items-center justify-between text-left transition-colors"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-lg bg-accent-soft flex items-center justify-center text-sm">☕</div>
-                            <div>
-                              <p className="text-sm font-bold text-foreground">{c.name}</p>
-                              <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                                <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-[9px] font-black bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
-                            Open
-                          </span>
-                        </button>
-                      ))
-                    ) : (
-                      <div className="px-4 py-4 text-xs font-medium text-muted-foreground text-center">
-                        No cafes found for "{searchQuery}" — <Link to="/discover" className="text-accent font-bold underline">browse all</Link>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Secondary CTA — matches owner landing's "Watch Demo" pattern */}
-                <div className="mt-4 flex items-center gap-4">
-                  <Link
-                    to="/discover"
-                    className="group inline-flex items-center gap-1.5 text-sm font-bold text-foreground hover:text-accent transition-colors"
-                  >
-                    Or browse all cafes
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                  <span className="text-border/60">·</span>
-                  <Link
-                    to="/auth?mode=signin"
-                    className="text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Sign in
-                  </Link>
-                </div>
+              {/* Secondary CTA — clean "Browse all cafes" link */}
+              <div className="mt-4 flex items-center gap-4">
+                <Link
+                  to="/discover"
+                  className="group inline-flex items-center gap-1.5 text-sm font-bold text-foreground hover:text-accent transition-colors"
+                >
+                  Browse all cafes
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </Link>
+                <span className="text-border/60">·</span>
+                <Link
+                  to="/auth?mode=signin"
+                  className="text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Sign in
+                </Link>
               </div>
             </StaggerItem>
 
             <StaggerItem>
-              {/* Trust strip — animated star entrance matching Landing.tsx */}
+              {/* Trust strip — uses REAL data from DB. No placeholder numbers. */}
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground font-semibold">
-                <div className="flex items-center gap-1.5">
-                  <div className="flex">
-                    {[...Array(5)].map((_, i) => (
-                      <motion.div
-                        key={i}
-                        initial={{ opacity: 0, scale: 0, rotate: -180 }}
-                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                        transition={{ delay: 1.2 + i * 0.08, type: "spring", stiffness: 200, damping: 15 }}
-                      >
-                        <Star className="w-4 h-4 fill-accent text-accent" />
-                      </motion.div>
-                    ))}
+                {liveStats.completedOrders > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex">
+                      {[...Array(5)].map((_, i) => (
+                        <motion.div
+                          key={i}
+                          initial={{ opacity: 0, scale: 0, rotate: -180 }}
+                          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                          transition={{ delay: 1.2 + i * 0.08, type: "spring", stiffness: 200, damping: 15 }}
+                        >
+                          <Star className="w-4 h-4 fill-accent text-accent" />
+                        </motion.div>
+                      ))}
+                    </div>
+                    <span className="font-bold text-foreground ml-1">{liveStats.completedOrders.toLocaleString()}</span>
+                    <span>orders completed on platform</span>
                   </div>
-                  <span className="font-bold text-foreground ml-1">4.9</span>
-                  <span>from 2,400+ orders</span>
-                </div>
+                )}
                 <div className="flex items-center gap-1.5">
                   <Shield className="w-4 h-4 text-success" />
                   <span>No card needed to browse</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-accent" />
-                  <span>Live in 42+ cities</span>
-                </div>
+                {liveStats.distinctCities > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 text-accent" />
+                    <span>Live in {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</span>
+                  </div>
+                )}
               </div>
             </StaggerItem>
           </StaggerList>
@@ -456,16 +360,8 @@ export default function CustomerLanding() {
         </motion.div>
       </section>
 
-      {/* ==================== CAFE MARQUEE ==================== */}
-      <section className="bg-foreground text-background py-4 border-b border-background/10 overflow-hidden">
-        <Marquee speed={30} className="opacity-80">
-          {marqueeCafes.map((c) => (
-            <span key={c} className="text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6">
-              ☕ {c}
-            </span>
-          ))}
-        </Marquee>
-      </section>
+      {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
+      <LiveMarquee variant="dark" speed={30} />
 
       {/* ==================== PERKS ==================== */}
       <section id="perks" className="py-20 md:py-28 bg-background">
@@ -628,11 +524,16 @@ export default function CustomerLanding() {
             </p>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {stats.map((s) => (
+            {[
+              { label: "Live cafes", value: liveStats.liveCafes },
+              { label: "Orders completed", value: liveStats.completedOrders },
+              { label: "Coffee lovers", value: liveStats.totalUsers },
+              { label: "Cities live", value: liveStats.distinctCities },
+            ].map((s) => (
               <FadeInOnView key={s.label} y={20}>
                 <div className="text-center p-6 rounded-2xl bg-background/5 backdrop-blur-sm border border-background/10">
                   <p className="font-display text-5xl sm:text-6xl font-extrabold tracking-tighter text-background">
-                    <AnimatedCounter value={s.value} />{s.suffix}
+                    <AnimatedCounter value={s.value} />
                   </p>
                   <p className="mt-2 text-xs font-bold text-background/70 uppercase tracking-wider">
                     {s.label}
@@ -811,10 +712,9 @@ function HeroPhoneMockup() {
         {/* Apple Wallet style loyalty pass — proper iOS proportions, 2-line layout
             with proper iOS-style stamps progress bar */}
         <div className="rounded-[18px] bg-gradient-accent text-accent-foreground p-3.5 relative overflow-hidden shadow-md">
-          {/* Decorative circles (Apple Wallet style) */}
-          <div className="absolute -right-10 -bottom-10 w-36 h-36 bg-white/12 rounded-full" />
-          <div className="absolute right-16 bottom-2 w-20 h-20 bg-white/10 rounded-full" />
-          <div className="absolute right-2 top-1 w-12 h-12 bg-white/8 rounded-full" />
+          {/* Decorative circles (Apple Wallet style) — subtle highlights, not artifacts */}
+          <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-white/[0.08] rounded-full blur-[2px]" />
+          <div className="absolute right-20 top-2 w-10 h-10 bg-white/[0.06] rounded-full" />
 
           <div className="relative flex items-center justify-between">
             <div className="flex items-center gap-1.5">

@@ -13,9 +13,10 @@ import {
 import { MeshGradient } from "@/components/MeshGradient";
 import { TextReveal } from "@/components/TextReveal";
 import { ScrollToSection } from "@/components/ScrollToSection";
-import { Marquee } from "@/components/Marquee";
+import { LiveMarquee } from "@/components/LiveMarquee";
 import { HeroParallax } from "@/components/HeroParallax";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
+import { useLiveStats } from "@/hooks/useLiveData";
 import {
   ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star, Sparkles, Zap, TrendingUp, Search, Play, ChevronDown
 } from "lucide-react";
@@ -295,6 +296,7 @@ const testimonials = [
 
 export default function Landing() {
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
+  const liveStats = useLiveStats();
 
   useEffect(() => {
     document.title = "CafeBoost — Increase Repeat Customers for Your Cafe";
@@ -522,19 +524,8 @@ export default function Landing() {
       </section>
 
       {/* Marquee — brand strip */}
-      <section className="border-b border-border/40 bg-secondary/20 py-8 overflow-hidden">
-        <p className="text-center text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-4">Trusted by 200+ cafés across India</p>
-        <Marquee speed={40} className="text-2xl font-display font-black text-muted-foreground/40">
-          <span className="mx-12">☕ Brew &amp; Co</span>
-          <span className="mx-12">★ The Daily Drip</span>
-          <span className="mx-12">✦ Bean There</span>
-          <span className="mx-12">◆ Espresso Lane</span>
-          <span className="mx-12">☕ Roast House</span>
-          <span className="mx-12">★ The Grind</span>
-          <span className="mx-12">✦ Mocha Mingle</span>
-          <span className="mx-12">◆ Latte Craft</span>
-        </Marquee>
-      </section>
+      {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
+      <LiveMarquee variant="light" speed={40} />
 
       {/* Bento Grid Feature Mockups */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/40">
@@ -672,15 +663,15 @@ export default function Landing() {
           </FadeInOnView>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
-              { value: 200, suffix: "+", label: "Cafés onboarded" },
-              { value: 1.2, suffix: "M", label: "QR orders served", decimals: 1 },
-              { value: 98, suffix: "%", label: "Customer retention" },
-              { value: 4.9, suffix: "★", label: "Average owner rating", decimals: 1 },
+              { value: liveStats.liveCafes, suffix: "", label: "Cafés onboarded" },
+              { value: liveStats.completedOrders, suffix: "", label: "Orders served" },
+              { value: liveStats.totalUsers, suffix: "", label: "Coffee lovers" },
+              { value: liveStats.distinctCities, suffix: "", label: "Cities live" },
             ].map((s, i) => (
               <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                 <div className="text-center">
                   <p className="font-display text-5xl md:text-6xl font-black tracking-tighter">
-                    <AnimatedCounter to={s.value} duration={2.5} format={(n) => n.toFixed(s.decimals ?? 0)} />
+                    <AnimatedCounter to={s.value} duration={2.5} />
                     <span className="text-accent">{s.suffix}</span>
                   </p>
                   <p className="mt-2 text-sm font-semibold text-background/60 uppercase tracking-wider">{s.label}</p>
