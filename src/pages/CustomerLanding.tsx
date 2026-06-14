@@ -677,25 +677,28 @@ function HeroPhoneMockup() {
           </div>
 
           {/* iOS Status bar — fixed 44px from top, time LEFT, signal/wifi/battery RIGHT */}
-          {/* pl-14 leaves room for Dynamic Island on the LEFT only because the time is short, but we keep it on the far left per real iOS */}
+          {/* iOS uses SF font (we use system stack via Tailwind defaults). */}
           <div className="absolute top-0 left-0 right-0 h-11 flex justify-between items-end pb-1.5 px-5 sm:px-6 z-30 pointer-events-none">
-            <span className="text-[12px] font-semibold text-foreground tracking-tight tabular-nums leading-none">9:41</span>
-            <div className="flex items-center gap-1.5">
-              {/* Signal — 4 bars */}
-              <svg width="16" height="10" viewBox="0 0 16 10" className="fill-foreground">
-                <rect x="0" y="7" width="2.5" height="3" rx="0.5" />
-                <rect x="4" y="5" width="2.5" height="5" rx="0.5" />
-                <rect x="8" y="2.5" width="2.5" height="7.5" rx="0.5" />
-                <rect x="12" y="0" width="2.5" height="10" rx="0.5" />
+            {/* Time — SF Pro Semibold tabular numerals (real iOS weight: 600) */}
+            <span className="text-[14px] font-semibold text-foreground tracking-[-0.01em] tabular-nums leading-none">9:41</span>
+            <div className="flex items-center gap-[5px]">
+              {/* Signal — 4 ascending bars (iOS 16+ style) */}
+              <svg width="17" height="11" viewBox="0 0 17 11" className="fill-foreground">
+                <rect x="0"  y="7"  width="3" height="4"   rx="0.5" />
+                <rect x="4.5" y="5"  width="3" height="6"   rx="0.5" />
+                <rect x="9"  y="2.5" width="3" height="8.5" rx="0.5" />
+                <rect x="13.5" y="0"  width="3" height="11"  rx="0.5" />
               </svg>
-              {/* WiFi */}
-              <svg width="14" height="10" viewBox="0 0 14 10" className="fill-foreground">
-                <path d="M7 8.5a1 1 0 100-2 1 1 0 000 2zM3.5 5.5a5 5 0 017 0M1 3a8 8 0 0112 0" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+              {/* WiFi — 3 concentric arcs + dot (iOS standard) */}
+              <svg width="15" height="11" viewBox="0 0 15 11" className="fill-foreground">
+                <path d="M7.5 10.5a1 1 0 100-2 1 1 0 000 2z" />
+                <path d="M3.5 6.5a5.66 5.66 0 018 0" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+                <path d="M1 4a9 9 0 0113 0" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
               </svg>
-              {/* Battery */}
-              <div className="relative w-6 h-2.5 border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
-                <div className="h-1.5 bg-foreground rounded-[1px]" style={{ width: '78%' }} />
-                <div className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-[2px] h-1.5 bg-foreground/60 rounded-r" />
+              {/* Battery — rounded rect with positive terminal nub, % filled */}
+              <div className="relative w-[25px] h-[11px] border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
+                <div className="h-[7px] bg-foreground rounded-[1.5px]" style={{ width: '80%' }} />
+                <div className="absolute -right-[3px] top-1/2 -translate-y-1/2 w-[1.5px] h-[4px] bg-foreground/60 rounded-r-sm" />
               </div>
             </div>
           </div>
@@ -766,8 +769,8 @@ function HeroPhoneMockup() {
           </div>
 
           {/* iOS Tab Bar — frosted glass, fixed to bottom, SF Symbol style icons */}
-          <div className="absolute bottom-0 left-0 right-0 bg-card/70 border-t border-border/40 backdrop-blur-xl pt-1.5 pb-2 z-30">
-            <div className="flex justify-around items-end">
+          <div className="absolute bottom-0 left-0 right-0 bg-card/65 border-t border-border/40 backdrop-blur-2xl pt-1.5 pb-1 z-30">
+            <div className="flex justify-around items-end px-1">
               {[
                 { icon: Home, label: "Home", active: true },
                 { icon: Search, label: "Find" },
@@ -775,22 +778,26 @@ function HeroPhoneMockup() {
                 { icon: ShoppingBag, label: "Orders" },
                 { icon: User, label: "Me" },
               ].map((n) => (
-                <button key={n.label} className="flex flex-col items-center gap-0.5 px-1.5 py-1 group">
+                <button
+                  key={n.label}
+                  className="flex flex-col items-center gap-[3px] px-2 py-1 group min-w-[44px]"
+                  aria-label={n.label}
+                >
                   <n.icon
-                    className={`w-[16px] h-[16px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
-                    strokeWidth={n.active ? 2.5 : 1.8}
+                    className={`w-[20px] h-[20px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                    strokeWidth={n.active ? 2.25 : 1.75}
                   />
                   <span
-                    className={`text-[8px] font-semibold ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                    className={`text-[9px] tracking-[-0.01em] ${n.active ? "text-accent font-semibold" : "text-muted-foreground font-medium"}`}
                   >
                     {n.label}
                   </span>
                 </button>
               ))}
             </div>
-            {/* Home indicator — at the very bottom, centered */}
-            <div className="flex justify-center pt-1.5">
-              <span className="w-24 h-[3px] bg-foreground/40 rounded-full" />
+            {/* Home indicator — wider iOS-17-style pill, centered above bottom edge */}
+            <div className="flex justify-center pt-1.5 pb-1">
+              <span className="w-[108px] h-[4px] bg-foreground/45 rounded-full" />
             </div>
           </div>
         </div>

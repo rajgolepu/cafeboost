@@ -130,17 +130,17 @@ export default function CustomerMenu() {
           />
         </div>
 
-        {/* Glidable Category Carousel */}
+        {/* Glidable Category Carousel — horizontal scroll, momentum + snap */}
         {items.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-3 mb-2 -mx-4 px-4 scrollbar-none snap-x snap-mandatory">
+          <div className="flex gap-2 overflow-x-auto pb-3 mb-2 -mx-4 px-4 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {cats.map(c => (
-              <button 
-                key={c} 
-                type="button" 
+              <button
+                key={c}
+                type="button"
                 onClick={() => setActiveCat(c)}
                 className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-spring snap-start ${
-                  activeCat === c 
-                    ? "bg-accent text-accent-foreground shadow-glow border border-accent/10" 
+                  activeCat === c
+                    ? "bg-accent text-accent-foreground shadow-glow border border-accent/10"
                     : "bg-card border border-border/80 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                 }`}
               >

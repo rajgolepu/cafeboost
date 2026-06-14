@@ -1,13 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
-import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
 import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { NoCafeSelected } from "@/components/NoCafeSelected";
-import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Award, QrCode, ArrowRight } from "lucide-react";
+import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -108,69 +107,6 @@ export default function CustomerHome() {
           </p>
         </div>
 
-        {/* Apple Wallet Style Virtual Cafe Pass */}
-        {user && loyalty ? (
-          <SurfaceCard 
-            glow
-            glowColor="rgba(249, 115, 22, 0.12)"
-            className="p-5 text-white bg-gradient-accent border-0 relative overflow-hidden flex flex-col justify-between h-44 rounded-2xl shadow-glow"
-          >
-            {/* Design accents */}
-            <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/5 rounded-full border border-white/10" />
-            <div className="absolute right-12 bottom-6 w-20 h-20 bg-white/5 rounded-full border border-white/10" />
-
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-white" />
-                <span className="text-[10px] font-black tracking-widest uppercase text-white/90">
-                  {cafe.name} Rewards
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-2.5">
-              <p className="text-[9px] font-black uppercase text-white/70 tracking-wider">Loyalty Balance</p>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-mono-numbers text-4xl font-extrabold tracking-tighter">
-                  <AnimatedCounter value={loyalty.loyalty_points} />
-                </span>
-                <span className="text-xs font-black uppercase tracking-wider text-white/90">points</span>
-              </div>
-            </div>
-
-            <div className="flex items-end justify-between border-t border-white/15 pt-3.5 mt-2">
-              <div className="flex items-center gap-5">
-                <div className="w-full text-right">
-                  <p className="text-[8px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
-                  <p className="font-mono-numbers text-sm font-extrabold mt-0.5">
-                    {loyalty.total_visits}
-                  </p>
-                </div>
-              </div>
-              <Link to="/app/rewards">
-                <Button size="sm" className="bg-white text-accent hover:bg-white/95 rounded-xl h-7 px-3 text-[10px] font-black tracking-wider uppercase flex items-center gap-1 shadow-soft">
-                  <QrCode className="w-3 h-3" /> Scan Pass
-                </Button>
-              </Link>
-            </div>
-          </SurfaceCard>
-        ) : !user && (
-          <SurfaceCard elevation="interactive" className="p-4 flex items-center justify-between border-border/80" onClick={() => navigate("/auth?mode=signin&returnTo=/app")}>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
-                <Gift className="w-5 h-5 text-accent" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-black text-foreground">Collect Cafe Rewards</p>
-                <p className="text-[10px] text-muted-foreground font-medium mt-0.5">Sign in to earn points on every purchase</p>
-              </div>
-            </div>
-            <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground p-0">
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </SurfaceCard>
-        )}
-
         {/* Quick Action Navigation Grid — unified editorial style */}
         <div className="grid grid-cols-2 gap-3">
           {[
@@ -193,7 +129,7 @@ export default function CustomerHome() {
           ))}
         </div>
 
-        {/* Popular Featured Items */}
+        {/* Popular Featured Items — horizontal scroll, compact cards */}
         {featured.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
@@ -204,11 +140,12 @@ export default function CustomerHome() {
                 View All
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Horizontal scroll: smaller footprint, no 2-col grid taking full width */}
+            <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-4 px-4 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {featured.map(f => {
                 const inCart = cart.find(c => c.id === f.id);
                 return (
-                  <SurfaceCard key={f.id} className="p-3.5 flex flex-col justify-between h-48 border-border/60">
+                  <SurfaceCard key={f.id} className="p-3 flex flex-col justify-between h-36 w-40 shrink-0 snap-start border-border/60">
                     <div className="min-w-0">
                       <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
                         {f.category}
