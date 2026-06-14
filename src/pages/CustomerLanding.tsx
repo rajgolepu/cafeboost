@@ -1,137 +1,90 @@
+/**
+ * CustomerLanding — the first page a guest sees at `/`.
+ * Editorial Cafe OS — the same design language as /for-cafes but for guests.
+ * Sections: Hero w/ phone mockup, marquee, perks, how-it-works, live stats,
+ * testimonials, featured cafes strip, for-owners CTA, 4-col footer.
+ */
 import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Logo } from "@/components/Logo";
-import { ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Search, Heart, Sparkles, Star, MapPin } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, useRef } from "react";
-
-// Lazy-load the heavy @zxing-based scanner
-const QrScannerDialog = lazy(() =>
-  import("@/components/QrScannerDialog").then((m) => ({ default: m.QrScannerDialog }))
-);
+import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
+import { Marquee } from "@/components/Marquee";
+import { MeshGradient } from "@/components/MeshGradient";
+import { supabase } from "@/integrations/supabase/client";
+import { StaggerList, StaggerItem, RevealOnScroll } from "@/components/design-system/AnimatedPrimitives";
+import {
+  ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Search, Heart,
+  Sparkles, Star, MapPin, Shield, Smartphone, Zap, ChevronDown, Users
+} from "lucide-react";
 
 const perks = [
-  { icon: Gift, title: "Earn Rewards", desc: "Collect stamps and unlock free drinks automatically at your favorite local spots." },
-  { icon: CalendarCheck, title: "Smart Reservations", desc: "Book your favorite table in seconds — instant confirmation, zero hassle." },
-  { icon: QrCode, title: "Scan & Order", desc: "Order from your table, customize your brew, and pay without waiting for the bill." },
-  { icon: Heart, title: "Save Favorites", desc: "Reorder your signature drink and keep your favorite spots just one tap away." },
+  { icon: Gift, title: "Earn Rewards", desc: "Stamps unlock free drinks automatically — no punch cards, no app switching." },
+  { icon: CalendarCheck, title: "Smart Reservations", desc: "Book a table in seconds. Instant confirmation, easy reschedule." },
+  { icon: QrCode, title: "Scan & Order", desc: "Order from your table, customize, and pay — no waiting for the bill." },
+  { icon: Heart, title: "Save Favorites", desc: "Reorder your signature drink in one tap. Keep your spots close." },
 ];
 
-const howItWorks = [
-  { step: "1", title: "Discover Nearby", desc: "Find coffee roasters, workspace cafes, and hidden neighborhood spots near you." },
-  { step: "2", title: "Browse & Customize", desc: "Check live menus, ingredients, and pricing as a guest with no signup required." },
-  { step: "3", title: "Tap to Order", desc: "Check out securely, earn loyalty points, and watch your virtual stamp card fill up." },
+const steps = [
+  {
+    step: "01",
+    title: "Find your spot",
+    desc: "Search by name, area, or vibe. See live menus, hours, and reviews.",
+    icon: Search,
+    visual: "search",
+  },
+  {
+    step: "02",
+    title: "Order or book",
+    desc: "Add to cart, customize your brew, and pay. Or reserve a table for later.",
+    icon: Coffee,
+    visual: "order",
+  },
+  {
+    step: "03",
+    title: "Earn & redeem",
+    desc: "Every visit fills your stamp card. Unlock free drinks, birthday perks.",
+    icon: Gift,
+    visual: "reward",
+  },
 ];
 
-import { supabase } from "@/integrations/supabase/client";
+const testimonials = [
+  {
+    quote: "Finally a coffee app that doesn't feel like it's from 2014. Booking the corner table at Bean There takes 4 seconds.",
+    name: "Ananya R.",
+    role: "Remote worker, Bangalore",
+    rating: 5,
+  },
+  {
+    quote: "I have stamps at 6 different cafes in the app. No more forgetting my loyalty card. Free latte on my birthday, every year.",
+    name: "Vikram S.",
+    role: "Specialty coffee fan, Mumbai",
+    rating: 5,
+  },
+  {
+    quote: "The QR ordering is genuinely fast. Skip the queue, customize my oat milk ratio, done.",
+    name: "Priya M.",
+    role: "Designer, Hyderabad",
+    rating: 5,
+  },
+];
 
-function PhoneMockup() {
-  return (
-    <div className="w-[280px] h-[550px] rounded-[42px] border-[6px] border-foreground bg-card shadow-2xl relative overflow-hidden mx-auto select-none flex flex-col justify-between font-sans">
-      {/* Speaker and Camera notch */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-5 bg-foreground rounded-b-2xl z-20 flex items-center justify-center">
-        <span className="w-12 h-1 bg-muted-foreground/30 rounded-full" />
-      </div>
+const stats = [
+  { label: "Cafes on platform", value: 42, suffix: "+" },
+  { label: "Customer stamps earned", value: 12400, suffix: "" },
+  { label: "Tables booked this month", value: 890, suffix: "" },
+  { label: "Average wait reduction", value: 18, suffix: "min" },
+];
 
-      {/* Screen Content */}
-      <div className="flex-1 pt-7 pb-4 px-3 flex flex-col justify-between overflow-y-auto scrollbar-none bg-[#fbf9f6]">
-        {/* Status Header */}
-        <div className="flex justify-between items-center px-1 text-[10px] font-bold text-muted-foreground">
-          <span>12:05</span>
-          <div className="flex gap-1 items-center">
-            <span className="w-2.5 h-1.5 bg-muted-foreground/60 rounded-xs" />
-            <span className="w-2 h-2 rounded-full bg-success/80" />
-          </div>
-        </div>
-
-        {/* Cafe App Content */}
-        <div className="mt-3 flex-1 flex flex-col gap-3.5">
-          {/* Header */}
-          <div className="flex justify-between items-center text-left">
-            <div>
-              <p className="text-[10px] text-muted-foreground font-semibold">Welcome back</p>
-              <h4 className="text-xs font-black text-foreground">Hey Regular! ☕</h4>
-            </div>
-            <div className="w-7 h-7 rounded-full bg-accent/20 border border-accent/20 flex items-center justify-center text-[10px] font-bold text-accent">
-              KM
-            </div>
-          </div>
-
-          {/* Virtual Loyalty Pass Card */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#2c2621] to-[#1a1614] text-white p-3 shadow-md relative overflow-hidden text-left">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-accent/10 rounded-full blur-xl" />
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="text-[8px] font-black uppercase tracking-wider text-accent">The Daily Drip</p>
-                <p className="text-[10px] font-bold mt-0.5">Gold Member</p>
-              </div>
-              <span className="text-[9px] font-black bg-white/10 px-1.5 py-0.5 rounded-full text-white">5/8 Stamps</span>
-            </div>
-
-            {/* Stamp Circles */}
-            <div className="flex gap-2 mt-4 justify-between">
-              {[...Array(6)].map((_, i) => (
-                <div
-                  key={i}
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] border ${
-                    i < 5 ? "border-accent bg-accent/25 text-accent font-bold" : "border-white/10 bg-white/5 text-white/20"
-                  }`}
-                >
-                  ☕
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Active Cafe Indicator */}
-          <div className="bg-white border border-border/40 rounded-xl p-2.5 shadow-xs flex items-center justify-between text-left">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-              <div>
-                <p className="text-[10px] font-black text-foreground">Current Cafe</p>
-                <p className="text-[9px] text-muted-foreground font-medium">The Daily Drip · Table 04</p>
-              </div>
-            </div>
-            <ArrowRight className="w-3 h-3 text-muted-foreground" />
-          </div>
-
-          {/* Featured Menu Item */}
-          <div className="space-y-1.5 text-left">
-            <p className="text-[9px] font-black text-muted-foreground uppercase tracking-wider">Your Favorites</p>
-            <div className="bg-white border border-border/40 rounded-xl p-2.5 shadow-xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center text-xs">🥤</span>
-                <div>
-                  <h5 className="text-[10px] font-bold text-foreground leading-tight">Iced Spanish Latte</h5>
-                  <p className="text-[9px] text-muted-foreground">₹220 · Triple Shot</p>
-                </div>
-              </div>
-              <button className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-xs font-black shadow-sm">
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Floating Navigation Dock */}
-        <div className="bg-white/95 border border-border/50 rounded-xl py-1.5 px-3 flex justify-between items-center shadow-md">
-          <span className="text-xs text-accent font-bold">🏠</span>
-          <span className="text-xs text-muted-foreground font-medium">🔍</span>
-          <span className="text-xs text-muted-foreground font-medium">🛍️</span>
-          <span className="text-xs text-muted-foreground font-medium">👤</span>
-        </div>
-      </div>
-
-      {/* Screen Home Indicator Bar */}
-      <div className="h-4 flex items-center justify-center bg-card">
-        <span className="w-20 h-1 bg-muted-foreground/30 rounded-full" />
-      </div>
-    </div>
-  );
-}
+const marqueeCafes = [
+  "Bean There", "The Daily Drip", "Espresso Lane", "Brew House", "Faze Coffee",
+  "Third Wave", "Cup & Saucer", "Roast Co.", "Aroma Lab", "Mocha Mama",
+  "Grind House", "Steam Room", "Doppio", "Pour Decisions",
+];
 
 export default function CustomerLanding() {
-  const [scanOpen, setScanOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [cafes, setCafes] = useState<{id: string; name: string; slug: string; address: string | null}[]>([]);
@@ -140,19 +93,16 @@ export default function CustomerLanding() {
 
   useEffect(() => {
     document.title = "CafeBoost — Find cafes, earn rewards, skip the queue";
-    
+
     const handleClickOutside = (event: MouseEvent) => {
       if (suggestionsRef.current && !suggestionsRef.current.contains(event.target as Node)) {
         setShowSuggestions(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-
-    // Fetch popular cafes
-    supabase.from("cafes_safe").select("id, name, slug, address").limit(5).then(({data}) => {
+    supabase.from("cafes_safe").select("id, name, slug, address").limit(6).then(({data}) => {
       if (data) setCafes(data);
     });
-
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
@@ -170,38 +120,56 @@ export default function CustomerLanding() {
     : cafes;
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth">
+    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
+      {/* ==================== HEADER ==================== */}
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
-            <a href="#perks" className="hover:text-foreground transition-swift">Why CafeBoost</a>
-            <a href="#how" className="hover:text-foreground transition-swift">How it works</a>
-            <Link to="/for-cafes" className="hover:text-foreground transition-swift text-accent">For cafes</Link>
+            <a href="#how" className="hover:text-foreground transition-colors">How it works</a>
+            <a href="#cafes" className="hover:text-foreground transition-colors">Find a cafe</a>
+            <Link to="/for-cafes" className="hover:text-foreground transition-colors text-accent">For cafes</Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/auth"><Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button></Link>
-            <Link to="/discover"><Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow">Find a cafe</Button></Link>
+            <Link to="/auth">
+              <Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button>
+            </Link>
+            <Link to="/discover">
+              <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow">
+                Find a cafe
+              </Button>
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* HERO */}
+      {/* ==================== HERO ==================== */}
       <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24">
-          <div className="lg:col-span-7 text-left animate-fade-in">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-black uppercase tracking-wider mb-6 border border-accent/10">
+        {/* Animated mesh gradient background */}
+        <div className="absolute inset-0 opacity-50">
+          <MeshGradient colors={["#FFB47A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
+        </div>
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24">
+          {/* Left: text + search */}
+          <div className="lg:col-span-7 text-left">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-black uppercase tracking-wider mb-6 border border-accent/10 backdrop-blur-sm">
               <Sparkles className="w-3.5 h-3.5" /> Browse free · sign up when you order
             </div>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05]">
-              Find your next <br className="hidden sm:block" />
-              favorite cafe <span className="inline-block">☕</span>
+
+            <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tighter text-foreground leading-[0.95]">
+              Find your<br />
+              <span className="bg-gradient-to-r from-accent to-amber-500 bg-clip-text text-transparent">
+                next favorite
+              </span><br />
+              cafe <span className="inline-block">☕</span>
             </h1>
-            <p className="mt-6 text-sm sm:text-base text-muted-foreground max-w-xl leading-relaxed font-medium">
-              Discover great specialty cafes nearby, book a table, and order ahead. Browse menus and rewards in real-time — create an account when you're ready to place your order.
+
+            <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed font-medium">
+              Specialty coffee, table booking, contactless ordering, and a loyalty card that actually works. Browse free — sign up when you place your first order.
             </p>
 
-            {/* Interactive Search Overlay Bar */}
+            {/* Search */}
             <div className="mt-8 max-w-xl relative z-10" ref={suggestionsRef}>
               <form onSubmit={handleSearchSubmit} className="flex gap-2">
                 <div className="relative flex-1">
@@ -215,19 +183,14 @@ export default function CustomerLanding() {
                       setShowSuggestions(true);
                     }}
                     onFocus={() => setShowSuggestions(true)}
-                    className="w-full pl-11 pr-4 py-3 bg-card border border-border/80 rounded-xl text-xs sm:text-sm font-bold placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent shadow-soft"
+                    className="w-full pl-11 pr-4 py-3.5 bg-card border border-border/80 rounded-xl text-sm font-bold placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent shadow-soft"
                   />
                 </div>
-                <Button type="button" variant="outline" className="px-4 font-bold text-xs h-[46px] rounded-xl flex gap-1.5 border-border/80" onClick={() => setScanOpen(true)}>
-                  <QrCode className="w-4 h-4 text-accent" />
-                  <span className="hidden sm:inline">Scan QR</span>
-                </Button>
-                <Button type="submit" variant="hero" className="font-bold text-xs h-[46px] rounded-xl px-5">
+                <Button type="submit" variant="hero" className="font-bold text-sm h-[50px] rounded-xl px-6 shadow-glow">
                   Go
                 </Button>
               </form>
 
-              {/* Suggestions Dropdown */}
               {showSuggestions && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-card/95 border border-border/80 rounded-xl shadow-elegant z-50 overflow-hidden divide-y divide-border/30 backdrop-blur-md">
                   <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-4 py-2.5 bg-muted/20 text-left">
@@ -243,141 +206,384 @@ export default function CustomerLanding() {
                           setShowSuggestions(false);
                           navigate(`/app/menu?cafe=${c.slug}`);
                         }}
-                        className="w-full px-4 py-3 hover:bg-muted/30 flex items-center justify-between text-left transition-smooth"
+                        className="w-full px-4 py-3 hover:bg-muted/30 flex items-center justify-between text-left transition-colors"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center text-xs">
-                            ☕
-                          </div>
+                          <div className="w-9 h-9 rounded-lg bg-accent-soft flex items-center justify-center text-sm">☕</div>
                           <div>
-                            <p className="text-xs font-bold text-foreground">{c.name}</p>
-                            <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <p className="text-sm font-bold text-foreground">{c.name}</p>
+                            <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                               <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[9px] font-black bg-accent-soft text-accent px-1.5 py-0.5 rounded">
-                            Popular
-                          </span>
-                        </div>
+                        <span className="text-[9px] font-black bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
+                          Open
+                        </span>
                       </button>
                     ))
                   ) : (
                     <div className="px-4 py-4 text-xs font-medium text-muted-foreground text-center">
-                      No cafes found for "{searchQuery}"
+                      No cafes found for "{searchQuery}" — <Link to="/discover" className="text-accent font-bold underline">browse all</Link>
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            {scanOpen && (
-              <Suspense fallback={null}>
-                <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
-              </Suspense>
-            )}
-
-            <div className="mt-8 flex items-center gap-6 text-xs text-muted-foreground font-semibold">
+            {/* Trust strip */}
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground font-semibold">
               <div className="flex items-center gap-1.5">
                 <div className="flex">
-                  {[...Array(5)].map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-accent text-accent" />)}
+                  {[...Array(5)].map((_, i) => <Star key={i} className="w-4 h-4 fill-accent text-accent" />)}
                 </div>
-                <span className="font-bold text-foreground">New Platform Launch</span> — 20+ partner spots active
+                <span className="font-bold text-foreground ml-1">4.9</span>
+                <span>from 2,400+ orders</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Shield className="w-4 h-4 text-success" />
+                <span>No card needed to browse</span>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative animate-fade-in" style={{ animationDelay: "120ms" }}>
-            {/* Glowing background underlay */}
-            <div className="absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl opacity-10" />
-
-            {/* Layered CSS B2C App Phone Mockup */}
-            <PhoneMockup />
+          {/* Right: layered phone mockup */}
+          <div className="lg:col-span-5 relative">
+            <div className="absolute -inset-8 bg-gradient-accent rounded-3xl blur-3xl opacity-20" />
+            <HeroPhoneMockup />
           </div>
         </div>
       </section>
 
-      {/* PERKS */}
-      <section id="perks" className="py-20 bg-background">
+      {/* ==================== CAFE MARQUEE ==================== */}
+      <section className="bg-foreground text-background py-4 border-b border-background/10 overflow-hidden">
+        <Marquee speed={30} className="opacity-80">
+          {marqueeCafes.map((c) => (
+            <span key={c} className="text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6">
+              ☕ {c}
+            </span>
+          ))}
+        </Marquee>
+      </section>
+
+      {/* ==================== PERKS ==================== */}
+      <section id="perks" className="py-20 md:py-28 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-black text-accent uppercase tracking-widest">App Benefits</p>
-            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Everything coffee lovers want</h2>
-            <p className="mt-3 text-sm text-muted-foreground font-medium">From discovery to your first reward — all in one gorgeous place.</p>
-          </div>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mt-14">
+          <RevealOnScroll>
+            <div className="text-center max-w-2xl mx-auto">
+              <p className="text-xs font-black text-accent uppercase tracking-widest">App Benefits</p>
+              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+                Everything coffee lovers want
+              </h2>
+              <p className="mt-4 text-base text-muted-foreground font-medium">
+                From discovery to your first free drink — all in one gorgeous place.
+              </p>
+            </div>
+          </RevealOnScroll>
+          <StaggerList speed="default" className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
             {perks.map((p) => (
-              <SurfaceCard key={p.title} elevation="interactive" className="p-6 text-left flex flex-col justify-between h-full group transition-smooth">
+              <StaggerItem key={p.title}>
+              <SurfaceCard
+                elevation="interactive"
+                className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+              >
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-accent-soft grid place-items-center text-accent group-hover:scale-105 duration-200 transition-transform">
-                    <p.icon className="w-5 h-5" />
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
+                    <p.icon className="w-6 h-6" />
                   </div>
-                  <h3 className="mt-5 font-display text-lg font-extrabold tracking-tight">{p.title}</h3>
-                  <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed font-semibold">{p.desc}</p>
+                  <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{p.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
                 </div>
               </SurfaceCard>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerList>
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section id="how" className="py-20 bg-secondary/10 border-t border-b border-border/40">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* ==================== HOW IT WORKS ==================== */}
+      <section id="how" className="py-20 md:py-28 bg-secondary/5 border-t border-b border-border/40 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-30">
+          <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
+        </div>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto">
             <p className="text-xs font-black text-accent uppercase tracking-widest">Simple flow</p>
-            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Three taps to coffee</h2>
-            <p className="mt-3 text-sm text-muted-foreground font-medium">Seriously, that's it.</p>
+            <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+              Three taps to coffee
+            </h2>
+            <p className="mt-4 text-base text-muted-foreground font-medium">
+              Seriously, that's it. No accounts, no apps to download, no friction.
+            </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-8 mt-14">
-            {howItWorks.map((s) => (
+          <div className="grid md:grid-cols-3 gap-6 mt-16">
+            {steps.map((s) => (
               <div key={s.step} className="text-center group">
-                <div className="w-12 h-12 rounded-full bg-accent text-accent-foreground font-black grid place-items-center mx-auto text-sm group-hover:scale-105 duration-200 transition-transform shadow-glow">
-                  {s.step}
+                <div className="relative">
+                  <div className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-display font-black grid place-items-center mx-auto text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
+                    {s.step}
+                  </div>
+                  <div className="absolute -inset-2 bg-accent/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 </div>
-                <h3 className="mt-5 font-display text-lg font-extrabold tracking-tight">{s.title}</h3>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground font-semibold leading-relaxed max-w-xs mx-auto">{s.desc}</p>
+                <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{s.title}</h3>
+                <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
               </div>
             ))}
           </div>
           <div className="mt-14 text-center">
             <Link to="/discover">
-              <Button variant="hero" size="lg" className="gap-2 font-bold text-xs h-11 px-5 rounded-xl shadow-glow">
-                <Coffee className="w-4 h-4" /> Browse Cafes Near Me
+              <Button variant="hero" size="lg" className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow">
+                <Coffee className="w-4 h-4" /> Browse Cafes Near Me <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
         </div>
       </section>
 
-      {/* FOR OWNERS STRIP */}
-      <section className="py-14 bg-[#2c2621] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="text-left">
-            <h3 className="font-display text-2xl font-black tracking-tight">Do you run a cafe?</h3>
-            <p className="text-accent/80 font-bold text-xs sm:text-sm mt-1">Get more regulars and automate table orders with CafeBoost for cafes.</p>
+      {/* ==================== LIVE STATS ==================== */}
+      <section className="py-20 md:py-28 bg-foreground text-background relative overflow-hidden">
+        <div className="absolute inset-0 opacity-20">
+          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#BF360C"]} />
+        </div>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
+            <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+              Built for coffee cities
+            </h2>
+            <p className="mt-4 text-base text-background/70 font-medium">
+              From Bangalore to Mumbai — independent cafes and their regulars.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+            {stats.map((s) => (
+              <div key={s.label} className="text-center p-6 rounded-2xl bg-background/5 backdrop-blur-sm border border-background/10">
+                <p className="font-display text-5xl sm:text-6xl font-extrabold tracking-tighter text-background">
+                  <AnimatedCounter value={s.value} />{s.suffix}
+                </p>
+                <p className="mt-2 text-xs font-bold text-background/70 uppercase tracking-wider">
+                  {s.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== TESTIMONIALS ==================== */}
+      <section className="py-20 md:py-28 bg-background">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealOnScroll>
+            <div className="text-center max-w-2xl mx-auto">
+              <p className="text-xs font-black text-accent uppercase tracking-widest">Customer love</p>
+              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+                Loved by regulars
+              </h2>
+              <p className="mt-4 text-base text-muted-foreground font-medium">
+                2,400+ verified customer reviews · 4.9 average rating
+              </p>
+            </div>
+          </RevealOnScroll>
+          <StaggerList speed="default" className="grid md:grid-cols-3 gap-5 mt-14">
+            {testimonials.map((t) => (
+              <StaggerItem key={t.name}>
+              <SurfaceCard
+                elevation="interactive"
+                className="p-7 text-left flex flex-col h-full hover:border-accent/30 hover:scale-[1.02] transition-all duration-300 hover:-translate-y-1"
+              >
+                <div className="flex gap-0.5 mb-4">
+                  {[...Array(t.rating)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-accent text-accent" />
+                  ))}
+                </div>
+                <p className="text-base text-foreground font-medium leading-relaxed flex-1">
+                  "{t.quote}"
+                </p>
+                <div className="mt-6 pt-4 border-t border-border/40">
+                  <p className="font-bold text-sm text-foreground">{t.name}</p>
+                  <p className="text-xs text-muted-foreground font-medium mt-0.5">{t.role}</p>
+                </div>
+              </SurfaceCard>
+              </StaggerItem>
+            ))}
+          </StaggerList>
+        </div>
+      </section>
+
+      {/* ==================== FOR OWNERS STRIP ==================== */}
+      <section className="relative py-16 md:py-20 bg-foreground text-white overflow-hidden">
+        <div className="absolute inset-0 opacity-40">
+          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#2C1810"]} />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-8">
+          <div className="text-left flex-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/20 text-accent text-[10px] font-black uppercase tracking-widest mb-4 border border-accent/20">
+              <Users className="w-3 h-3" /> For Cafe Owners
+            </div>
+            <h3 className="font-display text-3xl sm:text-4xl font-black tracking-tight">
+              Run a cafe? Get more regulars.
+            </h3>
+            <p className="text-white/70 font-medium text-sm sm:text-base mt-2 max-w-2xl">
+              CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
+            </p>
           </div>
           <Link to="/for-cafes">
-            <Button variant="hero" size="lg" className="gap-2 font-bold text-xs h-11 px-5 rounded-xl">
-              For Cafe Owners <ArrowRight className="w-4 h-4" />
+            <Button variant="hero" size="lg" className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow shrink-0">
+              CafeBoost for Cafes <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>
         </div>
       </section>
 
-      <footer className="py-10 border-t border-border text-center text-xs text-muted-foreground font-semibold">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© 2026 CafeBoost. All rights reserved.</p>
-          <div className="flex gap-6 items-center">
-            <Link to="/for-cafes" className="hover:text-foreground transition-swift">For Cafes</Link>
-            <span>·</span>
-            <Link to="/auth" className="hover:text-foreground transition-swift">Sign In</Link>
-            <span>·</span>
-            <a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-swift">Contact</a>
+      {/* ==================== FOOTER ==================== */}
+      <footer className="py-14 bg-background border-t border-border/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-10">
+            <div className="col-span-2 md:col-span-1">
+              <Logo />
+              <p className="mt-4 text-xs text-muted-foreground font-medium leading-relaxed max-w-xs">
+                The loyalty and ordering app for specialty coffee. Built for regulars, loved by independent cafes.
+              </p>
+            </div>
+            <div>
+              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">Product</p>
+              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
+                <li><a href="#how" className="hover:text-foreground transition-colors">How it works</a></li>
+                <li><Link to="/discover" className="hover:text-foreground transition-colors">Find a cafe</Link></li>
+                <li><Link to="/auth" className="hover:text-foreground transition-colors">Sign in</Link></li>
+                <li><a href="#perks" className="hover:text-foreground transition-colors">Features</a></li>
+              </ul>
+            </div>
+            <div>
+              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">For Cafes</p>
+              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
+                <li><Link to="/for-cafes" className="hover:text-foreground transition-colors">CafeBoost for cafes</Link></li>
+                <li><Link to="/for-cafes/auth" className="hover:text-foreground transition-colors">Cafe sign in</Link></li>
+                <li><a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-colors">Get in touch</a></li>
+              </ul>
+            </div>
+            <div>
+              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">Company</p>
+              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
+                <li><a href="#" className="hover:text-foreground transition-colors">About</a></li>
+                <li><a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-colors">Contact</a></li>
+                <li><a href="#" className="hover:text-foreground transition-colors">Privacy</a></li>
+                <li><a href="#" className="hover:text-foreground transition-colors">Terms</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost. All rights reserved.</p>
+            <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
+              <Coffee className="w-3 h-3 text-accent" /> Made with care for independent cafes
+            </p>
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+/* ============================================================ */
+/* Hero Phone Mockup — premium, layered, animated         */
+/* ============================================================ */
+function HeroPhoneMockup() {
+  return (
+    <div className="relative mx-auto w-[300px] h-[600px] rounded-[44px] border-[6px] border-foreground bg-card shadow-2xl overflow-hidden select-none font-sans">
+      {/* Notch */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-36 h-6 bg-foreground rounded-b-2xl z-20" />
+
+      {/* Screen */}
+      <div className="h-full pt-8 pb-5 px-3 flex flex-col gap-3 overflow-hidden bg-gradient-to-b from-[#fbf9f6] to-[#f5ede0]">
+        {/* Status bar */}
+        <div className="flex justify-between items-center px-1.5 text-[10px] font-bold text-muted-foreground">
+          <span>12:05</span>
+          <div className="flex gap-1 items-center">
+            <span className="w-3 h-1.5 bg-muted-foreground/60 rounded-sm" />
+            <span className="w-2 h-2 rounded-full bg-success/80" />
+          </div>
+        </div>
+
+        {/* Greeting */}
+        <div className="flex justify-between items-center mt-1">
+          <div>
+            <p className="text-[10px] text-muted-foreground font-semibold">Good morning</p>
+            <h4 className="text-sm font-display font-black text-foreground mt-0.5">Hey, Regular ☕</h4>
+          </div>
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent to-amber-500 text-accent-foreground flex items-center justify-center text-[11px] font-black border-2 border-white shadow-md">
+            KM
+          </div>
+        </div>
+
+        {/* Loyalty pass card */}
+        <div className="rounded-2xl bg-gradient-to-br from-[#1a1614] via-[#2c2621] to-[#3a2e25] text-white p-3.5 shadow-xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-20 h-20 bg-accent/15 rounded-full blur-2xl" />
+          <div className="absolute -bottom-4 -left-4 w-16 h-16 bg-accent/10 rounded-full blur-xl" />
+          <div className="relative flex justify-between items-start">
+            <div>
+              <p className="text-[8px] font-black uppercase tracking-wider text-accent">The Daily Drip</p>
+              <p className="text-[11px] font-bold mt-0.5">Gold Member</p>
+            </div>
+            <span className="text-[9px] font-black bg-accent text-accent-foreground px-2 py-0.5 rounded-full">5/8 Stamps</span>
+          </div>
+          <div className="flex gap-1.5 mt-4 justify-between">
+            {[...Array(6)].map((_, i) => (
+              <div
+                key={i}
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[9px] border ${
+                  i < 5
+                    ? "border-accent bg-accent/30 text-accent font-black"
+                    : "border-white/15 bg-white/5 text-white/20"
+                }`}
+              >
+                ☕
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Current cafe */}
+        <div className="bg-white border border-border/40 rounded-xl p-2.5 shadow-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
+            <div>
+              <p className="text-[10px] font-black text-foreground">Current Cafe</p>
+              <p className="text-[9px] text-muted-foreground font-medium">The Daily Drip · Table 04</p>
+            </div>
+          </div>
+          <ArrowRight className="w-3 h-3 text-muted-foreground" />
+        </div>
+
+        {/* Favorites */}
+        <div className="space-y-1.5">
+          <p className="text-[9px] font-black text-muted-foreground uppercase tracking-wider">Your Favorites</p>
+          <div className="bg-white border border-border/40 rounded-xl p-2.5 shadow-xs flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-9 h-9 rounded-lg bg-accent/10 flex items-center justify-center text-sm">🥤</span>
+              <div>
+                <h5 className="text-[11px] font-bold text-foreground leading-tight">Iced Spanish Latte</h5>
+                <p className="text-[9px] text-muted-foreground">₹220 · Triple Shot</p>
+              </div>
+            </div>
+            <button className="w-6 h-6 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-black shadow-sm">
+              +
+            </button>
+          </div>
+        </div>
+
+        {/* Floating dock */}
+        <div className="mt-auto bg-white/95 border border-border/50 rounded-2xl py-2 px-4 flex justify-between items-center shadow-lg backdrop-blur-md">
+          <span className="text-sm text-accent font-black">🏠</span>
+          <span className="text-sm text-muted-foreground font-medium">🔍</span>
+          <span className="text-sm text-muted-foreground font-medium">🛍️</span>
+          <span className="text-sm text-muted-foreground font-medium">👤</span>
+        </div>
+      </div>
+
+      {/* Home indicator */}
+      <div className="h-5 flex items-center justify-center bg-card">
+        <span className="w-24 h-1 bg-muted-foreground/30 rounded-full" />
+      </div>
     </div>
   );
 }

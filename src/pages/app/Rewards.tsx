@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Gift, Loader2, CheckCircle2, Clock, History } from "lucide-react";
+import { Gift, CheckCircle2, Clock, History } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,24 +57,27 @@ export default function CustomerRewards() {
     load();
   };
 
-  if (loading) return <CustomerLayout title="Rewards"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div></CustomerLayout>;
+  if (loading) return <>
+<PageHeader title="Rewards" /><PageSkeleton variant="list" rows={3} /></>;
 
   // Guest: show prompt to sign in
   if (!user) {
     return (
-      <CustomerLayout title="Rewards">
+      <>
+<PageHeader title="Rewards" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
           <p className="font-display text-xl font-bold">Sign in to view rewards</p>
           <p className="text-sm text-muted-foreground mt-2 mb-6">Earn points and redeem free items.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/rewards")}>Sign in</Button>
         </div>
-      </CustomerLayout>
+      </>
     );
   }
 
   return (
-    <CustomerLayout title="Rewards" subtitle={`You have ${points} points`}>
+    <>
+<PageHeader title="Rewards" subtitle={`You have ${points} points`} />
       {rewards.length === 0 ? (
         <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No rewards available</p></Card>
       ) : (
@@ -171,6 +175,6 @@ export default function CustomerRewards() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </CustomerLayout>
+    </>
   );
 }

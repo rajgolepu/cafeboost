@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Calendar, MapPin, Users, Clock, CalendarCheck, ShoppingBag } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { Calendar, MapPin, Users, Clock, CalendarCheck, ShoppingBag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -54,14 +55,15 @@ export default function CustomerBookings() {
   // Guest: show prompt to sign in
   if (!user) {
     return (
-      <CustomerLayout title="My Bookings" subtitle="Manage your table reservations">
+      <>
+<PageHeader title="My Bookings" subtitle="Manage your table reservations" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <CalendarCheck className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
           <h3 className="text-xl font-display font-bold">Sign in to view bookings</h3>
           <p className="text-muted-foreground mt-2 mb-6">Book tables and manage your reservations.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/bookings")}>Sign in</Button>
         </div>
-      </CustomerLayout>
+      </>
     );
   }
 
@@ -76,11 +78,10 @@ export default function CustomerBookings() {
   };
 
   return (
-    <CustomerLayout title="My Bookings" subtitle="Manage your table reservations">
+    <>
+<PageHeader title="My Bookings" subtitle="Manage your table reservations" />
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-        </div>
+        <PageSkeleton variant="list" rows={3} />
       ) : bookings.length === 0 ? (
         <Card className="p-12 text-center">
           <CalendarCheck className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
@@ -138,6 +139,6 @@ export default function CustomerBookings() {
           ))}
         </div>
       )}
-    </CustomerLayout>
+    </>
   );
 }

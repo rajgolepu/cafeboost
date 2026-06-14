@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/PageHeader";
+import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Loader2, CalendarCheck, AlertCircle, Users, Minus, Plus } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -124,8 +124,9 @@ export default function CustomerBook() {
 
   if (done) {
     return (
-      <CustomerLayout title="Book a Table" subtitle={cafe?.name}>
-        <Card className="p-8 text-center">
+      <>
+<PageHeader title="Book a Table" subtitle={cafe?.name} />
+        <SurfaceCard elevation="overlay" className="p-8 text-center">
           <CalendarCheck className="w-14 h-14 text-success mx-auto mb-4" />
           <p className="font-display text-2xl font-bold">Table Booked!</p>
           <p className="text-sm text-muted-foreground mt-2">
@@ -136,8 +137,8 @@ export default function CustomerBook() {
             <Button variant="outline" onClick={() => { setDone(false); setNotes(""); }}>Book another</Button>
             <Button variant="hero" onClick={() => navigate("/app/bookings")}>My Bookings</Button>
           </div>
-        </Card>
-      </CustomerLayout>
+        </SurfaceCard>
+      </>
     );
   }
 
@@ -145,8 +146,9 @@ export default function CustomerBook() {
   const cafeClosedToday = timeSlots.length === 0;
 
   return (
-    <CustomerLayout title="Book a Table" subtitle={cafe?.name}>
-      <Card className="p-5 sm:p-6">
+    <>
+<PageHeader title="Book a Table" subtitle={cafe?.name} />
+      <SurfaceCard elevation="raised" className="p-5 sm:p-6">
         <form onSubmit={submit} className="space-y-5">
           {/* Name & Phone */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -196,7 +198,7 @@ export default function CustomerBook() {
             <Label className="text-xs font-semibold">Party Size *</Label>
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => setPersons(Math.max(1, persons - 1))}
-                className="w-10 h-10 rounded-full bg-muted grid place-items-center hover:bg-muted/80 transition-colors">
+                className="w-11 h-11 rounded-full bg-muted grid place-items-center hover:bg-muted/80 active:scale-90 transition-transform transition-colors">
                 <Minus className="w-4 h-4" />
               </button>
               <div className="flex items-center gap-1.5">
@@ -204,7 +206,7 @@ export default function CustomerBook() {
                 <span className="text-lg font-bold w-6 text-center">{persons}</span>
               </div>
               <button type="button" onClick={() => setPersons(Math.min(20, persons + 1))}
-                className="w-10 h-10 rounded-full bg-muted grid place-items-center hover:bg-muted/80 transition-colors">
+                className="w-11 h-11 rounded-full bg-muted grid place-items-center hover:bg-muted/80 active:scale-90 transition-transform transition-colors">
                 <Plus className="w-4 h-4" />
               </button>
               <span className="text-xs text-muted-foreground ml-2">{persons === 1 ? "person" : "people"}</span>
@@ -240,7 +242,7 @@ export default function CustomerBook() {
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : "Book Table"}
           </Button>
         </form>
-      </Card>
-    </CustomerLayout>
+      </SurfaceCard>
+    </>
   );
 }

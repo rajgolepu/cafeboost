@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { Loader2, Printer, ArrowLeft, CheckCircle2, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -41,7 +42,7 @@ export default function CustomerInvoice() {
     })();
   }, [id]);
 
-  if (loading) return <div className="min-h-screen grid place-items-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+  if (loading) return <div className="min-h-screen grid place-items-center"><PageSkeleton variant="detail" /></div>;
   if (!order) return <div className="min-h-screen grid place-items-center text-muted-foreground">Invoice not found.</div>;
 
   if (order.payment_status !== "paid") {

@@ -25,6 +25,8 @@ export default defineConfig(() => ({
   server: {
     host: "::",
     port: 8080,
+    // Allow cloudflared tunnels + all subdomains (DNS rebinding protection)
+    allowedHosts: true,
     hmr: {
       overlay: false,
     },
