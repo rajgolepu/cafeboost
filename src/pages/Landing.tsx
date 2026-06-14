@@ -734,7 +734,7 @@ export default function Landing() {
                 <MagneticButton
                   strength={0.25}
                   data-cursor="Start now"
-                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-13 px-7 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
+                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
                 >
                   Start Free Trial
                   <ArrowRight className="w-4 h-4" />
