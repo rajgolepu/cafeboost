@@ -468,12 +468,9 @@ export default function CustomerLanding() {
               </Link>
             </div>
           </RevealOnScroll>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {(cafes.length > 0 ? cafes : [
-              { id: "demo-1", name: "Bean There", slug: "bean-there", address: "Indiranagar, Bangalore" },
-              { id: "demo-2", name: "The Daily Drip", slug: "the-daily-drip", address: "Koramangala, Bangalore" },
-              { id: "demo-3", name: "Espresso Lane", slug: "espresso-lane", address: "Bandra, Mumbai" },
-            ]).slice(0, 3).map((c, i) => (
+          {cafes.length > 0 ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {cafes.map((c, i) => (
               <FadeInOnView key={c.id} delay={i * 0.1} y={24}>
                 <SurfaceCard
                   elevation="interactive"
@@ -503,8 +500,13 @@ export default function CustomerLanding() {
                   </div>
                 </SurfaceCard>
               </FadeInOnView>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <p className="text-sm">No live cafes yet — check back soon!</p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -719,7 +721,7 @@ function HeroPhoneMockup() {
           <div className="relative flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5" />
-              <span className="text-[9.5px] font-extrabold tracking-[0.08em] uppercase">Bean There</span>
+              <span className="text-[9.5px] font-extrabold tracking-[0.08em] uppercase">CafeBoost</span>
             </div>
             <span className="text-[8px] font-bold opacity-80 uppercase tracking-widest">Gold</span>
           </div>
