@@ -164,8 +164,9 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
       <div className="flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-border/50">
         <p className="text-xs text-muted-foreground">
           {requiredDone
-            ? "Required items done. You can flip your cafe live now."
-            : "Add at least one menu item to go live."}
+            ? <>All required steps done. Click <span className="font-semibold text-foreground">Go live</span> to start accepting orders.</>
+            : <>Complete the steps marked with <span className="text-destructive font-semibold">*</span> to unlock <span className="font-semibold text-foreground">Go live</span>.</>
+          }
         </p>
         <Button onClick={goLive} disabled={!requiredDone || completing} variant="hero" size="sm">
           {completing ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Rocket className="w-3.5 h-3.5 mr-1" /> Go live</>}

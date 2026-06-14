@@ -28,6 +28,24 @@
 
   <body>
     <div id="root"></div>
+    <script>
+      // Theme application — runs synchronously BEFORE React loads.
+      // Prevents FOUC and ensures landing pages respect device theme
+      // (Landing.tsx / CustomerLanding.tsx don't call useTheme, so without
+      // this the .dark class would never be set on those routes).
+      (function () {
+        try {
+          var saved = localStorage.getItem("cafeboost:theme");
+          var resolved = saved === "light" || saved === "dark"
+            ? saved
+            : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          if (resolved === "dark") document.documentElement.classList.add("dark");
+          // Keep the theme-color meta in sync so the address bar / status bar matches
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", resolved === "dark" ? "#191511" : "#fcfcfb");
+        } catch (e) { /* localStorage unavailable — defaults to :root (light) */ }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       // Register service worker for PWA
