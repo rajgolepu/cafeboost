@@ -148,24 +148,35 @@ export default function CustomerLanding() {
 
             <StaggerItem>
               {/* H1 size matches owner's "Increase Repeat Customers" pattern (text-4xl sm:text-5xl lg:text-6xl) */}
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05]">
-                <TextReveal triggerOnView={false} delay={0.1} y={40}>Find your</TextReveal>
-                <br />
-                <TextReveal triggerOnView={false} delay={0.2} y={40}>
-                  <span className="relative inline-block">
-                    <span className="absolute inset-0 bg-gradient-to-r from-accent via-orange-500 to-amber-500 blur-2xl opacity-40" aria-hidden="true" />
-                    <span className="relative bg-gradient-to-r from-accent via-orange-500 to-amber-500 bg-clip-text text-transparent">
-                      next favorite
-                    </span>
-                  </span>
+              {/* Each line is its own block element with its own TextReveal — no <br /> between
+                  TextReveals (that caused layout shift). display:block + leading-[1.05] controls
+                  the line rhythm precisely. The middle "next favorite" line uses a simple span
+                  (no TextReveal) because the gradient+clip-text combination is fragile when GSAP
+                  splits the text into per-word spans. */}
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05] flex flex-col items-start">
+                <TextReveal triggerOnView={false} delay={0.1} y={40} as="span" className="block">
+                  Find your
                 </TextReveal>
-                <br />
-                <TextReveal triggerOnView={false} delay={0.3} y={40}>cafe</TextReveal>{" "}
-                <motion.span
-                  className="inline-block"
-                  animate={{ rotate: [0, -10, 10, -10, 0] }}
-                  transition={{ duration: 2, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
-                >☕</motion.span>
+                <span
+                  className="block relative"
+                  style={{
+                    background: "linear-gradient(90deg, #f97316 0%, #f59e0b 100%)",
+                    WebkitBackgroundClip: "text",
+                    WebkitTextFillColor: "transparent",
+                    backgroundClip: "text",
+                    color: "transparent",
+                  }}
+                >
+                  next favorite
+                </span>
+                <span className="block">
+                  <TextReveal triggerOnView={false} delay={0.34} y={40} as="span">cafe</TextReveal>{" "}
+                  <motion.span
+                    className="inline-block"
+                    animate={{ rotate: [0, -10, 10, -10, 0] }}
+                    transition={{ duration: 2, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
+                  >☕</motion.span>
+                </span>
               </h1>
             </StaggerItem>
 
@@ -359,22 +370,24 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          {/* FadeInOnView fires per-card on scroll (same pattern as owner landing's bento features) */}
+          {/* TiltCard + FadeInOnView — same pattern as owner landing's bento features */}
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
             {perks.map((p, i) => (
               <FadeInOnView key={p.title} delay={i * 0.08} y={28}>
-                <SurfaceCard
-                  elevation="interactive"
-                  className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
-                >
-                  <div>
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
-                      <p.icon className="w-6 h-6" />
+                <TiltCard maxTilt={3} className="h-full">
+                  <SurfaceCard
+                    elevation="interactive"
+                    className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+                  >
+                    <div>
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
+                        <p.icon className="w-6 h-6" />
+                      </div>
+                      <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{p.title}</h3>
+                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
                     </div>
-                    <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{p.title}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
-                  </div>
-                </SurfaceCard>
+                  </SurfaceCard>
+                </TiltCard>
               </FadeInOnView>
             ))}
           </div>
@@ -454,33 +467,35 @@ export default function CustomerLanding() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {cafes.map((c, i) => (
               <FadeInOnView key={c.id} delay={i * 0.1} y={24}>
-                <SurfaceCard
-                  elevation="interactive"
-                  className="p-6 text-left h-full group hover:border-accent/30 hover:-translate-y-1 transition-all duration-300"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent/20 to-amber-500/20 border border-accent/15 grid place-items-center text-accent text-xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
-                      ☕
+                <TiltCard maxTilt={3} className="h-full">
+                  <SurfaceCard
+                    elevation="interactive"
+                    className="p-6 text-left h-full group hover:border-accent/30 hover:-translate-y-1 transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent/20 to-amber-500/20 border border-accent/15 grid place-items-center text-accent text-xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
+                        ☕
+                      </div>
+                      <div>
+                        <h3 className="font-display text-lg font-extrabold text-foreground">{c.name}</h3>
+                        <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 font-medium">
+                          <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-display text-lg font-extrabold text-foreground">{c.name}</h3>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 font-medium">
-                        <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
-                      </p>
+                    <div className="mt-5 flex items-center justify-between">
+                      <span className="text-[9px] font-black bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
+                        Open
+                      </span>
+                      <Link
+                        to={`/app/menu?cafe=${c.slug}`}
+                        className="text-xs font-black uppercase tracking-wider text-accent group-hover:underline"
+                      >
+                        View menu →
+                      </Link>
                     </div>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between">
-                    <span className="text-[9px] font-black bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
-                      Open
-                    </span>
-                    <Link
-                      to={`/app/menu?cafe=${c.slug}`}
-                      className="text-xs font-black uppercase tracking-wider text-accent group-hover:underline"
-                    >
-                      View menu →
-                    </Link>
-                  </div>
-                </SurfaceCard>
+                  </SurfaceCard>
+                </TiltCard>
               </FadeInOnView>
               ))}
             </div>
@@ -493,7 +508,11 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== LIVE STATS ==================== */}
-      <section className="py-20 md:py-28 bg-foreground text-background relative overflow-hidden">
+      {/* Theme-aware: muted background + foreground text. In light mode the
+          section is a soft off-white island; in dark mode it becomes a
+          deeper charcoal island. Numbers are DARK on light bg in light
+          mode, LIGHT on dark bg in dark mode — i.e. always readable. */}
+      <section className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40">
         <div className="absolute inset-0 opacity-20">
           <MeshGradient colors={["#FF6B2C", "#E54A1A", "#BF360C"]} />
         </div>
@@ -503,7 +522,7 @@ export default function CustomerLanding() {
             <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
               Built for coffee cities
             </h2>
-            <p className="mt-4 text-base text-background/70 font-medium">
+            <p className="mt-4 text-base text-muted-foreground font-medium">
               From Bangalore to Mumbai — independent cafes and their regulars.
             </p>
           </div>
@@ -515,11 +534,11 @@ export default function CustomerLanding() {
               { label: "Cities live", value: liveStats.distinctCities },
             ].map((s) => (
               <FadeInOnView key={s.label} y={20}>
-                <div className="text-center p-6 rounded-2xl bg-background/5 backdrop-blur-sm border border-background/10">
-                  <p className="font-display text-5xl sm:text-6xl font-extrabold tracking-tighter text-background">
+                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                  <p className="font-display text-5xl sm:text-6xl font-extrabold tracking-tighter text-foreground">
                     <AnimatedCounter value={s.value} />
                   </p>
-                  <p className="mt-2 text-xs font-bold text-background/70 uppercase tracking-wider">
+                  <p className="mt-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     {s.label}
                   </p>
                 </div>
@@ -539,7 +558,11 @@ export default function CustomerLanding() {
                 Loved by regulars
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
-                2,400+ verified customer reviews · 4.9 average rating
+                {liveStats.completedOrders > 0 ? (
+                  <>{liveStats.completedOrders.toLocaleString()} orders completed · {liveStats.liveCafes} live cafes across {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</>
+                ) : (
+                  <>Real orders from real cafe regulars</>
+                )}
               </p>
             </div>
           </RevealOnScroll>
@@ -550,15 +573,15 @@ export default function CustomerLanding() {
                   elevation="interactive"
                   className="p-7 text-left flex flex-col h-full hover:border-accent/30 hover:scale-[1.02] transition-all duration-300 hover:-translate-y-1"
                 >
-                  <div className="flex gap-0.5 mb-4">
+                  <div className="flex gap-1 mb-4">
                     {[...Array(t.rating)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-accent text-accent" />
+                      <Star key={i} className="w-5 h-5 fill-accent text-accent" />
                     ))}
                   </div>
                   <p className="text-base text-foreground font-medium leading-relaxed flex-1">
                     "{t.quote}"
                   </p>
-                  <div className="mt-6 pt-4 border-t border-border/40">
+                  <div className="mt-6 pt-4 border-t border-border/60">
                     <p className="font-bold text-sm text-foreground">{t.name}</p>
                     <p className="text-xs text-muted-foreground font-medium mt-0.5">{t.role}</p>
                   </div>
@@ -570,19 +593,23 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== FOR OWNERS STRIP ==================== */}
-      <section className="relative py-16 md:py-20 bg-foreground text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-40">
-          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#2C1810"]} />
+      {/* Theme-aware CTA strip: dark in light mode (high contrast), light in
+          dark mode. Text always uses text-background so it auto-flips. */}
+      <section
+        className="relative py-16 md:py-20 bg-foreground text-background overflow-hidden"
+      >
+        <div className="absolute inset-0 opacity-25">
+          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#2C1810", "#0a0604"]} />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="text-left flex-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/20 text-accent text-[10px] font-black uppercase tracking-widest mb-4 border border-accent/20">
               <Users className="w-3 h-3" /> For Cafe Owners
             </div>
-            <h3 className="font-display text-3xl sm:text-4xl font-black tracking-tight">
+            <h3 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-background">
               Run a cafe? Get more regulars.
             </h3>
-            <p className="text-white/70 font-medium text-sm sm:text-base mt-2 max-w-2xl">
+            <p className="text-background/85 font-medium text-sm sm:text-base mt-2 max-w-2xl">
               CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
             </p>
           </div>
@@ -599,47 +626,27 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== FOOTER ==================== */}
-      <footer className="py-14 bg-background border-t border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-10">
-            <div className="col-span-2 md:col-span-1">
-              <Logo />
-              <p className="mt-4 text-xs text-muted-foreground font-medium leading-relaxed max-w-xs">
-                The loyalty and ordering app for specialty coffee. Built for regulars, loved by independent cafes.
+      {/* Modern minimal footer: brand + tagline + 3 essential links + 1 social row.
+          No link-grid spam. Trust and clarity over SEO link volume. */}
+      <footer className="py-16 md:py-20 bg-background border-t border-border/40">
+        <div className="max-w-5xl mx-auto px-6 sm:px-8">
+          <div className="flex flex-col items-center text-center gap-6">
+            <Logo />
+            <p className="text-sm text-muted-foreground font-medium max-w-md leading-relaxed">
+              The loyalty and ordering app for specialty coffee. Built for regulars, loved by independent cafes.
+            </p>
+            <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-foreground/80">
+              <Link to="/discover" className="hover:text-accent transition-colors">Find a cafe</Link>
+              <Link to="/for-cafes" className="hover:text-accent transition-colors">For cafes</Link>
+              <Link to="/auth" className="hover:text-accent transition-colors">Sign in</Link>
+            </nav>
+            <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost</p>
+              <span className="hidden sm:inline text-xs text-muted-foreground/40">·</span>
+              <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
+                <Coffee className="w-3 h-3 text-accent" /> Brewed with care for independent cafes
               </p>
             </div>
-            <div>
-              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">Product</p>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
-                <li><ScrollToSection targetId="how" className="hover:text-foreground transition-colors">How it works</ScrollToSection></li>
-                <li><Link to="/discover" className="hover:text-foreground transition-colors">Find a cafe</Link></li>
-                <li><Link to="/auth" className="hover:text-foreground transition-colors">Sign in</Link></li>
-                <li><ScrollToSection targetId="perks" className="hover:text-foreground transition-colors">Features</ScrollToSection></li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">For Cafes</p>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
-                <li><Link to="/for-cafes" className="hover:text-foreground transition-colors">CafeBoost for cafes</Link></li>
-                <li><Link to="/for-cafes/auth" className="hover:text-foreground transition-colors">Cafe sign in</Link></li>
-                <li><a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-colors">Get in touch</a></li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-bold text-xs uppercase tracking-wider text-foreground mb-4">Company</p>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-medium">
-                <li><a href="#" className="hover:text-foreground transition-colors">About</a></li>
-                <li><a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-colors">Contact</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Privacy</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Terms</a></li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost. All rights reserved.</p>
-            <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
-              <Coffee className="w-3 h-3 text-accent" /> Made with care for independent cafes
-            </p>
           </div>
         </div>
       </footer>
@@ -654,34 +661,45 @@ export default function CustomerLanding() {
 /* ============================================================ */
 function HeroPhoneMockup() {
   /* Realistic iPhone 15 Pro mockup with REAL cafe data + REAL menu items.
-     Uses theme tokens for all colors. Two layers: outer titanium frame
-     (gradient highlight) + inner iOS 17 screen with proper depth. */
+     Three-layer frame: outer titanium highlight → middle black bezel →
+     inner iOS 17 screen. Dynamic Island is always black (real iOS). */
   return (
-    <div className="relative mx-auto w-[290px] sm:w-[320px] h-[600px] sm:h-[640px] rounded-[48px] sm:rounded-[56px] p-[3px] bg-gradient-to-br from-foreground/30 via-foreground/10 to-foreground/30 dark:from-foreground/40 dark:via-foreground/15 dark:to-foreground/40 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.6)]">
-      {/* Inner phone body — the actual iOS screen container */}
-      <div className="relative w-full h-full rounded-[45px] sm:rounded-[53px] overflow-hidden bg-foreground/[0.03] dark:bg-foreground/[0.05]">
-        {/* Dynamic Island — iPhone 14 Pro+ pill, top center, slightly elevated */}
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[100px] sm:w-[110px] h-[28px] sm:h-7 bg-foreground rounded-full z-40 shadow-sm">
-          {/* Camera lens hint inside Dynamic Island */}
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-foreground/50 ring-1 ring-background/10" />
-        </div>
-
+    <div
+      className="relative mx-auto w-[290px] sm:w-[320px] h-[600px] sm:h-[640px] rounded-[48px] sm:rounded-[56px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
+      style={{
+        // Outer titanium frame — subtle brushed-metal gradient (constant in both modes)
+        background:
+          "linear-gradient(135deg, #4a4a4a 0%, #2a2a2a 25%, #1a1a1a 50%, #2a2a2a 75%, #4a4a4a 100%)",
+      }}
+    >
+      {/* Middle black bezel — 2px gap visible between titanium and iOS screen */}
+      <div className="relative w-full h-full rounded-[45px] sm:rounded-[53px] overflow-hidden bg-black p-[2px]">
         {/* Inner iOS screen — uses bg-card (theme-aware) */}
-        <div className="h-full pt-11 sm:pt-12 pb-5 px-3.5 sm:px-4 flex flex-col gap-2.5 overflow-hidden bg-card">
+        <div className="relative w-full h-full rounded-[43px] sm:rounded-[51px] overflow-hidden bg-card">
 
-          {/* iOS Status bar — 9:41, signal, wifi, battery */}
-          <div className="flex justify-between items-center px-3 -mt-0.5 text-[11px] font-semibold text-foreground tracking-tight">
-            <span>9:41</span>
+          {/* Dynamic Island — always BLACK in both light and dark mode (real iOS) */}
+          <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[100px] sm:w-[110px] h-[28px] sm:h-[30px] bg-black rounded-full z-40 flex items-center justify-end pr-3">
+            {/* Camera lens inside Dynamic Island (right side) */}
+            <div className="w-2 h-2 rounded-full bg-[#1a1a1a] ring-1 ring-[#2a2a2a] shadow-[inset_0_0_2px_rgba(0,0,0,0.8)]" />
+          </div>
+
+          {/* iOS Status bar — fixed 44px from top, time LEFT, signal/wifi/battery RIGHT */}
+          {/* pl-14 leaves room for Dynamic Island on the LEFT only because the time is short, but we keep it on the far left per real iOS */}
+          <div className="absolute top-0 left-0 right-0 h-11 flex justify-between items-end pb-1.5 px-5 sm:px-6 z-30 pointer-events-none">
+            <span className="text-[12px] font-semibold text-foreground tracking-tight tabular-nums leading-none">9:41</span>
             <div className="flex items-center gap-1.5">
+              {/* Signal — 4 bars */}
               <svg width="16" height="10" viewBox="0 0 16 10" className="fill-foreground">
                 <rect x="0" y="7" width="2.5" height="3" rx="0.5" />
                 <rect x="4" y="5" width="2.5" height="5" rx="0.5" />
                 <rect x="8" y="2.5" width="2.5" height="7.5" rx="0.5" />
                 <rect x="12" y="0" width="2.5" height="10" rx="0.5" />
               </svg>
+              {/* WiFi */}
               <svg width="14" height="10" viewBox="0 0 14 10" className="fill-foreground">
                 <path d="M7 8.5a1 1 0 100-2 1 1 0 000 2zM3.5 5.5a5 5 0 017 0M1 3a8 8 0 0112 0" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
               </svg>
+              {/* Battery */}
               <div className="relative w-6 h-2.5 border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
                 <div className="h-1.5 bg-foreground rounded-[1px]" style={{ width: '78%' }} />
                 <div className="absolute -right-0.5 top-1/2 -translate-y-1/2 w-[2px] h-1.5 bg-foreground/60 rounded-r" />
@@ -689,103 +707,107 @@ function HeroPhoneMockup() {
             </div>
           </div>
 
-          {/* Greeting header — iOS Large Title */}
-          <div className="px-1 mt-0.5">
-            <p className="text-[10px] font-semibold text-muted-foreground">Good morning ☀️</p>
-            <h4 className="text-[20px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5">Hey, Kavya</h4>
-          </div>
+          {/* Scrollable iOS screen content — EXACT mirror of src/pages/app/Home.tsx */}
+          <div className="h-full pt-12 sm:pt-[52px] pb-[68px] px-3 sm:px-3.5 flex flex-col gap-3 overflow-hidden">
 
-          {/* Search bar inside the app — minimal iOS style */}
-          <div className="flex items-center gap-1.5 bg-muted/60 rounded-xl px-3 py-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-muted-foreground">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-            </svg>
-            <span className="text-[10px] text-muted-foreground font-semibold">Search cafes, drinks</span>
-          </div>
-
-          {/* Apple Wallet style loyalty pass — real iOS 17 proportions */}
-          <div className="rounded-[18px] bg-gradient-accent text-accent-foreground p-3.5 relative overflow-hidden shadow-lg">
-            {/* Decorative circles (Apple Wallet style) — subtle highlights */}
-            <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-white/[0.08] rounded-full blur-[2px]" />
-            <div className="absolute right-20 top-2 w-10 h-10 bg-white/[0.06] rounded-full" />
-
-            <div className="relative flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5" />
-                <span className="text-[9.5px] font-extrabold tracking-[0.08em] uppercase">CafeBoost</span>
-              </div>
-              <span className="text-[8px] font-bold opacity-80 uppercase tracking-widest">Gold</span>
+            {/* === SECTION 1: Welcome (matches Home.tsx line 100-109) === */}
+            <div className="px-1 mt-1">
+              <p className="text-[9px] font-bold text-accent uppercase tracking-wider">Good morning</p>
+              <h4 className="text-[18px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5">
+                Kavya <span className="inline-block">☕</span>
+              </h4>
+              <p className="text-[9px] text-muted-foreground font-semibold mt-0.5 leading-snug">
+                Ready for a fresh cup of coffee?
+              </p>
             </div>
 
-            {/* Stamps progress — 8 dots, 5 filled */}
-            <div className="relative flex items-center gap-[3px] mt-2.5">
-              {[1, 1, 1, 1, 1, 0, 0, 0].map((filled, i) => (
-                <div
-                  key={i}
-                  className={`flex-1 h-1.5 rounded-full ${filled ? 'bg-accent-foreground' : 'bg-accent-foreground/25'}`}
-                />
-              ))}
-            </div>
-            <p className="relative text-[8px] font-bold opacity-80 mt-1">5 of 8 stamps · 3 to free drink</p>
+            {/* === SECTION 2: Apple Wallet loyalty pass (matches Home.tsx line 111-156) === */}
+            <div className="rounded-2xl bg-gradient-accent text-white p-3 relative overflow-hidden h-[110px] flex flex-col justify-between shadow-glow">
+              {/* Design accents */}
+              <div className="absolute -right-6 -bottom-6 w-20 h-20 bg-white/5 rounded-full border border-white/10" />
+              <div className="absolute right-10 bottom-4 w-12 h-12 bg-white/5 rounded-full border border-white/10" />
 
-            <div className="relative flex items-end justify-between mt-2">
-              <div>
-                <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Points</p>
-                <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">128</p>
-              </div>
-              <div className="text-right">
-                <p className="text-[8px] font-extrabold uppercase opacity-80 tracking-wider">Visits</p>
-                <p className="font-extrabold text-[19px] tracking-tight leading-none mt-0.5">14</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick actions — iOS 4-col grid with real iOS app icon style */}
-          <div className="grid grid-cols-4 gap-2 px-0.5">
-            {[
-              { label: "Menu", icon: UtensilsCrossed, color: "from-orange-400 to-orange-600" },
-              { label: "Book", icon: CalendarCheck, color: "from-blue-400 to-blue-600" },
-              { label: "Rewards", icon: Gift, color: "from-purple-400 to-purple-600" },
-              { label: "Orders", icon: ClipboardList, color: "from-emerald-400 to-emerald-600" },
-            ].map((q) => (
-              <div key={q.label} className="flex flex-col items-center gap-1">
-                <div className={`w-11 h-11 rounded-[12px] bg-gradient-to-br ${q.color} grid place-items-center shadow-sm`}>
-                  <q.icon className="w-4 h-4 text-white" strokeWidth={2.5} />
+              <div className="relative flex items-start justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Award className="w-3 h-3 text-white" />
+                  <span className="text-[8px] font-black tracking-widest uppercase text-white/90">
+                    Hermes Cafe Rewards
+                  </span>
                 </div>
-                <span className="text-[8.5px] font-semibold text-foreground text-center leading-tight">{q.label}</span>
               </div>
-            ))}
-          </div>
 
-          {/* Today's Specials — real menu items from DB (Cappuccino ₹180, Almond Croissant ₹240) */}
-          <div className="space-y-1.5 flex-1 min-h-0">
-            <div className="flex items-center justify-between px-1">
-              <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wider">Today's Specials</p>
-              <p className="text-[9px] font-bold text-accent">See all</p>
+              <div className="relative">
+                <p className="text-[7px] font-black uppercase text-white/70 tracking-wider">Loyalty Balance</p>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="font-mono-numbers text-[18px] font-extrabold tracking-tighter">128</span>
+                  <span className="text-[7px] font-black uppercase tracking-wider text-white/90">points</span>
+                </div>
+              </div>
+
+              <div className="relative flex items-end justify-between border-t border-white/15 pt-2">
+                <div>
+                  <p className="text-[6.5px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
+                  <p className="font-mono-numbers text-[10px] font-extrabold mt-0.5">14</p>
+                </div>
+                <div className="bg-white text-accent rounded-lg h-5 px-2 text-[7.5px] font-black tracking-wider uppercase inline-flex items-center gap-0.5 shadow-soft">
+                  <QrCode className="w-2 h-2" /> Scan
+                </div>
+              </div>
             </div>
-            <div className="rounded-[14px] bg-card border border-border/40 divide-y divide-border/40 overflow-hidden shadow-sm">
+
+            {/* === SECTION 3: Quick action 2x2 grid (matches Home.tsx line 174-194) === */}
+            <div className="grid grid-cols-2 gap-2">
               {[
-                { name: "Cappuccino", sub: "Double shot", price: "₹180", emoji: "☕" },
-                { name: "Almond Croissant", sub: "Baked today", price: "₹240", emoji: "🥐" },
-                { name: "Cortado", sub: "Smooth blend", price: "₹200", emoji: "☕" },
-              ].map((m) => (
-                <div key={m.name} className="flex items-center gap-2.5 px-2.5 py-1.5">
-                  <div className="w-7 h-7 rounded-[8px] bg-accent-soft grid place-items-center text-[14px] shrink-0">
-                    {m.emoji}
+                { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
+                { label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
+                { label: "Rewards", sub: "Redeem free drinks", icon: Gift },
+                { label: "My Orders", sub: "Track live", icon: ShoppingBag },
+              ].map((t) => (
+                <div key={t.label} className="rounded-xl border border-border/60 bg-card p-2.5 h-[58px] flex flex-col justify-between">
+                  <div className="w-7 h-7 rounded-lg bg-accent-soft border border-accent/15 flex items-center justify-center">
+                    <t.icon className="w-3.5 h-3.5 text-accent" />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-bold text-foreground leading-tight truncate">{m.name}</p>
-                    <p className="text-[8.5px] text-muted-foreground leading-tight mt-0.5 truncate">{m.sub}</p>
+                  <div>
+                    <p className="text-[8.5px] font-extrabold text-foreground leading-tight">{t.label}</p>
+                    <p className="text-[7px] text-muted-foreground font-semibold mt-0.5 leading-tight">{t.sub}</p>
                   </div>
-                  <p className="text-[10px] font-extrabold text-foreground shrink-0">{m.price}</p>
                 </div>
               ))}
             </div>
+
+            {/* === SECTION 4: Customer Favorites (matches Home.tsx line 196-265) === */}
+            <div className="space-y-1.5 flex-1 min-h-0">
+              <div className="flex items-center justify-between px-0.5">
+                <p className="text-[9px] font-bold text-foreground flex items-center gap-1">
+                  <Star className="w-2.5 h-2.5 text-accent fill-accent" /> Customer Favorites
+                </p>
+                <p className="text-[8px] text-accent font-extrabold">View All</p>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { name: "Cappuccino", desc: "Double shot espresso", price: "180", cat: "Hot Coffee" },
+                  { name: "Almond Croissant", desc: "Baked this morning", price: "240", cat: "Bakery" },
+                ].map((m) => (
+                  <div key={m.name} className="rounded-lg border border-border/60 bg-card p-2 flex flex-col justify-between h-[64px]">
+                    <div className="min-w-0">
+                      <p className="text-[7px] font-black uppercase tracking-wider text-muted-foreground">{m.cat}</p>
+                      <p className="text-[8.5px] font-extrabold text-foreground mt-0.5 truncate leading-tight">{m.name}</p>
+                      <p className="text-[7px] text-muted-foreground font-medium mt-0.5 leading-tight line-clamp-1">{m.desc}</p>
+                    </div>
+                    <div className="flex items-center justify-between mt-1 pt-1 border-t border-border/40">
+                      <span className="font-mono-numbers text-[8.5px] font-black text-foreground">₹{m.price}</span>
+                      <span className="text-[7px] font-black uppercase tracking-wider border border-border/80 rounded-md px-1.5 py-0.5 text-foreground">
+                        Add
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* iOS Tab Bar — frosted glass, SF Symbol style icons */}
-          <div className="bg-card/70 border-t border-border/40 backdrop-blur-xl -mx-3.5 sm:-mx-4 px-2 pt-1.5 pb-2">
+          {/* iOS Tab Bar — frosted glass, fixed to bottom, SF Symbol style icons */}
+          <div className="absolute bottom-0 left-0 right-0 bg-card/70 border-t border-border/40 backdrop-blur-xl pt-1.5 pb-2 z-30">
             <div className="flex justify-around items-end">
               {[
                 { icon: Home, label: "Home", active: true },
@@ -807,7 +829,7 @@ function HeroPhoneMockup() {
                 </button>
               ))}
             </div>
-            {/* Home indicator */}
+            {/* Home indicator — at the very bottom, centered */}
             <div className="flex justify-center pt-1.5">
               <span className="w-24 h-[3px] bg-foreground/40 rounded-full" />
             </div>
