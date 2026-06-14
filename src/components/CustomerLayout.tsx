@@ -40,9 +40,10 @@ export function CustomerLayout() {
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth pb-36 lg:pb-12 overflow-x-hidden">
-      {/* Top Header — stays mounted across navigations */}
-      <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/40">
+    <div className="h-[100dvh] bg-background text-foreground flex flex-col">
+      {/* Top Header — fully opaque, sized to header height (shrink-0) so it
+          always stays at the top of the viewport. Never scrolls. */}
+      <header className="shrink-0 z-30 bg-background border-b border-border/40">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <NavLink to="/app" className="transition-transform active:scale-95 duration-100 shrink-0">
@@ -108,13 +109,19 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      {/* Main Content — Outlet, only this swaps on navigation */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6">
-        <Outlet />
-      </div>
+      {/* Main Content — scrollable middle, sized to remaining viewport height
+          (subtracting fixed top header + fixed bottom nav) */}
+      <main className="flex-1 min-h-0 overflow-y-auto bg-background">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
+          <Outlet />
+        </div>
+        {/* Bottom safe-area spacer (above the fixed dock) */}
+        <div className="h-20" aria-hidden="true" />
+      </main>
 
-      {/* Bottom Navigation — stays mounted, prefetch on hover */}
-      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/90 backdrop-blur-md border border-border/80 shadow-elegant rounded-2xl safe-bottom">
+      {/* Bottom Navigation — FIXED full-width, fully opaque card.
+          Sits above the content so menu items never bleed through. */}
+      <nav className="shrink-0 z-40 bg-card border-t border-border/60 shadow-[0_-4px_24px_-4px_rgba(0,0,0,0.08)] safe-bottom">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end

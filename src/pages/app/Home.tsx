@@ -134,73 +134,70 @@ export default function CustomerHome() {
           ))}
         </div>
 
-        {/* Popular Featured Items — horizontal scroll, compact cards */}
+        {/* Customer Favorites — compact list rows, no large square cards */}
         {featured.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
               <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
-                <Star className="w-4 h-4 text-accent fill-accent" /> Customer Favorites
+                <Star className="w-4 h-4 text-accent fill-accent" /> Your Favorites
               </h2>
-              <Link to="/app/menu" className="text-xs text-accent font-extrabold hover:underline">
+              <Link to="/app/favorites" className="text-xs text-accent font-extrabold hover:underline">
                 View All
               </Link>
             </div>
-            {/* Horizontal scroll: smaller footprint, no 2-col grid taking full width */}
-            <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-4 px-4 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {featured.map(f => {
+            {/* Compact list rows — small thumb + name + price + add button */}
+            <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
+              {featured.slice(0, 5).map(f => {
                 const inCart = cart.find(c => c.id === f.id);
                 return (
-                  <SurfaceCard key={f.id} className="p-3 flex flex-col justify-between h-36 w-40 shrink-0 snap-start border-border/60">
-                    <div className="min-w-0">
-                      <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+                  <div key={f.id} className="flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors">
+                    {/* Small circular thumb with category emoji */}
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {f.category.toLowerCase().includes("coffee") ? "☕" :
+                       f.category.toLowerCase().includes("bakery") || f.category.toLowerCase().includes("food") ? "🥐" :
+                       f.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
+                    {/* Name + category + price */}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
                         {f.category}
-                      </span>
-                      <h3 className="text-xs font-extrabold text-foreground mt-1 truncate">
-                        {f.name}
-                      </h3>
-                      {f.description && (
-                        <p className="text-[10px] text-muted-foreground font-medium mt-0.5 line-clamp-2 leading-relaxed">
-                          {f.description}
-                        </p>
-                      )}
+                      </p>
                     </div>
-                    
-                    <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-                      <span className="font-mono-numbers text-xs font-black text-foreground">
-                        {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
-                      </span>
-                      {inCart ? (
-                        <div className="flex items-center gap-1.5 bg-muted p-0.5 rounded-xl border border-border/40 shrink-0">
-                          <button
-                            type="button"
-                            aria-label="Decrease quantity"
-                            onClick={(e) => { e.stopPropagation(); dec(f.id); }}
-                            className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft active:scale-90 transition-transform inline-flex items-center justify-center"
-                          >
-                            −
-                          </button>
-                          <span className="text-sm font-extrabold px-1 min-w-[20px] text-center font-mono-numbers">{inCart.qty}</span>
-                          <button
-                            type="button"
-                            aria-label="Increase quantity"
-                            onClick={(e) => { e.stopPropagation(); inc(f.id); }}
-                            className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft active:scale-90 transition-transform inline-flex items-center justify-center"
-                          >
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-11 min-w-[44px] text-xs font-black rounded-lg uppercase tracking-wider border-border/80 px-4 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
-                          onClick={() => handleAdd(f)}
+                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                      {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
+                    </span>
+                    {inCart ? (
+                      <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Decrease"
+                          onClick={() => dec(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
                         >
-                          Add
-                        </Button>
-                      )}
-                    </div>
-                  </SurfaceCard>
+                          −
+                        </button>
+                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <button
+                          type="button"
+                          aria-label="Increase"
+                          onClick={() => inc(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleAdd(f)}
+                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
+                      >
+                        Add
+                      </Button>
+                    )}
+                  </div>
                 );
               })}
             </div>
