@@ -236,11 +236,14 @@ export function FloatingCart() {
           <div
             className="relative bg-card rounded-t-[28px] shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.3)] border-t border-border/60 max-w-md w-full mx-auto flex flex-col max-h-[88vh] overflow-hidden animate-[sheetup_320ms_cubic-bezier(0.32,1.28,0.32,1)]"
           >
-            {/* Real mesh gradient — multi-blob organic */}
-            <div className="absolute top-0 left-0 right-0 h-48 pointer-events-none overflow-hidden">
-              <div className="absolute -top-10 -left-10 w-48 h-48 rounded-full bg-[radial-gradient(circle,#FFB47A,transparent_70%)] opacity-60 blur-2xl" />
-              <div className="absolute top-0 right-0 w-56 h-56 rounded-full bg-[radial-gradient(circle,#FF6B2C,transparent_70%)] opacity-50 blur-2xl" />
-              <div className="absolute top-12 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-[radial-gradient(circle,#FFD0AC,transparent_70%)] opacity-50 blur-xl" />
+            {/* Subtle warm gradient — soft peach radial at the top of the
+                sheet. Replaces the 3-blur-blob "fog" pattern. Deliberately
+                uses a PEACH tone (not orange) so it doesn't compete with
+                the brand-orange ShoppingBag icon in the header. Wide
+                ellipse, low opacity, fades to transparent — adds a quiet
+                "lift" without competing with any element. */}
+            <div className="absolute top-0 left-0 right-0 h-32 pointer-events-none overflow-hidden rounded-t-[28px]">
+              <div className="absolute inset-x-0 -top-8 h-32 bg-[radial-gradient(ellipse_140%_100%_at_50%_0%,#FFD0AC_/_0.45,transparent_70%)]" />
             </div>
 
             {/* Drag handle — prominent */}
