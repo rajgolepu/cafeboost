@@ -342,9 +342,9 @@ export default function Landing() {
             <ScrollToSection targetId="pricing" className="hover:text-foreground transition-smooth">Pricing</ScrollToSection>
             <ScrollToSection targetId="testimonials" className="hover:text-foreground transition-smooth">Customers</ScrollToSection>
           </nav>
-          <div className="flex items-center gap-2">
-            <Link to="/for-cafes/auth"><Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button></Link>
-            <Link to="/for-cafes/auth"><Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow">Start Free</Button></Link>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link to="/for-cafes/auth"><Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button></Link>
+            <Link to="/for-cafes/auth"><Button variant="hero" size="sm" className="font-bold text-xs h-9 px-3.5 sm:px-4 rounded-xl shadow-glow whitespace-nowrap">Start Free</Button></Link>
           </div>
         </div>
       </header>
@@ -525,7 +525,7 @@ export default function Landing() {
 
       {/* Marquee — brand strip */}
       {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
-      <LiveMarquee variant="light" speed={40} />
+      <LiveMarquee speed={40} />
 
       {/* Bento Grid Feature Mockups */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/40">
@@ -652,8 +652,10 @@ export default function Landing() {
       </section>
 
       {/* Customer Testimonials */}
-      <section id="stats" className="border-b border-border/40 py-20 md:py-28 bg-foreground text-background relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+      {/* Theme-aware stats island: muted background, foreground text. Numbers
+          are dark in light mode, light in dark mode — always readable. */}
+      <section id="stats" className="border-y border-border/40 py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden">
+        <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center mb-12" y={16}>
             <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
@@ -669,12 +671,12 @@ export default function Landing() {
               { value: liveStats.distinctCities, suffix: "", label: "Cities live" },
             ].map((s, i) => (
               <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
-                <div className="text-center">
-                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter">
+                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
                     <AnimatedCounter to={s.value} duration={2.5} />
                     <span className="text-accent">{s.suffix}</span>
                   </p>
-                  <p className="mt-2 text-sm font-semibold text-background/60 uppercase tracking-wider">{s.label}</p>
+                  <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
                 </div>
               </FadeInOnView>
             ))}
@@ -691,46 +693,50 @@ export default function Landing() {
         </div>
         <div className="grid md:grid-cols-3 gap-6">
           {testimonials.map((t) => (
-            <SurfaceCard key={t.name} className="p-7 bg-gradient-card flex flex-col justify-between text-left">
+            <SurfaceCard key={t.name} className="p-7 bg-gradient-card flex flex-col justify-between text-left border border-border/60">
               <div>
-                <div className="flex gap-0.5 mb-4">
+                <div className="flex gap-1 mb-4">
                   {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-accent text-accent" />
+                    <Star key={i} className="w-5 h-5 fill-accent text-accent" />
                   ))}
                 </div>
-                <p className="text-xs sm:text-sm text-foreground/90 font-bold leading-relaxed italic">
+                <p className="text-sm text-foreground/95 font-semibold leading-relaxed italic">
                   "{t.quote}"
                 </p>
               </div>
-              <div className="mt-6 pt-4 border-t border-border/40">
-                <p className="font-extrabold text-xs text-foreground">{t.name}</p>
-                <p className="text-[10px] text-muted-foreground font-bold mt-0.5">{t.role}</p>
+              <div className="mt-6 pt-4 border-t border-border/60">
+                <p className="font-extrabold text-sm text-foreground">{t.name}</p>
+                <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t.role}</p>
               </div>
             </SurfaceCard>
           ))}
         </div>
       </section>
 
-      {/* CTA Footer Block — with mesh gradient + scroll trigger */}
-      <div className="relative overflow-hidden">
-        <MeshGradient colors={["#FF7849", "#FF5722", "#E64A19", "#BF360C"]} />
-        <section className="py-24 md:py-32 text-accent-foreground relative z-10">
+      {/* CTA Footer Block — HARD-CODED dark base ensures white text is always readable in both themes */}
+      <div
+        className="relative overflow-hidden bg-foreground text-background"
+      >
+        <div className="absolute inset-0 opacity-30">
+          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#1a0f0a", "#0a0604"]} />
+        </div>
+        <section className="py-24 md:py-32 relative z-10">
           <div className="max-w-3xl mx-auto px-4 text-center">
             <motion.div
               className="inline-block mb-5"
               animate={{ y: [0, -10, 0], rotate: [0, -5, 5, 0] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
             >
-              <Coffee className="w-14 h-14 mx-auto opacity-90" />
+              <Coffee className="w-14 h-14 mx-auto text-accent" />
             </motion.div>
-            <h2 className="font-display text-4xl md:text-6xl font-black tracking-tight text-white">
+            <h2 className="font-display text-4xl md:text-6xl font-black tracking-tight text-background">
               <TextReveal>Ready to grow</TextReveal>
               <br />
               <TextReveal delay={0.15}>
-                <span className="italic">your cafe?</span>
+                <span className="italic text-background">your cafe?</span>
               </TextReveal>
             </h2>
-            <TextReveal delay={0.3} splitBy="words" className="mt-5 text-sm sm:text-base opacity-90 max-w-lg mx-auto leading-relaxed block">
+            <TextReveal delay={0.3} splitBy="words" className="mt-5 text-sm sm:text-base text-background/95 max-w-lg mx-auto leading-relaxed block">
               Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
             </TextReveal>
             <FadeInOnView delay={0.5} y={16}>
@@ -738,7 +744,7 @@ export default function Landing() {
                 <MagneticButton
                   strength={0.25}
                   data-cursor="Start now"
-                  className="bg-card text-foreground hover:shadow-2xl font-extrabold text-sm h-14 px-8 rounded-2xl inline-flex items-center gap-2 shadow-2xl border border-border/40"
+                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-14 px-8 rounded-2xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
                 >
                   Start Free Trial
                   <ArrowRight className="w-4 h-4" />
@@ -749,55 +755,31 @@ export default function Landing() {
         </section>
       </div>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-muted/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 text-left">
-            <div className="col-span-2">
-              <Logo />
-              <p className="text-xs text-muted-foreground mt-4 max-w-xs leading-relaxed font-medium">
-                The all-in-one growth software suite engineered for specialty cafes, roasters, and neighborhood dining.
+      {/* Footer — modern minimal (matches CustomerLanding footer) */}
+      <footer className="py-16 md:py-20 bg-muted/20 border-t border-border/40">
+        <div className="max-w-5xl mx-auto px-6 sm:px-8">
+          <div className="flex flex-col items-center text-center gap-6">
+            <Logo />
+            <p className="text-sm text-muted-foreground font-medium max-w-md leading-relaxed">
+              The all-in-one growth software suite engineered for specialty cafes, roasters, and neighborhood dining.
+            </p>
+            <Link to="/for-cafes/auth" className="inline-block">
+              <Button variant="hero" size="sm" className="font-bold text-xs h-10 px-5 rounded-xl shadow-glow">
+                Start free trial <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </Button>
+            </Link>
+            <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-foreground/80">
+              <a href="#features" className="hover:text-accent transition-colors">Features</a>
+              <a href="#pricing" className="hover:text-accent transition-colors">Pricing</a>
+              <a href="#testimonials" className="hover:text-accent transition-colors">Customers</a>
+              <a href="mailto:hello@cafeboost.app" className="hover:text-accent transition-colors">Contact</a>
+            </nav>
+            <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost</p>
+              <span className="hidden sm:inline text-xs text-muted-foreground/40">·</span>
+              <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
+                <Coffee className="w-3 h-3 text-accent" /> Brewed with care for independent cafes
               </p>
-              <Link to="/for-cafes/auth" className="inline-block mt-5">
-                <Button variant="hero" size="sm" className="font-bold text-xs h-8 px-4 rounded-lg shadow-glow">
-                  Start free trial <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                </Button>
-              </Link>
-            </div>
-            <div>
-              <h4 className="font-display text-xs font-black mb-4 uppercase tracking-wider text-foreground">Product</h4>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-semibold">
-                <li><a href="#features" className="hover:text-foreground transition-smooth">Features</a></li>
-                <li><a href="#pricing" className="hover:text-foreground transition-smooth">Pricing</a></li>
-                <li><Link to="/discover" className="hover:text-foreground transition-smooth">Discover cafes</Link></li>
-                <li><Link to="/for-cafes/auth" className="hover:text-foreground transition-smooth">Sign in</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-display text-xs font-black mb-4 uppercase tracking-wider text-foreground">Company</h4>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-semibold">
-                <li><a href="#testimonials" className="hover:text-foreground transition-smooth">Customers</a></li>
-                <li><a href="mailto:hello@cafeboost.app" className="hover:text-foreground transition-smooth">Contact</a></li>
-                <li><a href="#" className="hover:text-foreground transition-smooth">About</a></li>
-                <li><a href="#" className="hover:text-foreground transition-smooth">Careers</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-display text-xs font-black mb-4 uppercase tracking-wider text-foreground">Legal</h4>
-              <ul className="space-y-2.5 text-xs text-muted-foreground font-semibold">
-                <li><a href="#" className="hover:text-foreground transition-smooth">Privacy</a></li>
-                <li><a href="#" className="hover:text-foreground transition-smooth">Terms</a></li>
-                <li><a href="#" className="hover:text-foreground transition-smooth">Security</a></li>
-                <li><a href="#" className="hover:text-foreground transition-smooth">Cookies</a></li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-12 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground font-semibold">
-            <p>© 2026 CafeBoost. Brewed with care.</p>
-            <div className="flex items-center gap-4">
-              <span>hello@cafeboost.app</span>
-              <span className="hidden sm:inline">·</span>
-              <span>Made for independent cafes</span>
             </div>
           </div>
         </div>
