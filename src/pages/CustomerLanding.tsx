@@ -722,7 +722,11 @@ function HeroPhoneMockup() {
               </div>
             </div>
 
-            {/* Quick action 2x2 grid (matches Home.tsx quick actions) */}
+            {/* Quick action 2x2 grid (matches Home.tsx quick actions).
+                Square cards (aspect-square) — matches the real Home.tsx
+                SurfaceCard look. For the mockup we use aspect-square so
+                each card is a perfect square, matching the user's
+                'should look like squares' request. */}
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
@@ -730,7 +734,7 @@ function HeroPhoneMockup() {
                 { label: "Rewards", sub: "Redeem free drinks", icon: Gift },
                 { label: "My Orders", sub: "Track live", icon: ShoppingBag },
               ].map((t) => (
-                <div key={t.label} className="rounded-xl border border-border/60 bg-card p-2.5 h-[56px] flex flex-col justify-between">
+                <div key={t.label} className="aspect-square rounded-xl border border-border/60 bg-card/80 backdrop-blur-sm p-2 flex flex-col justify-between hover:border-accent/40 transition-all">
                   <div className="w-7 h-7 rounded-lg bg-accent-soft border border-accent/15 flex items-center justify-center">
                     <t.icon className="w-3.5 h-3.5 text-accent" />
                   </div>
