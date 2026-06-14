@@ -1,6 +1,10 @@
 /**
  * LiveMarquee — Marquee of REAL cafe names fetched from the DB.
  * Used by BOTH customer and owner landing pages for visual consistency.
+ *
+ * Theme-aware: uses muted/foreground theme tokens so it adapts to light/dark.
+ * In light mode → light background (muted/40) with dark text
+ * In dark mode  → dark background (foreground) with light text
  * No placeholders, no random names. If no cafes, renders nothing.
  */
 import { Coffee } from "lucide-react";
@@ -8,30 +12,28 @@ import { Marquee } from "@/components/Marquee";
 import { useLiveCafes } from "@/hooks/useLiveData";
 
 interface LiveMarqueeProps {
-  variant?: "dark" | "light";
   speed?: number;
 }
 
-export function LiveMarquee({ variant = "light", speed = 30 }: LiveMarqueeProps) {
+export function LiveMarquee({ speed = 30 }: LiveMarqueeProps) {
   const { cafes } = useLiveCafes(12);
-  const isDark = variant === "dark";
 
   if (cafes.length === 0) return null;
 
   return (
     <section
-      className={`${isDark ? "bg-foreground text-background" : "bg-secondary/30 text-foreground"} py-4 border-y ${isDark ? "border-background/10" : "border-border/40"} overflow-hidden`}
+      className="py-5 border-y border-border/40 bg-muted/40 dark:bg-foreground dark:border-border/10 overflow-hidden"
     >
-      <Marquee speed={speed} className="opacity-90">
+      <Marquee speed={speed} className="opacity-95">
         {cafes.map((c) => (
           <span
             key={c.id}
-            className={`text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6 ${isDark ? "text-background/80" : "text-foreground/80"}`}
+            className="text-sm font-bold tracking-wide uppercase flex items-center gap-3 px-6 text-foreground/80 dark:text-background/80"
           >
-            <Coffee className={`w-3.5 h-3.5 ${isDark ? "text-accent" : "text-accent"}`} />
+            <Coffee className="w-3.5 h-3.5 text-accent" />
             {c.name}
             {c.city && (
-              <span className={`text-[10px] font-medium ${isDark ? "text-background/40" : "text-muted-foreground/60"}`}>
+              <span className="text-[10px] font-medium text-muted-foreground/70">
                 · {c.city}
               </span>
             )}
