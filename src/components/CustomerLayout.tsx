@@ -138,7 +138,7 @@ export function CustomerLayout() {
           items "disappear gradually by going blurry" — first they fade
           into the background, then the frosted glass blurs whatever
           remains visible behind the dock. */}
-      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl safe-bottom transition-shadow duration-300">
+      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl transition-shadow duration-300">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end
@@ -152,14 +152,14 @@ export function CustomerLayout() {
                 {...prefetchHandlers(prefetchKey)}
                 data-cursor={label}
                 className={() =>
-                  `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-bold tracking-wide transition-swift rounded-xl ${
+                  `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-bold tracking-wide rounded-xl transition-all duration-200 ${
                     isActive
                       ? "text-accent bg-accent-soft/40"
                       : "text-muted-foreground/80 hover:text-foreground hover:bg-muted/30"
                   }`
                 }
               >
-                <Icon className="w-[18px] h-[18px]" />
+                <Icon className={`w-[18px] h-[18px] transition-transform duration-200 ${isActive ? "scale-110" : ""}`} />
                 <span>{label}</span>
               </NavLink>
             );
