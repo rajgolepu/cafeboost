@@ -265,10 +265,12 @@ export default function CustomerLanding() {
               <HeroPhoneMockup />
             </TiltCard>
 
-            {/* Floating rewards card — desktop only. Mirrors Landing.tsx
-                card 1: bottom-left corner, w-52, -3deg rotation, sm:block. */}
+            {/* Floating rewards card — desktop only. Card 1: bottom-left
+                corner. Brought IN closer than the owner dashboard's card
+                (iPhone is narrower), so the card visibly touches the
+                iPhone body but doesn't overlap it deeply. */}
             <motion.div
-              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden sm:block z-20"
+              className="absolute -bottom-3 -left-1 sm:-left-3 w-52 hidden sm:block z-20"
               initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
               animate={{
                 opacity: 1,
@@ -304,10 +306,12 @@ export default function CustomerLanding() {
               </SurfaceCard>
             </motion.div>
 
-            {/* Floating menu-item card — desktop only. Mirrors Landing.tsx
-                card 2: top-right corner, w-48, +3deg rotation, sm:block. */}
+            {/* Floating menu-item card — desktop only. Card 2: top-right
+                corner. Brought IN closer than the owner dashboard's card
+                (iPhone is narrower), so the card visibly touches the
+                iPhone body but doesn't overlap it deeply. */}
             <motion.div
-              className="absolute -top-4 -right-2 sm:-right-6 w-48 hidden sm:block z-20"
+              className="absolute -top-2 right-0 sm:-right-3 w-48 hidden sm:block z-20"
               initial={{ opacity: 0, y: 20, rotate: 5 }}
               animate={{
                 opacity: 1,
@@ -508,13 +512,13 @@ export default function CustomerLanding() {
       {/* Theme-aware: muted background + foreground text. In light mode the
           section is a soft off-white island; in dark mode it becomes a
           deeper charcoal island. Numbers are DARK on light bg in light
-          mode, LIGHT on dark bg in dark mode — i.e. always readable. */}
+          mode, LIGHT on dark bg in dark mode — i.e. always readable.
+          Container width, card style, label margin, counter props all
+          match Landing.tsx (#stats) byte-for-byte. */}
       <section className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40">
-        <div className="absolute inset-0 opacity-20">
-          <MeshGradient colors={["#FF6B2C", "#E54A1A", "#BF360C"]} />
-        </div>
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+        <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
             <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
             <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
               Built for coffee cities
@@ -522,8 +526,7 @@ export default function CustomerLanding() {
             <p className="mt-4 text-base text-muted-foreground font-medium">
               From Bangalore to Mumbai — independent cafes and their regulars.
             </p>
-          </div>
-          {/* Mirrors Landing.tsx (#stats) — font-black + text-sm labels + gap-8 + md:grid-cols-4 */}
+          </FadeInOnView>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
               { label: "Live cafes", value: liveStats.liveCafes },
@@ -532,11 +535,14 @@ export default function CustomerLanding() {
               { label: "Cities live", value: liveStats.distinctCities },
             ].map((s, i) => (
               <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
-                <div className="h-full text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft flex flex-col items-center justify-center">
-                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-none">
-                    <AnimatedCounter value={s.value} duration={2} />
+                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                    {/* className="" overrides AnimatedCounter's default
+                        font-mono-numbers so the number inherits parent's
+                        font-display (Fraunces) — matches owner byte-for-byte */}
+                    <AnimatedCounter value={s.value} duration={2} className="" />
                   </p>
-                  <p className="mt-3 text-sm font-semibold text-muted-foreground uppercase tracking-wider leading-tight">
+                  <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
                     {s.label}
                   </p>
                 </div>
