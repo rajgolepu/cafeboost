@@ -73,6 +73,64 @@ export type Database = {
           },
         ]
       }
+      billing_events: {
+        Row: {
+          amount_inr: number | null
+          cafe_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          raw: Json
+          razorpay_payment_id: string | null
+          razorpay_subscription_id: string | null
+          subscription_id: string | null
+        }
+        Insert: {
+          amount_inr?: number | null
+          cafe_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          raw?: Json
+          razorpay_payment_id?: string | null
+          razorpay_subscription_id?: string | null
+          subscription_id?: string | null
+        }
+        Update: {
+          amount_inr?: number | null
+          cafe_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          raw?: Json
+          razorpay_payment_id?: string | null
+          razorpay_subscription_id?: string | null
+          subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_events_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_events_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_events_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "cafe_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           average_spend: number | null
@@ -335,6 +393,94 @@ export type Database = {
           },
         ]
       }
+      cafe_subscriptions: {
+        Row: {
+          cafe_id: string
+          cancel_at_period_end: boolean
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          notes: string | null
+          past_due_since: string | null
+          paused_at: string | null
+          paused_reason: string | null
+          plan_id: string | null
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr: number | null
+          trial_ends_at: string | null
+          trial_started_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          cafe_id: string
+          cancel_at_period_end?: boolean
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          notes?: string | null
+          past_due_since?: string | null
+          paused_at?: string | null
+          paused_reason?: string | null
+          plan_id?: string | null
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr?: number | null
+          trial_ends_at?: string | null
+          trial_started_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cafe_id?: string
+          cancel_at_period_end?: boolean
+          cancelled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          notes?: string | null
+          past_due_since?: string | null
+          paused_at?: string | null
+          paused_reason?: string | null
+          plan_id?: string | null
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          status?: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr?: number | null
+          trial_ends_at?: string | null
+          trial_started_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cafe_subscriptions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: true
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cafe_subscriptions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: true
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cafe_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cafes: {
         Row: {
           accept_online_orders: boolean
@@ -343,6 +489,7 @@ export type Database = {
           analytics_enabled: boolean
           auto_response_feedback: boolean
           banner_url: string | null
+          booking_duration_minutes: number
           cash_drawer_enabled: boolean
           city: string | null
           country: string | null
@@ -402,6 +549,7 @@ export type Database = {
           analytics_enabled?: boolean
           auto_response_feedback?: boolean
           banner_url?: string | null
+          booking_duration_minutes?: number
           cash_drawer_enabled?: boolean
           city?: string | null
           country?: string | null
@@ -461,6 +609,7 @@ export type Database = {
           analytics_enabled?: boolean
           auto_response_feedback?: boolean
           banner_url?: string | null
+          booking_duration_minutes?: number
           cash_drawer_enabled?: boolean
           city?: string | null
           country?: string | null
@@ -904,6 +1053,7 @@ export type Database = {
           last_visit_at: string | null
           loyalty_points: number
           total_visits: number
+          updated_at: string
         }
         Insert: {
           cafe_id: string
@@ -913,6 +1063,7 @@ export type Database = {
           last_visit_at?: string | null
           loyalty_points?: number
           total_visits?: number
+          updated_at?: string
         }
         Update: {
           cafe_id?: string
@@ -922,6 +1073,7 @@ export type Database = {
           last_visit_at?: string | null
           loyalty_points?: number
           total_visits?: number
+          updated_at?: string
         }
         Relationships: [
           {
@@ -951,6 +1103,7 @@ export type Database = {
           metadata: Json
           required_points: number
           title: string
+          updated_at: string
         }
         Insert: {
           active?: boolean
@@ -962,6 +1115,7 @@ export type Database = {
           metadata?: Json
           required_points?: number
           title: string
+          updated_at?: string
         }
         Update: {
           active?: boolean
@@ -973,6 +1127,7 @@ export type Database = {
           metadata?: Json
           required_points?: number
           title?: string
+          updated_at?: string
         }
         Relationships: [
           {
@@ -1052,6 +1207,7 @@ export type Database = {
           name: string
           price: number
           tags: string[]
+          updated_at: string
         }
         Insert: {
           available?: boolean
@@ -1065,6 +1221,7 @@ export type Database = {
           name: string
           price?: number
           tags?: string[]
+          updated_at?: string
         }
         Update: {
           available?: boolean
@@ -1078,6 +1235,7 @@ export type Database = {
           name?: string
           price?: number
           tags?: string[]
+          updated_at?: string
         }
         Relationships: [
           {
@@ -1471,6 +1629,30 @@ export type Database = {
           },
         ]
       }
+      platform_settings: {
+        Row: {
+          description: string | null
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+        }
+        Insert: {
+          description?: string | null
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: Json
+        }
+        Update: {
+          description?: string | null
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birthday: string | null
@@ -1558,6 +1740,57 @@ export type Database = {
             columns: ["referred_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          cafe_id: string | null
+          created_at: string
+          endpoint: string
+          id: string
+          last_used_at: string | null
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          cafe_id?: string | null
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_used_at?: string | null
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          cafe_id?: string | null
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string | null
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -1930,6 +2163,57 @@ export type Database = {
           },
         ]
       }
+      subscription_plans: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          display_order: number
+          features: Json
+          id: string
+          is_active: boolean
+          max_customers: number | null
+          max_locations: number
+          name: string
+          price_monthly_inr: number
+          price_yearly_inr: number | null
+          razorpay_plan_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          features?: Json
+          id?: string
+          is_active?: boolean
+          max_customers?: number | null
+          max_locations?: number
+          name: string
+          price_monthly_inr: number
+          price_yearly_inr?: number | null
+          razorpay_plan_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          features?: Json
+          id?: string
+          is_active?: boolean
+          max_customers?: number | null
+          max_locations?: number
+          name?: string
+          price_monthly_inr?: number
+          price_yearly_inr?: number | null
+          razorpay_plan_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       tables: {
         Row: {
           cafe_id: string
@@ -2041,6 +2325,7 @@ export type Database = {
           analytics_enabled: boolean | null
           auto_response_feedback: boolean | null
           banner_url: string | null
+          booking_duration_minutes: number | null
           cash_drawer_enabled: boolean | null
           city: string | null
           country: string | null
@@ -2097,6 +2382,7 @@ export type Database = {
           analytics_enabled?: boolean | null
           auto_response_feedback?: boolean | null
           banner_url?: string | null
+          booking_duration_minutes?: number | null
           cash_drawer_enabled?: boolean | null
           city?: string | null
           country?: string | null
@@ -2153,6 +2439,7 @@ export type Database = {
           analytics_enabled?: boolean | null
           auto_response_feedback?: boolean | null
           banner_url?: string | null
+          booking_duration_minutes?: number | null
           cash_drawer_enabled?: boolean | null
           city?: string | null
           country?: string | null
@@ -2234,6 +2521,8 @@ export type Database = {
       }
     }
     Functions: {
+      _get_push_auth: { Args: never; Returns: string }
+      _push_function_url: { Args: never; Returns: string }
       add_to_waitlist: {
         Args: {
           _booking_date: string
@@ -2257,6 +2546,100 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_change_plan: {
+        Args: { _cafe_id: string; _plan_id: string }
+        Returns: {
+          cafe_id: string
+          cancel_at_period_end: boolean
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          notes: string | null
+          past_due_since: string | null
+          paused_at: string | null
+          paused_reason: string | null
+          plan_id: string | null
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr: number | null
+          trial_ends_at: string | null
+          trial_started_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cafe_subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_extend_trial: {
+        Args: { _cafe_id: string; _days: number }
+        Returns: {
+          cafe_id: string
+          cancel_at_period_end: boolean
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          notes: string | null
+          past_due_since: string | null
+          paused_at: string | null
+          paused_reason: string | null
+          plan_id: string | null
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr: number | null
+          trial_ends_at: string | null
+          trial_started_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cafe_subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_set_subscription_status: {
+        Args: {
+          _cafe_id: string
+          _new_status: Database["public"]["Enums"]["subscription_status"]
+          _reason?: string
+        }
+        Returns: {
+          cafe_id: string
+          cancel_at_period_end: boolean
+          cancelled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          notes: string | null
+          past_due_since: string | null
+          paused_at: string | null
+          paused_reason: string | null
+          plan_id: string | null
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          status: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr: number | null
+          trial_ends_at: string | null
+          trial_started_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cafe_subscriptions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       advance_order_workflow: {
         Args: {
           _next_status: Database["public"]["Enums"]["order_status"]
@@ -2264,14 +2647,11 @@ export type Database = {
         }
         Returns: Json
       }
-      apply_referral_code: {
-        Args: { _code: string; _referred_id: string }
-        Returns: Json
-      }
       approve_redemption: {
         Args: { _redemption_id: string }
         Returns: undefined
       }
+      become_cafe_owner: { Args: never; Returns: Json }
       calculate_staff_efficiency_score: {
         Args: {
           p_avg_prep_time_seconds: number
@@ -2280,6 +2660,7 @@ export type Database = {
         }
         Returns: number
       }
+      can_accept_orders: { Args: { _cafe_id: string }; Returns: boolean }
       can_user_act_on: {
         Args: { _action: string; _cafe_id: string; _user_id: string }
         Returns: boolean
@@ -2305,10 +2686,6 @@ export type Database = {
         }
         Returns: string
       }
-      complete_referral: {
-        Args: { _cafe_id: string; _referral_id: string }
-        Returns: Json
-      }
       create_booking_atomic: {
         Args: {
           _booking_date: string
@@ -2319,6 +2696,7 @@ export type Database = {
           _customer_user_id: string
           _notes?: string
           _persons: number
+          _table_no?: string
         }
         Returns: string
       }
@@ -2332,11 +2710,6 @@ export type Database = {
       }
       end_break: { Args: never; Returns: Json }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
-      generate_referral_code: { Args: { _user_id: string }; Returns: string }
-      generate_table_qr_code: {
-        Args: { cafe_id: string; table_id: string }
-        Returns: string
-      }
       get_available_tables: {
         Args: {
           _booking_date?: string
@@ -2348,6 +2721,21 @@ export type Database = {
           capacity: number
           location_description: string
           status: Database["public"]["Enums"]["table_status"]
+          table_id: string
+          table_name: string
+          table_number: string
+        }[]
+      }
+      get_available_tables_for_booking: {
+        Args: {
+          _booking_date: string
+          _booking_time: string
+          _cafe_id: string
+          _persons: number
+        }
+        Returns: {
+          location_description: string
+          seats: number
           table_id: string
           table_name: string
           table_number: string
@@ -2397,9 +2785,25 @@ export type Database = {
       }
       get_live_ops_board: { Args: { _cafe_id: string }; Returns: Json }
       get_my_staff_stats: { Args: { _days?: number }; Returns: Json }
-      get_or_create_referral_code: {
-        Args: { _user_id: string }
-        Returns: string
+      get_my_subscription: {
+        Args: never
+        Returns: {
+          cafe_id: string
+          can_accept_orders: boolean
+          cancel_at_period_end: boolean
+          current_period_end: string
+          grace_days_remaining: number
+          past_due_since: string
+          plan_code: string
+          plan_name: string
+          price_monthly_inr: number
+          status: Database["public"]["Enums"]["subscription_status"]
+          subscribed_price_monthly_inr: number
+          subscription_id: string
+          trial_days_remaining: number
+          trial_ends_at: string
+          trial_started_at: string
+        }[]
       }
       get_order_timer_status: {
         Args: { _order_id: string }
@@ -2419,23 +2823,8 @@ export type Database = {
         Args: { _cafe_id: string; _end: string; _start: string }
         Returns: Json
       }
+      get_platform_metrics: { Args: never; Returns: Json }
       get_site_url: { Args: never; Returns: string }
-      get_staff_leaderboard: {
-        Args: { p_cafe_id: string; p_period_days?: number }
-        Returns: {
-          average_preparation_time_seconds: number
-          change_from_previous: number
-          customer_satisfaction_rating: number
-          efficiency_score: number
-          orders_processed: number
-          rank: number
-          revenue_contribution_pct: number
-          role: string
-          staff_id: string
-          staff_name: string
-          trend: string
-        }[]
-      }
       get_staff_performance: {
         Args: { _cafe_id: string; _days?: number }
         Returns: Json
@@ -2483,6 +2872,7 @@ export type Database = {
         Args: { _cafe_id: string; _user_id: string }
         Returns: boolean
       }
+      is_super_admin: { Args: { _user_id?: string }; Returns: boolean }
       join_staff_with_code: {
         Args: { _code: string; _full_name?: string }
         Returns: Json
@@ -2520,6 +2910,29 @@ export type Database = {
       kds_set_credentials: {
         Args: { _cafe_id: string; _new_code: string; _new_pin: string }
         Returns: Json
+      }
+      list_cafes_for_admin: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _search?: string
+          _status_filter?: string
+        }
+        Returns: {
+          cafe_created_at: string
+          cafe_id: string
+          cafe_name: string
+          cafe_slug: string
+          city: string
+          current_period_end: string
+          owner_email: string
+          owner_name: string
+          plan_code: string
+          subscription_status: Database["public"]["Enums"]["subscription_status"]
+          total_orders: number
+          total_revenue_inr: number
+          trial_ends_at: string
+        }[]
       }
       log_security_event: {
         Args: {
@@ -2586,10 +2999,6 @@ export type Database = {
         Args: { _amount: number; _order_id: string; _refund_id: string }
         Returns: Json
       }
-      record_staff_performance_snapshot: {
-        Args: { _cafe_id: string; _staff_id: string }
-        Returns: Json
-      }
       redeem_reward: { Args: { _reward_id: string }; Returns: Json }
       refresh_cafe_analytics: { Args: never; Returns: undefined }
       resume_order_timer: { Args: { _order_id: string }; Returns: undefined }
@@ -2602,7 +3011,7 @@ export type Database = {
       }
       send_booking_reminder: {
         Args: { _booking_id: string; _reminder_type?: string }
-        Returns: boolean
+        Returns: undefined
       }
       set_order_eta: {
         Args: { _minutes: number; _order_id: string }
@@ -2637,6 +3046,7 @@ export type Database = {
         | "chef"
         | "waiter"
         | "runner"
+        | "super_admin"
       booking_status:
         | "pending"
         | "confirmed"
@@ -2668,6 +3078,12 @@ export type Database = {
       redemption_status: "pending" | "redeemed" | "cancelled"
       refund_status: "none" | "requested" | "refunded" | "rejected"
       reward_kind: "points" | "visits" | "birthday" | "referral"
+      subscription_status:
+        | "trialing"
+        | "active"
+        | "past_due"
+        | "cancelled"
+        | "paused"
       table_status:
         | "available"
         | "occupied"
@@ -2813,6 +3229,7 @@ export const Constants = {
         "chef",
         "waiter",
         "runner",
+        "super_admin",
       ],
       booking_status: [
         "pending",
@@ -2848,6 +3265,13 @@ export const Constants = {
       redemption_status: ["pending", "redeemed", "cancelled"],
       refund_status: ["none", "requested", "refunded", "rejected"],
       reward_kind: ["points", "visits", "birthday", "referral"],
+      subscription_status: [
+        "trialing",
+        "active",
+        "past_due",
+        "cancelled",
+        "paused",
+      ],
       table_status: [
         "available",
         "occupied",
@@ -2859,3 +3283,4 @@ export const Constants = {
     },
   },
 } as const
+

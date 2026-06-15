@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
-import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
 import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
-import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Loader2, Award, QrCode, ArrowRight } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { NoCafeSelected } from "@/components/NoCafeSelected";
+import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Sparkles } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,9 @@ export default function CustomerHome() {
   const { cart, add, inc, dec } = useCart();
   const navigate = useNavigate();
 
-  useEffect(() => { if (!cafe) navigate("/discover"); }, [cafe, navigate]);
+  useEffect(() => {
+    document.title = "Home · CafeBoost";
+  }, []);
 
   const { data: loyalty, isLoading: loyaltyLoading } = useQuery({
     queryKey: ["loyalty", cafe?.id, user?.id],
@@ -48,6 +51,22 @@ export default function CustomerHome() {
     enabled: !!cafe && !!user,
   });
 
+  // Public discovery feed — anonymous-safe (menu_items RLS public-readable).
+  // Shows up for new users (no favorites yet) so the home page never feels empty.
+  const { data: popular = [] } = useQuery({
+    queryKey: ["popular-menu", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data } = await supabase.from("menu_items")
+        .select("id, name, price, description, category")
+        .eq("cafe_id", cafe.id).eq("available", true)
+        .order("category").order("name").limit(6);
+      return (data as Featured[]) || [];
+    },
+    enabled: !!cafe,
+    staleTime: 1000 * 60 * 5,
+  });
+
   const { data: recent = [], isLoading: recentLoading } = useQuery({
     queryKey: ["recent-orders", cafe?.id, user?.id],
     queryFn: async () => {
@@ -69,14 +88,18 @@ export default function CustomerHome() {
 
   const loading = loyaltyLoading || featuredLoading || recentLoading;
 
-  if (!cafe) return null;
+  if (!cafe) {
+    return (
+      <>
+        <NoCafeSelected message="Pick a cafe to see your loyalty pass, featured items, and recent orders." />
+      </>
+    );
+  }
   if (loading && !featured.length) {
     return (
-      <CustomerLayout>
-        <div className="grid place-items-center py-20">
-          <Loader2 className="w-6 h-6 animate-spin text-accent" />
-        </div>
-      </CustomerLayout>
+      <>
+        <PageSkeleton variant="list" rows={4} />
+      </>
     );
   }
 
@@ -87,94 +110,36 @@ export default function CustomerHome() {
   };
 
   return (
-    <CustomerLayout>
+    <>
       <div className="space-y-6 max-w-xl mx-auto pb-12">
-        {/* Welcome Section */}
-        <div className="px-1.5 pt-2">
-          <p className="text-xs font-bold text-accent uppercase tracking-wider">{timeGreeting}</p>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight mt-1 text-foreground">
-            {firstName ? `${firstName} ☕` : `${cafe.name}`}
-          </h1>
-          <p className="text-xs text-muted-foreground font-semibold mt-1">
-            {user ? "Ready for a fresh cup of coffee?" : "Sign in to track orders, earn rewards, and book a table."}
-          </p>
+        {/* Welcome Section — with avatar circle (iOS-accurate) */}
+        <div className="px-1.5 pt-2 flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-base shrink-0 shadow-soft">
+            {(firstName || cafe.name || "C").charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-accent uppercase tracking-wider">{timeGreeting}</p>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight mt-0.5 text-foreground leading-tight truncate">
+              {firstName ? `${firstName} ☕` : `${cafe.name}`}
+            </h1>
+            <p className="text-xs text-muted-foreground font-semibold mt-0.5 truncate">
+              {user ? "Ready for a fresh cup of coffee?" : "Sign in to track orders, earn rewards, and book a table."}
+            </p>
+          </div>
         </div>
 
-        {/* Apple Wallet Style Virtual Cafe Pass */}
-        {user && loyalty ? (
-          <SurfaceCard 
-            glow
-            glowColor="rgba(249, 115, 22, 0.12)"
-            className="p-5 text-white bg-gradient-accent border-0 relative overflow-hidden flex flex-col justify-between h-44 rounded-2xl shadow-glow"
-          >
-            {/* Design accents */}
-            <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/5 rounded-full border border-white/10" />
-            <div className="absolute right-12 bottom-6 w-20 h-20 bg-white/5 rounded-full border border-white/10" />
-
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-white" />
-                <span className="text-[10px] font-black tracking-widest uppercase text-white/90">
-                  {cafe.name} Rewards
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-2.5">
-              <p className="text-[9px] font-black uppercase text-white/70 tracking-wider">Loyalty Balance</p>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-mono-numbers text-4xl font-extrabold tracking-tighter">
-                  <AnimatedCounter value={loyalty.loyalty_points} />
-                </span>
-                <span className="text-xs font-black uppercase tracking-wider text-white/90">points</span>
-              </div>
-            </div>
-
-            <div className="flex items-end justify-between border-t border-white/15 pt-3.5 mt-2">
-              <div className="flex items-center gap-5">
-                <div className="w-full text-right">
-                  <p className="text-[8px] font-bold text-white/60 uppercase tracking-wider">Visits</p>
-                  <p className="font-mono-numbers text-sm font-extrabold mt-0.5">
-                    {loyalty.total_visits}
-                  </p>
-                </div>
-              </div>
-              <Link to="/app/rewards">
-                <Button size="sm" className="bg-white text-accent hover:bg-white/95 rounded-xl h-7 px-3 text-[10px] font-black tracking-wider uppercase flex items-center gap-1 shadow-soft">
-                  <QrCode className="w-3 h-3" /> Scan Pass
-                </Button>
-              </Link>
-            </div>
-          </SurfaceCard>
-        ) : !user && (
-          <SurfaceCard elevation="interactive" className="p-4 flex items-center justify-between border-border/80" onClick={() => navigate("/auth?mode=signin&returnTo=/app")}>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
-                <Gift className="w-5 h-5 text-accent" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-black text-foreground">Collect Cafe Rewards</p>
-                <p className="text-[10px] text-muted-foreground font-medium mt-0.5">Sign in to earn points on every purchase</p>
-              </div>
-            </div>
-            <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground p-0">
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </SurfaceCard>
-        )}
-
-        {/* Quick Action Navigation Grid */}
+        {/* Quick Action Navigation Grid — unified editorial style */}
         <div className="grid grid-cols-2 gap-3">
           {[
-            { to: "/app/menu", label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed, bg: "bg-orange-500/5 hover:bg-orange-500/10 border-orange-500/10" },
-            { to: "/app/book", label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck, bg: "bg-emerald-500/5 hover:bg-emerald-500/10 border-emerald-500/10" },
-            { to: "/app/rewards", label: "Rewards", sub: "Redeem free drinks", icon: Gift, bg: "bg-indigo-500/5 hover:bg-indigo-500/10 border-indigo-500/10" },
-            { to: "/app/orders", label: "My Orders", sub: "Track live preparation", icon: ShoppingBag, bg: "bg-pink-500/5 hover:bg-pink-500/10 border-pink-500/10" },
+            { to: "/app/menu", label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
+            { to: "/app/book", label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
+            { to: "/app/rewards", label: "Rewards", sub: "Redeem free drinks", icon: Gift },
+            { to: "/app/orders", label: "My Orders", sub: "Track live preparation", icon: ShoppingBag },
           ].map(t => (
             <Link key={t.to} to={t.to} className="block group">
-              <SurfaceCard elevation="interactive" className={`p-4 h-full border ${t.bg} flex flex-col justify-between items-start text-left`}>
-                <div className="w-8 h-8 rounded-xl bg-background flex items-center justify-center shadow-soft group-hover:scale-110 transition-transform">
-                  <t.icon className="w-4 h-4 text-accent" />
+              <SurfaceCard elevation="interactive" className="p-4 h-full border border-border/60 hover:border-accent/40 bg-card/80 backdrop-blur-sm flex flex-col justify-between items-start text-left transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-soft">
+                <div className="w-11 h-11 rounded-xl bg-accent-soft border border-accent/15 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
+                  <t.icon className="w-5 h-5 text-accent" />
                 </div>
                 <div className="mt-4">
                   <p className="font-extrabold text-sm text-foreground">{t.label}</p>
@@ -185,116 +150,188 @@ export default function CustomerHome() {
           ))}
         </div>
 
-        {/* Popular Featured Items */}
-        {featured.length > 0 && (
-          <div className="space-y-3">
+        {/* Popular at {cafe} — default discovery feed for new users */}
+        {featured.length === 0 && popular.length > 0 && (
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
               <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
-                <Star className="w-4 h-4 text-accent fill-accent" /> Customer Favorites
+                <Sparkles className="w-4 h-4 text-accent" /> Popular at {cafe.name}
               </h2>
               <Link to="/app/menu" className="text-xs text-accent font-extrabold hover:underline">
-                View All
+                See Menu
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {featured.map(f => {
+            <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
+              {popular.slice(0, 5).map(f => {
                 const inCart = cart.find(c => c.id === f.id);
                 return (
-                  <SurfaceCard key={f.id} className="p-3.5 flex flex-col justify-between h-48 border-border/60">
-                    <div className="min-w-0">
-                      <span className="text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+                  <div key={f.id} className="flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors">
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {f.category.toLowerCase().includes("coffee") ? "☕" :
+                       f.category.toLowerCase().includes("bakery") || f.category.toLowerCase().includes("food") ? "🥐" :
+                       f.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
                         {f.category}
-                      </span>
-                      <h3 className="text-xs font-extrabold text-foreground mt-1 truncate">
-                        {f.name}
-                      </h3>
-                      {f.description && (
-                        <p className="text-[10px] text-muted-foreground font-medium mt-0.5 line-clamp-2 leading-relaxed">
-                          {f.description}
-                        </p>
-                      )}
+                      </p>
                     </div>
-                    
-                    <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-                      <span className="font-mono-numbers text-xs font-black text-foreground">
-                        {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
-                      </span>
-                      {inCart ? (
-                        <div className="flex items-center gap-2 bg-muted p-0.5 rounded-xl border border-border/40 shrink-0">
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); dec(f.id); }} 
-                            className="w-6 h-6 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift"
-                          >
-                            −
-                          </button>
-                          <span className="text-xs font-extrabold px-0.5">{inCart.qty}</span>
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); inc(f.id); }} 
-                            className="w-6 h-6 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-xs shadow-soft transition-swift"
-                          >
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="h-7 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 px-3 hover:bg-accent-soft hover:text-accent hover:border-accent/20 transition-swift shrink-0" 
-                          onClick={() => handleAdd(f)}
-                        >
-                          Add
-                        </Button>
-                      )}
-                    </div>
-                  </SurfaceCard>
+                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                      {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
+                    </span>
+                    {inCart ? (
+                      <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40 shrink-0">
+                        <button type="button" aria-label="Decrease" onClick={() => dec(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">−</button>
+                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <button type="button" aria-label="Increase" onClick={() => inc(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">+</button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => handleAdd(f)}
+                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0">
+                        Add
+                      </Button>
+                    )}
+                  </div>
                 );
               })}
             </div>
           </div>
         )}
 
-        {/* Recent Order History */}
+        {/* Customer Favorites — compact list rows, no large square cards */}
+        {featured.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
+                <Star className="w-4 h-4 text-accent fill-accent" /> Your Favorites
+              </h2>
+              <Link to="/app/favorites" className="text-xs text-accent font-extrabold hover:underline">
+                View All
+              </Link>
+            </div>
+            {/* Compact list rows — small thumb + name + price + add button */}
+            <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
+              {featured.slice(0, 5).map(f => {
+                const inCart = cart.find(c => c.id === f.id);
+                return (
+                  <div key={f.id} className="flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors">
+                    {/* Small circular thumb with category emoji */}
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {f.category.toLowerCase().includes("coffee") ? "☕" :
+                       f.category.toLowerCase().includes("bakery") || f.category.toLowerCase().includes("food") ? "🥐" :
+                       f.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
+                    {/* Name + category + price */}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
+                        {f.category}
+                      </p>
+                    </div>
+                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                      {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
+                    </span>
+                    {inCart ? (
+                      <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="Decrease"
+                          onClick={() => dec(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
+                        >
+                          −
+                        </button>
+                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <button
+                          type="button"
+                          aria-label="Increase"
+                          onClick={() => inc(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleAdd(f)}
+                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
+                      >
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Recent Order History — friendly date formatting */}
         {recent.length > 0 && (
           <div className="space-y-3">
-            <h2 className="font-display text-lg font-bold px-1 text-foreground">Order History</h2>
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-display text-lg font-bold text-foreground">Recent Orders</h2>
+              <Link to="/app/orders" className="text-xs text-accent font-extrabold hover:underline">
+                View All
+              </Link>
+            </div>
             <div className="space-y-2">
-              {recent.map(r => (
-                <Link to="/app/orders" key={r.id} className="block">
-                  <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:-translate-y-0 duration-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8.5 h-8.5 rounded-xl bg-accent-soft flex items-center justify-center">
-                        <ShoppingBag className="w-4.5 h-4.5 text-accent" />
+              {recent.map(r => {
+                // Friendly relative date: "Today", "Yesterday", "2 days ago", or full date
+                const orderDate = new Date(r.created_at);
+                const now = new Date();
+                const diffMs = now.getTime() - orderDate.getTime();
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                const friendlyDate = diffDays === 0
+                  ? "Today"
+                  : diffDays === 1
+                  ? "Yesterday"
+                  : diffDays < 7
+                  ? `${diffDays} days ago`
+                  : orderDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                return (
+                  <Link to="/app/orders" key={r.id} className="block">
+                    <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+                          <ShoppingBag className="w-5 h-5 text-accent" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-foreground truncate">
+                            Order #{r.id.slice(0, 6).toUpperCase()}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                            {friendlyDate}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-black text-foreground uppercase">
-                          #{r.id.slice(0, 6)}
+                      <div className="text-right shrink-0 ml-3">
+                        <p className="text-xs font-black text-foreground">
+                          {currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(0)}
                         </p>
-                        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
-                          {new Date(r.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
+                        <span className={`inline-block text-[9px] font-black uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
+                          r.status === "completed"
+                            ? "bg-success/15 text-success"
+                            : r.status === "cancelled"
+                            ? "bg-destructive/15 text-destructive"
+                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        }`}>
+                          {r.status}
+                        </span>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-black text-foreground">
-                        {currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(2)}
-                      </p>
-                      <span className={`inline-block text-[9px] font-black uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
-                        r.status === "completed" 
-                          ? "bg-success/15 text-success" 
-                          : r.status === "cancelled" 
-                          ? "bg-destructive/15 text-destructive" 
-                          : "bg-amber-500/15 text-amber-500"
-                      }`}>
-                        {r.status}
-                      </span>
-                    </div>
-                  </SurfaceCard>
-                </Link>
-              ))}
+                    </SurfaceCard>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
-    </CustomerLayout>
+    </>
   );
 }

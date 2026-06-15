@@ -73,11 +73,14 @@ describe('Database RPC Tests', () => {
     // The important thing is it didn't fail with a SQL syntax error (like 42P01).
     if (error) {
       // Network errors (like fetch failed) should not break CI
-      if (error.message.includes('fetch failed') || error.message.includes('ECONNREFUSED')) {
-        console.warn('Network error connecting to Supabase - test skipped');
+      if (error.message.includes('fetch failed') ||
+          error.message.includes('ECONNREFUSED') ||
+          error.message.includes('no connection to the server') ||
+          error.code === 'PGRST001') {
+        console.warn('Network error connecting to Supabase - test skipped:', error.message);
         return;
       }
-      const isAuthError = error.message.includes('Not authorised') || 
+      const isAuthError = error.message.includes('Not authorised') ||
                           error.message.includes('permission denied');
       expect(isAuthError).toBe(true);
     } else {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Coffee, Loader2, QrCode, Search } from "lucide-react";
 import { setActiveCafe } from "@/lib/cafeContext";
 import { signOut, useAuth } from "@/hooks/useAuth";
+import { HoverLift, StaggerItem, StaggerList } from "@/components/design-system/AnimatedPrimitives";
 
 // Lazy-loaded — pulls @zxing only when the user actually opens the scanner.
 const QrScannerDialog = lazy(() =>
@@ -19,10 +20,13 @@ type Cafe = { id: string; slug: string; name: string; city: string | null; descr
 export default function Discover() {
   const [cafes, setCafes] = useState<Cafe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [scanOpen, setScanOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  useEffect(() => { const initial = searchParams.get("q"); if (initial) setQ(initial); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.title = "Discover Cafes — CafeBoost";
@@ -69,20 +73,24 @@ export default function Discover() {
             <QrScannerDialog open={scanOpen} onOpenChange={setScanOpen} />
           </Suspense>
         )}
-        <div className="mt-6 space-y-3">
+        <StaggerList speed="default" className="mt-6 space-y-3">
           {loading ? <div className="grid place-items-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
             : filtered.length === 0 ? <Card className="p-10 text-center"><Coffee className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" /><p className="font-display text-xl font-bold">No cafes found</p><p className="text-sm text-muted-foreground mt-1">Try another search.</p></Card>
             : filtered.map(c => (
-              <Card key={c.id} className="p-5 flex items-center justify-between hover:shadow-soft transition-smooth cursor-pointer" onClick={() => pick(c)}>
-                <div className="min-w-0">
-                  <p className="font-display font-bold text-lg truncate">{c.name}</p>
-                  {c.city && <p className="text-xs text-muted-foreground">{c.city}</p>}
-                  {c.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}
-                </div>
-                <Button variant="hero" size="sm">Visit</Button>
-              </Card>
+              <StaggerItem key={c.id}>
+                <HoverLift>
+                  <Card className="p-5 flex items-center justify-between hover:shadow-soft hover:border-accent/40 transition-smooth cursor-pointer" onClick={() => pick(c)}>
+                    <div className="min-w-0">
+                      <p className="font-display font-bold text-lg truncate">{c.name}</p>
+                      {c.city && <p className="text-xs text-muted-foreground">{c.city}</p>}
+                      {c.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}
+                    </div>
+                    <Button variant="hero" size="sm">Visit</Button>
+                  </Card>
+                </HoverLift>
+              </StaggerItem>
             ))}
-        </div>
+        </StaggerList>
       </div>
     </div>
   );

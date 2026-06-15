@@ -1,12 +1,12 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Building2, CreditCard, Package, Settings, LogOut, Menu, X, Receipt, Shield, Moon, Sun,
+  LayoutDashboard, Building2, CreditCard, Package, Settings, LogOut, Menu, X, Receipt, Shield,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
 import { signOut, useAuth } from "@/hooks/useAuth";
-import { useTheme } from "@/hooks/useTheme";
+import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Super admin portal layout. Mounted under /admin/*.
@@ -34,7 +34,6 @@ export function SuperAdminLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const { profile } = useAuth();
-  const { toggle: toggleTheme, theme } = useTheme();
 
   const onLogout = async () => { await signOut(); navigate("/"); };
 
@@ -105,9 +104,7 @@ export function SuperAdminLayout({
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">{title}</h1>
               {subtitle && <p className="text-sm text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
             </div>
-            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle dark mode">
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </Button>
+            <ThemeToggle />
             {action}
           </div>
         </header>

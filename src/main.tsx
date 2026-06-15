@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import App from "./App.tsx";
 import "./index.css";
+import { preloadAllCustomerChunks } from "./lib/prefetchers";
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   const isProd = import.meta.env.VITE_ENVIRONMENT === "production";
@@ -23,3 +24,8 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// Idle-preload customer chunks so the first tab tap feels instant
+if (typeof window !== "undefined") {
+  window.addEventListener("load", () => preloadAllCustomerChunks());
+}

@@ -1,8 +1,5 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { CustomerLayout } from "@/components/CustomerLayout";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cartContext";
 import {
   AlertDialog,
@@ -14,7 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2, ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { SurfaceCard } from "@/components/design-system/SurfaceCard";
+import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -75,28 +76,28 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
 
   if (countdown === null) return (
     <div className="mb-4 px-2">
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between">
+      <div className="bg-accent-soft/60 border border-accent/20 rounded-xl p-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-blue-600" />
+          <Clock className="w-4 h-4 text-accent" />
           <div>
-            <p className="text-xs font-bold text-blue-800">Estimated Ready Time</p>
-            <p className="text-xs text-blue-600">{etaMinutes} minute{etaMinutes !== 1 ? 's' : ''}</p>
+            <p className="text-xs font-bold text-accent-foreground">Estimated Ready Time</p>
+            <p className="text-xs text-accent-foreground/70">{etaMinutes} minute{etaMinutes !== 1 ? 's' : ''}</p>
           </div>
         </div>
-        <p className="text-xs text-blue-500/70">Updated {updatedAt ? new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</p>
+        <p className="text-xs text-accent-foreground/50">Updated {updatedAt ? new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</p>
       </div>
     </div>
   );
   const isUrgent = countdown <= 2;
   return (
     <div className="mb-4 px-2">
-      <div className={`rounded-xl p-3 flex items-center justify-between border ${isUrgent ? 'bg-amber-50 border-amber-200' : 'bg-blue-50 border-blue-200'}`}>
+      <div className={`rounded-xl p-3 flex items-center justify-between border ${isUrgent ? 'bg-warning/10 border-warning/30' : 'bg-accent-soft/60 border-accent/20'}`}>
         <div className="flex items-center gap-2">
-          <Clock className={`w-4 h-4 ${isUrgent ? 'text-amber-600 animate-pulse' : 'text-blue-600'}`} />
+          <Clock className={`w-4 h-4 ${isUrgent ? 'text-warning animate-pulse' : 'text-accent'}`} />
           <div>
-            <p className={`text-xs font-bold ${isUrgent ? 'text-amber-800' : 'text-blue-800'}`}>Estimated Ready</p>
+            <p className={`text-xs font-bold ${isUrgent ? 'text-warning-foreground' : 'text-accent-foreground'}`}>Estimated Ready</p>
             {countdown > 0 ? (
-              <p className={`text-xs font-bold ${isUrgent ? 'text-amber-600' : 'text-blue-600'}`}>
+              <p className={`text-xs font-bold ${isUrgent ? 'text-warning-foreground/80' : 'text-accent-foreground/80'}`}>
                 ~{countdown.toFixed(0)} min remaining
               </p>
             ) : (
@@ -105,7 +106,7 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
           </div>
         </div>
         {updatedAt && (
-          <p className={`text-xs ${isUrgent ? 'text-amber-500/70' : 'text-blue-500/70'}`}>
+          <p className={`text-xs ${isUrgent ? 'text-warning-foreground/60' : 'text-accent-foreground/50'}`}>
             Set {new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </p>
         )}
@@ -231,25 +232,27 @@ export default function CustomerOrders() {
     }
   };
 
-  if (isLoading && !orders.length) return <CustomerLayout title="My Orders"><div className="grid place-items-center h-64"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></CustomerLayout>;
+  if (isLoading && !orders.length) return <><PageHeader title="My Orders" /><PageSkeleton variant="list" rows={3} /></>;
 
   // Guest: show prompt to sign in
   if (!user) {
     return (
-      <CustomerLayout title="My Orders">
+      <>
+<PageHeader title="My Orders" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
           <p className="font-display text-xl font-bold">Sign in to view orders</p>
           <p className="text-sm text-muted-foreground mt-2 mb-6">Track your order history and reorder easily.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/orders")}>Sign in</Button>
         </div>
-      </CustomerLayout>
+      </>
     );
   }
 
   return (
-    <CustomerLayout title="My Orders">
-      <div className="space-y-4 pb-20 px-4">
+    <>
+<PageHeader title="My Orders" />
+      <div className="space-y-4 pb-32 px-4">
         {orders.length === 0 ? (
           <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
             <ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
@@ -261,7 +264,7 @@ export default function CustomerOrders() {
           const isPaid = o.payment_status === "paid";
 
           return (
-            <Card key={o.id} className="p-4 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+            <SurfaceCard key={o.id} elevation="interactive" className="p-4 overflow-hidden">
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -331,16 +334,16 @@ export default function CustomerOrders() {
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-between mb-4 px-2">
+                  <div className="flex justify-between mb-4 px-1">
                     {TIMELINE.map((step, i) => {
                       const reached = i <= idx;
                       const Icon = step.icon;
                       return (
-                        <div key={step.key} className="flex flex-col items-center">
-                          <div className={`w-8 h-8 rounded-full grid place-items-center ${reached ? "bg-accent text-accent-foreground shadow-lg shadow-accent/20" : "bg-muted text-muted-foreground"}`}>
+                        <div key={step.key} className="flex flex-col items-center min-w-0 flex-1 px-0.5">
+                          <div className={`w-8 h-8 rounded-full grid place-items-center shrink-0 ${reached ? "bg-accent text-accent-foreground shadow-lg shadow-accent/20" : "bg-muted text-muted-foreground"}`}>
                             <Icon className="w-4 h-4" />
                           </div>
-                          <span className={`text-[8px] mt-1 font-bold uppercase ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
+                          <span className={`text-[8px] mt-1 font-bold uppercase whitespace-nowrap text-center ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
                         </div>
                       );
                     })}
@@ -354,18 +357,23 @@ export default function CustomerOrders() {
 
               <div className="space-y-1 mb-4 border-t border-border/50 pt-3">
                 {(o.order_items || []).map(item => (
-                  <div key={item.id} className="flex justify-between text-xs text-muted-foreground">
-                    <span>{item.quantity}× {item.name}</span>
-                    <span>{fmtMoney(item.price * item.quantity, o.cafe?.currency)}</span>
+                  <div key={item.id} className="flex justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 truncate">{item.quantity}× {item.name}</span>
+                    <span className="shrink-0 font-mono-numbers">{fmtMoney(item.price * item.quantity, o.cafe?.currency)}</span>
                   </div>
                 ))}
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                {!isPaid && o.status !== 'cancelled' && (
+                {!isPaid && o.status !== 'cancelled' && o.payment_method !== 'cash' && (
                   <Button variant="hero" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
                     <Smartphone className="w-3 h-3" /> Pay {fmtMoney(o.total_amount, o.cafe?.currency)}
                   </Button>
+                )}
+                {!isPaid && o.payment_method === 'cash' && o.status !== 'cancelled' && (
+                  <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
+                    <Banknote className="w-3 h-3" /> Pay at counter
+                  </div>
                 )}
                 {!o.cancellation_requested && o.status !== "cancelled" && ["placed", "accepted"].includes(o.status) && (
                   <Button variant="outline" size="sm" className="flex-1 text-destructive border-destructive/20 h-8" onClick={() => cancelByCustomer(o.id)}>Cancel</Button>
@@ -379,7 +387,7 @@ export default function CustomerOrders() {
                   <RotateCcw className="w-3 h-3" /> Reorder
                 </Button>
               </div>
-            </Card>
+            </SurfaceCard>
           );
         })}
       </div>
@@ -423,6 +431,6 @@ export default function CustomerOrders() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </CustomerLayout>
+    </>
   );
 }

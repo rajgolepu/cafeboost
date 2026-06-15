@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -11,7 +11,10 @@ import { GuestSessionGuard } from "@/components/GuestSessionGuard";
 import { CartProvider } from "@/lib/cartContext";
 import { FloatingCart } from "@/components/FloatingCart";
 import { PageShell } from "@/components/PageShell";
-import { useCustomerOrderSubscription } from "@/hooks/useCustomerOrderSubscription";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { PageTransition } from "@/components/PageTransition";
+import { CustomerLayout } from "@/components/CustomerLayout";
+import { preloadAllCustomerChunks } from "@/lib/prefetchers";
 
 const CustomerLanding = lazy(() => import("./pages/CustomerLanding"));
 const Landing = lazy(() => import("./pages/Landing")); // SaaS landing for cafe owners
@@ -65,93 +68,113 @@ const queryClient = new QueryClient({
   },
 });
 
-const CustomerAppRoutes = () => {
-  useCustomerOrderSubscription();
+const CustomerAppRoutes = () => null; // Deprecated — routes now declared directly in App's <Routes>
+
+const App = () => {
+  // LAG FIX: idle-preload all customer chunks after the main bundle is
+  // interactive. By the time the user taps the bottom nav, all chunks
+  // are already in browser cache — first click is instant, no chunk
+  // download, no Suspense fallback flash.
+  useEffect(() => {
+    preloadAllCustomerChunks();
+  }, []);
+
   return (
-  <CartProvider>
-    <ErrorBoundary>
-      <Suspense fallback={<PageShell />}>
-        <Routes>
-          <Route path="/app" element={<RequireRole role="customer"><CustomerHome /></RequireRole>} />
-          <Route path="/app/menu" element={<RequireRole role="customer"><CustomerMenu /></RequireRole>} />
-          <Route path="/app/orders" element={<RequireRole role="customer"><CustomerOrders /></RequireRole>} />
-          <Route path="/app/profile" element={<RequireRole role="customer"><CustomerProfile /></RequireRole>} />
-          <Route path="/app/rewards" element={<RequireRole role="customer"><CustomerRewards /></RequireRole>} />
-          <Route path="/app/book" element={<RequireRole role="customer"><CustomerBook /></RequireRole>} />
-          <Route path="/app/bookings" element={<RequireRole role="customer"><CustomerBookings /></RequireRole>} />
-          <Route path="/app/favorites" element={<RequireRole role="customer"><CustomerFavorites /></RequireRole>} />
-          <Route path="/app/orders/:id/invoice" element={<RequireRole role="customer"><CustomerInvoice /></RequireRole>} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <FloatingCart />
-      </Suspense>
-    </ErrorBoundary>
-  </CartProvider>
-);
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Sonner position="top-right" richColors closeButton />
+        <HashRouter>
+          <AuthProvider>
+            <GuestSessionGuard />
+            <ErrorBoundary>
+              <Suspense fallback={<PageShell />}>
+                <Routes>
+                  {/* Public — customer-first */}
+                  <Route path="/" element={<CustomerLanding />} />
+                  <Route path="/for-cafes" element={<Landing />} />
+                  <Route path="/for-cafes/auth" element={<OwnerAuth />} />
+                  <Route path="/auth" element={<Auth />} />
+                  <Route path="/staff/join" element={<StaffJoin />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="/discover" element={<Discover />} />
+                  <Route path="/cafe/:slug" element={<CafePublic />} />
+                  <Route path="/cafe/:slug/table/:tableNo" element={<CafePublic />} />
+
+                  {/* Owner */}
+                                  <Route path="/dashboard" element={<RequireRole role="owner"><Dashboard /></RequireRole>} />
+                  <Route path="/owner/orders" element={<RequireRole role="owner"><OwnerOrders /></RequireRole>} />
+                  <Route path="/owner/bookings" element={<RequireRole role="owner"><OwnerBookings /></RequireRole>} />
+                  <Route path="/owner/customers" element={<RequireRole role="owner"><OwnerCustomers /></RequireRole>} />
+                  <Route path="/owner/loyalty" element={<RequireRole role="owner"><OwnerLoyalty /></RequireRole>} />
+                  <Route path="/owner/menu" element={<RequireRole role="owner"><OwnerMenu /></RequireRole>} />
+                  <Route path="/owner/qr" element={<RequireRole role="owner"><OwnerQR /></RequireRole>} />
+                  <Route path="/owner/table-qr" element={<Navigate to="/owner/qr" replace />} />
+                  <Route path="/owner/staff" element={<RequireRole role="owner"><OwnerStaff /></RequireRole>} />
+                  <Route path="/owner/payments" element={<RequireRole role="owner"><OwnerPayments /></RequireRole>} />
+                  <Route path="/owner/billing" element={<RequireRole role="owner"><OwnerBilling /></RequireRole>} />
+                  <Route path="/owner/live" element={<Navigate to="/owner/orders" replace />} />
+                  <Route path="/owner/settings" element={<RequireRole role="owner"><OwnerSettings /></RequireRole>} />
+
+                  {/* Staff */}
+                  <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
+                  <Route path="/staff/history" element={<RequireStaff><StaffHistory /></RequireStaff>} />
+                  <Route path="/staff/me" element={<RequireStaff><StaffMe /></RequireStaff>} />
+                  <Route path="/staff/shift" element={<RequireStaff><StaffShift /></RequireStaff>} />
+
+                  {/* Super admin */}
+                  <Route path="/admin" element={<RequireRole role="super_admin"><AdminDashboard /></RequireRole>} />
+                  <Route path="/admin/cafes" element={<RequireRole role="super_admin"><AdminCafes /></RequireRole>} />
+                  <Route path="/admin/subscriptions" element={<RequireRole role="super_admin"><AdminSubscriptions /></RequireRole>} />
+                  <Route path="/admin/plans" element={<RequireRole role="super_admin"><AdminPlans /></RequireRole>} />
+                  <Route path="/admin/billing" element={<RequireRole role="super_admin"><AdminBilling /></RequireRole>} />
+                  <Route path="/admin/settings" element={<RequireRole role="super_admin"><AdminSettings /></RequireRole>} />
+
+                  {/* KDS — paired kitchen device, no login */}
+                  <Route path="/kds" element={<KDSPage />} />
+
+                  {/* Customer app — persistent shell with bottom nav.
+                      LAG FIX: the inner <Suspense> wraps ONLY the <Outlet>
+                      so the CustomerLayout (header + bottom nav + cart) stays
+                      mounted during page navigation. Previously the outer
+                      <Suspense> at the top of <Routes> would unmount the
+                      entire layout on every navigation, showing a full-screen
+                      <PageShell> spinner for the duration of the lazy chunk
+                      download. Now only the inner content shows a content-
+                      shaped <PageSkeleton> placeholder — header, bottom nav,
+                      and floating cart stay visible. The idle-preload in the
+                      useEffect above means chunks are usually already cached
+                      so even the skeleton rarely shows. */}
+                  <Route
+                    element={
+                      <RequireRole role="customer">
+                        <CartProvider>
+                          <CustomerLayout />
+                          <FloatingCart />
+                        </CartProvider>
+                      </RequireRole>
+                    }
+                  >
+                    <Route path="/app" element={<CustomerHome />} />
+                    <Route path="/app/menu" element={<CustomerMenu />} />
+                    <Route path="/app/orders" element={<CustomerOrders />} />
+                    <Route path="/app/orders/:id/invoice" element={<CustomerInvoice />} />
+                    <Route path="/app/profile" element={<CustomerProfile />} />
+                    <Route path="/app/rewards" element={<CustomerRewards />} />
+                    <Route path="/app/book" element={<CustomerBook />} />
+                    <Route path="/app/bookings" element={<CustomerBookings />} />
+                    <Route path="/app/favorites" element={<CustomerFavorites />} />
+                  </Route>
+
+                  {/* NotFound must be the last catch-all — handles unknown routes */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </AuthProvider>
+        </HashRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
 };
-
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Sonner position="top-right" richColors closeButton />
-      <HashRouter>
-        <AuthProvider>
-          <GuestSessionGuard />
-          <ErrorBoundary>
-            <Suspense fallback={<PageShell />}>
-              <Routes>
-                {/* Public — customer-first */}
-                <Route path="/" element={<CustomerLanding />} />
-                <Route path="/for-cafes" element={<Landing />} />
-                <Route path="/for-cafes/auth" element={<OwnerAuth />} />
-                <Route path="/auth" element={<Auth />} />
-                <Route path="/staff/join" element={<StaffJoin />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
-                <Route path="/discover" element={<Discover />} />
-                <Route path="/cafe/:slug" element={<CafePublic />} />
-                <Route path="/cafe/:slug/table/:tableNo" element={<CafePublic />} />
-
-                {/* Owner */}
-                                <Route path="/dashboard" element={<RequireRole role="owner"><Dashboard /></RequireRole>} />
-                <Route path="/owner/orders" element={<RequireRole role="owner"><OwnerOrders /></RequireRole>} />
-                <Route path="/owner/bookings" element={<RequireRole role="owner"><OwnerBookings /></RequireRole>} />
-                <Route path="/owner/customers" element={<RequireRole role="owner"><OwnerCustomers /></RequireRole>} />
-                <Route path="/owner/loyalty" element={<RequireRole role="owner"><OwnerLoyalty /></RequireRole>} />
-                <Route path="/owner/menu" element={<RequireRole role="owner"><OwnerMenu /></RequireRole>} />
-                <Route path="/owner/qr" element={<RequireRole role="owner"><OwnerQR /></RequireRole>} />
-                <Route path="/owner/table-qr" element={<Navigate to="/owner/qr" replace />} />
-                <Route path="/owner/staff" element={<RequireRole role="owner"><OwnerStaff /></RequireRole>} />
-                <Route path="/owner/payments" element={<RequireRole role="owner"><OwnerPayments /></RequireRole>} />
-                <Route path="/owner/billing" element={<RequireRole role="owner"><OwnerBilling /></RequireRole>} />
-                <Route path="/owner/live" element={<Navigate to="/owner/orders" replace />} />
-                <Route path="/owner/settings" element={<RequireRole role="owner"><OwnerSettings /></RequireRole>} />
-
-                {/* Staff */}
-                <Route path="/staff" element={<RequireStaff><StaffDashboard /></RequireStaff>} />
-                <Route path="/staff/history" element={<RequireStaff><StaffHistory /></RequireStaff>} />
-                <Route path="/staff/me" element={<RequireStaff><StaffMe /></RequireStaff>} />
-                <Route path="/staff/shift" element={<RequireStaff><StaffShift /></RequireStaff>} />
-
-                {/* Super admin */}
-                <Route path="/admin" element={<RequireRole role="super_admin"><AdminDashboard /></RequireRole>} />
-                <Route path="/admin/cafes" element={<RequireRole role="super_admin"><AdminCafes /></RequireRole>} />
-                <Route path="/admin/subscriptions" element={<RequireRole role="super_admin"><AdminSubscriptions /></RequireRole>} />
-                <Route path="/admin/plans" element={<RequireRole role="super_admin"><AdminPlans /></RequireRole>} />
-                <Route path="/admin/billing" element={<RequireRole role="super_admin"><AdminBilling /></RequireRole>} />
-                <Route path="/admin/settings" element={<RequireRole role="super_admin"><AdminSettings /></RequireRole>} />
-
-                {/* KDS — paired kitchen device, no login */}
-                <Route path="/kds" element={<KDSPage />} />
-
-                {/* Customer — wrapped with CartProvider + FloatingCart */}
-                <Route path="/*" element={<CustomerAppRoutes />} />
-              </Routes>
-            </Suspense>
-          </ErrorBoundary>
-        </AuthProvider>
-      </HashRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
 
 export default App;

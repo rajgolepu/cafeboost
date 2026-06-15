@@ -135,7 +135,7 @@ export function FloatingCart() {
 
   if (justPlacedOrder && !hasCart) {
     return (
-      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+      <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -162,7 +162,7 @@ export function FloatingCart() {
   if (hasActiveOrder && !hasCart) {
     const isDone = ORDER_DONE_STATUSES.includes(activeOrder.status);
     return (
-      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+      <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -193,113 +193,187 @@ export function FloatingCart() {
   // ── Cart UI
   return (
     <>
-      {/* Collapsed bar */}
+      {/* Collapsed bar - elegant pill, width-aligned to the bottom dock */}
       {!expanded && (
-        <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+        <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
           <button
             onClick={() => setExpanded(true)}
-            className={`pointer-events-auto w-full flex items-center justify-between h-12 px-3 rounded-2xl shadow-lg transition-all duration-200 bg-background/95 backdrop-blur-md border border-border ${
-              justAdded ? "animate-[wiggle_0.6s_ease-in-out]" : ""
+            className={`pointer-events-auto w-full flex items-center justify-between h-14 px-4 rounded-2xl shadow-2xl transition-all duration-200 bg-card/95 backdrop-blur-xl border border-border/60 hover:scale-[1.01] ${
+              justAdded ? "animate-[wiggle_0.6s_ease-in-out] ring-2 ring-accent/40" : ""
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
-                <ShoppingBag className="w-3.5 h-3.5 text-accent-foreground" />
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                  <ShoppingBag className="w-4 h-4 text-accent-foreground" />
+                </div>
+                <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-foreground text-background text-[10px] font-black grid place-items-center border-2 border-card">
+                  {count}
+                </span>
               </div>
               <div className="flex flex-col items-start">
-                <span className="text-xs font-medium text-muted-foreground">{count} item{count !== 1 ? 's' : ''}</span>
-                <span className="text-sm font-bold">{currencySymbol(cafe?.currency)}{total.toFixed(0)}</span>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">View cart</span>
+                <span className="text-sm font-display font-extrabold text-foreground tabular-nums">
+                  {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                </span>
               </div>
             </div>
-            <button
-              onClick={(e) => { e.stopPropagation(); setExpanded(true); }}
-              className="px-4 py-1.5 rounded-md bg-accent text-accent-foreground text-sm font-semibold shadow-sm hover:bg-accent/90 transition-colors"
-            >
-              View Cart
-            </button>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent text-accent-foreground">
+              <span className="text-[11px] font-black uppercase tracking-wider">Open</span>
+              <ChevronUp className="w-3.5 h-3.5" />
+            </div>
           </button>
         </div>
       )}
 
-      {/* Expanded sheet - slim and compact */}
+      {/* Expanded sheet - iOS spring slide-up with mesh gradient */}
       {expanded && (
         <div className="fixed inset-0 z-40 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setExpanded(false)} />
-          <div className="relative bg-background rounded-t-2xl shadow-xl border-t border-border max-w-md w-full mx-auto flex flex-col max-h-[70vh] animate-in slide-in-from-bottom-2">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-[fadein_180ms_ease-out]"
+            onClick={() => setExpanded(false)}
+          />
+          <div
+            className="relative bg-card rounded-t-[28px] shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.3)] border-t border-border/60 max-w-md w-full mx-auto flex flex-col max-h-[88vh] overflow-hidden animate-[sheetup_320ms_cubic-bezier(0.32,1.28,0.32,1)]"
+          >
+            {/* Subtle warm gradient — soft peach radial at the top of the
+                sheet. Replaces the 3-blur-blob "fog" pattern. Deliberately
+                uses a PEACH tone (not orange) so it doesn't compete with
+                the brand-orange ShoppingBag icon in the header. Wide
+                ellipse, low opacity, fades to transparent — adds a quiet
+                "lift" without competing with any element. */}
+            <div className="absolute top-0 left-0 right-0 h-32 pointer-events-none overflow-hidden rounded-t-[28px]">
+              <div className="absolute inset-x-0 -top-8 h-32 bg-[radial-gradient(ellipse_140%_100%_at_50%_0%,#FFD0AC_/_0.45,transparent_70%)]" />
+            </div>
 
-            {/* Slim handle */}
-            <div className="flex justify-center pt-2 pb-0.5 shrink-0">
-              <div className="w-8 h-1 bg-muted rounded-full" />
+            {/* Drag handle — prominent */}
+            <div className="flex justify-center pt-3 pb-1.5 shrink-0 relative z-10">
+              <div className="w-12 h-1.5 bg-foreground/15 rounded-full" />
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between px-3 py-2.5 border-b border-border/50 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-accent grid place-items-center">
-                  <ShoppingBag className="w-4 h-4 text-accent-foreground" />
+            <div className="flex items-center justify-between px-4 py-3 shrink-0 relative z-10">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                  <ShoppingBag className="w-5 h-5 text-accent-foreground" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold">{cafe?.name}</p>
-                  <p className="text-xs text-muted-foreground">{count} items · {currencySymbol(cafe?.currency)}{total.toFixed(2)}</p>
+                  <p className="text-sm font-display font-extrabold text-foreground tracking-tight">{cafe?.name || "Your Cart"}</p>
+                  <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
+                    {count} {count === 1 ? "item" : "items"} · {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-accent">{currencySymbol(cafe?.currency)}{total.toFixed(2)}</span>
-                <button onClick={() => setExpanded(false)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
-                  <X className="w-3.5 h-3.5" />
+                {count > 0 && (
+                  <button
+                    onClick={clear}
+                    className="text-[11px] font-bold text-muted-foreground hover:text-destructive transition-colors px-2 py-1"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  onClick={() => setExpanded(false)}
+                  className="w-9 h-9 rounded-full bg-foreground/[0.06] hover:bg-foreground/10 backdrop-blur-md grid place-items-center transition-colors border border-foreground/5"
+                  aria-label="Close cart"
+                >
+                  <X className="w-4 h-4 text-foreground/70" />
                 </button>
               </div>
             </div>
 
-            {/* Items - compact */}
-            <div className="flex-1 overflow-y-auto px-2 py-1">
-              {cart.map(c => (
-                <div key={c.id} className="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-muted/30">
-                  <div className="min-w-0 flex-1 mr-2">
-                    <p className="text-sm font-medium truncate">{c.name}</p>
-                    <p className="text-xs text-muted-foreground">{currencySymbol(cafe?.currency)}{Number(c.price).toFixed(2)}</p>
+            {/* Items */}
+            <div className="flex-1 overflow-y-auto px-4 py-2 relative z-10">
+              {cart.length === 0 ? (
+                <div className="text-center py-10">
+                  <div className="w-16 h-16 rounded-2xl bg-muted/60 grid place-items-center mx-auto mb-3">
+                    <ShoppingBag className="w-7 h-7 text-muted-foreground/50" />
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button onClick={() => dec(c.id)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
-                      <Minus className="w-3 h-3" />
-                    </button>
-                    <span className="text-sm font-bold w-5 text-center">{c.qty}</span>
-                    <button onClick={() => inc(c.id)} className="w-7 h-7 rounded-full bg-muted grid place-items-center">
-                      <Plus className="w-3 h-3" />
-                    </button>
-                    <span className="text-sm font-bold min-w-[50px] text-right">{currencySymbol(cafe?.currency)}{(Number(c.price) * c.qty).toFixed(2)}</span>
-                  </div>
+                  <p className="text-sm font-display font-bold text-foreground">Your cart is empty</p>
+                  <p className="text-xs text-muted-foreground mt-1">Add some coffee or snacks to get started</p>
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-1">
+                  {cart.map(c => (
+                    <div key={c.id} className="flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-muted/50 transition-colors group">
+                      <div className="min-w-0 flex-1 mr-3">
+                        <p className="text-sm font-bold text-foreground truncate">{c.name}</p>
+                        <p className="text-[11px] text-muted-foreground font-semibold mt-0.5 tabular-nums">
+                          {currencySymbol(cafe?.currency)}{Number(c.price).toFixed(2)} each
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => dec(c.id)}
+                          className="w-8 h-8 rounded-full bg-muted hover:bg-muted/70 active:scale-90 grid place-items-center transition-all"
+                          aria-label="Decrease"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-sm font-black w-6 text-center tabular-nums">{c.qty}</span>
+                        <button
+                          onClick={() => inc(c.id)}
+                          className="w-8 h-8 rounded-full bg-accent text-accent-foreground hover:bg-accent/90 active:scale-90 grid place-items-center transition-all shadow-sm"
+                          aria-label="Increase"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <span className="text-sm font-black min-w-[60px] text-right tabular-nums text-foreground ml-2">
+                        {currencySymbol(cafe?.currency)}{(Number(c.price) * c.qty).toFixed(2)}
+                      </span>
+                      <button
+                        onClick={() => remove(c.id)}
+                        className="w-7 h-7 rounded-full hover:bg-destructive/10 grid place-items-center text-muted-foreground hover:text-destructive transition-all ml-1"
+                        aria-label="Remove"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Footer - compact */}
-            <div className="px-3 pt-2 pb-4 border-t border-border/50 shrink-0 space-y-2">
+            {/* Footer */}
+            <div className="px-4 pt-3 pb-5 border-t border-border/60 shrink-0 space-y-3 bg-card/80 backdrop-blur-md relative z-10">
               <div className="flex items-center gap-2">
                 {lockedTable ? (
-                  <span className="text-xs font-semibold bg-accent text-accent-foreground px-3 py-1.5 rounded-full">
-                    🍽️ Dine-in · Table {lockedTable}
+                  <span className="text-[11px] font-bold bg-accent text-accent-foreground px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                    <UtensilsCrossed className="w-3 h-3" /> Dine-in · Table {lockedTable}
                   </span>
                 ) : (
-                  <span className="text-xs font-semibold bg-muted text-muted-foreground px-3 py-1.5 rounded-full">
+                  <span className="text-[11px] font-bold bg-muted text-muted-foreground px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
                     📦 Takeaway
                   </span>
                 )}
+                <div className="ml-auto text-right">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Total</p>
+                  <p className="text-base font-display font-black text-foreground tabular-nums">
+                    {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                  </p>
+                </div>
               </div>
 
-              <div className="flex gap-1.5">
-                <Button variant="outline" size="sm" className="flex-1 h-9 text-xs" onClick={() => { setExpanded(false); navigate("/app/menu"); }}>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 h-11 text-xs font-bold rounded-xl"
+                  onClick={() => { setExpanded(false); navigate("/app/menu"); }}
+                >
                   + Add More
                 </Button>
                 {count > 0 && (
                   <Button
                     variant="default"
                     size="sm"
-                    className="flex-1 h-9 text-xs font-bold bg-accent text-accent-foreground hover:bg-accent/90"
+                    className="flex-[1.5] h-11 text-xs font-black rounded-xl bg-gradient-to-r from-accent to-amber-500 text-accent-foreground hover:from-accent/90 hover:to-amber-500/90 shadow-glow active:scale-[0.98] transition-all"
                     onClick={user ? handleCheckout : () => { setExpanded(false); navigate("/auth?mode=signin&returnTo=/app"); }}
                     disabled={placing}
                   >
-                    {placing ? <Loader2 className="w-3 h-3 animate-spin" /> : user ? `Pay ${currencySymbol(cafe?.currency)}${total.toFixed(0)}` : "Sign in to Pay"}
+                    {placing ? <Loader2 className="w-4 h-4 animate-spin" /> : user ? `Pay ${currencySymbol(cafe?.currency)}${total.toFixed(2)}` : "Sign in to Pay"}
                   </Button>
                 )}
               </div>
