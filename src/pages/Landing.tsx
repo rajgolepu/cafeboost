@@ -669,17 +669,32 @@ export default function Landing() {
               { value: liveStats.completedOrders, suffix: "", label: "Orders served" },
               { value: liveStats.totalUsers, suffix: "", label: "Coffee lovers" },
               { value: liveStats.distinctCities, suffix: "", label: "Cities live" },
-            ].map((s, i) => (
-              <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
-                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
-                    <AnimatedCounter to={s.value} duration={2.5} />
-                    <span className="text-accent">{s.suffix}</span>
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</p>
-                </div>
-              </FadeInOnView>
-            ))}
+            ].map((s, i) => {
+              // Pad 1-digit values to 2-digit width with \u00A0 (nbsp) so the
+              // 1-vs-2 digit asymmetry on mobile 2x2 grid is fixed. Mirrors
+              // the customer-side fix (CustomerLanding.tsx stats section).
+              const targetWidth = Math.max(2, String(s.value).length);
+              const pad = (n: number) =>
+                String(Math.round(n)).padStart(targetWidth, "\u00A0");
+              return (
+                <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
+                  <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                    <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                      <AnimatedCounter
+                        to={s.value}
+                        duration={2.5}
+                        format={pad}
+                        className="inline-block min-w-[1.6ch] text-center tabular-nums"
+                      />
+                      <span className="text-accent">{s.suffix}</span>
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                      {s.label}
+                    </p>
+                  </div>
+                </FadeInOnView>
+              );
+            })}
           </div>
         </div>
       </section>
