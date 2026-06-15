@@ -265,9 +265,10 @@ export default function CustomerLanding() {
               <HeroPhoneMockup />
             </TiltCard>
 
-            {/* Floating rewards card — desktop only */}
+            {/* Floating rewards card — desktop only. Mirrors Landing.tsx
+                card 1: bottom-left corner, w-52, -3deg rotation, sm:block. */}
             <motion.div
-              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden lg:block z-20"
+              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden sm:block z-20"
               initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
               animate={{
                 opacity: 1,
@@ -303,39 +304,35 @@ export default function CustomerLanding() {
               </SurfaceCard>
             </motion.div>
 
-            {/* Floating menu-item card — desktop only */}
+            {/* Floating menu-item card — desktop only. Mirrors Landing.tsx
+                card 2: top-right corner, w-48, +3deg rotation, sm:block. */}
             <motion.div
-              className="absolute top-1/3 -right-2 sm:-right-8 w-56 hidden lg:block z-20"
-              initial={{ opacity: 0, x: 40, rotate: 6 }}
+              className="absolute -top-4 -right-2 sm:-right-6 w-48 hidden sm:block z-20"
+              initial={{ opacity: 0, y: 20, rotate: 5 }}
               animate={{
                 opacity: 1,
-                x: 0,
-                y: [0, -6, 0],
-                rotate: [2, 0, 2],
+                y: [0, 6, 0],
+                rotate: [3, 1, 3],
               }}
               transition={{
-                opacity: { type: "spring", stiffness: 140, damping: 18, delay: 1.1 },
-                x: { type: "spring", stiffness: 140, damping: 18, delay: 1.1 },
-                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.5 },
-                rotate: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1.5 },
+                opacity: { type: "spring", stiffness: 120, damping: 18, delay: 1.2 },
+                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
+                rotate: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
               }}
             >
               <SurfaceCard
                 glow
-                glowColor="rgba(249, 115, 22, 0.18)"
-                className="p-3.5 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                glowColor="rgba(255, 120, 73, 0.18)"
+                className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/10 grid place-items-center text-xl shrink-0">
-                    ☕
-                  </div>
-                  <div className="text-left min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">In your cart</p>
                     <p className="font-display font-black text-sm text-foreground mt-0.5 truncate">Iced Latte · Oat Milk</p>
                     <p className="text-[10px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
                   </div>
-                  <div className="shrink-0 w-7 h-7 rounded-lg bg-accent text-accent-foreground grid place-items-center text-[11px] font-black shadow-sm">
-                    2
+                  <div className="shrink-0 w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                    <ShoppingBag className="w-4 h-4 text-accent" />
                   </div>
                 </div>
               </SurfaceCard>
