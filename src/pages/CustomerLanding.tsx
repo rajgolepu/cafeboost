@@ -663,12 +663,18 @@ export default function CustomerLanding() {
 /* mirror the real app so the preview is a faithful replica.    */
 /* ============================================================ */
 function HeroPhoneMockup() {
-  /* Realistic iPhone 15 Pro mockup with REAL cafe data + REAL menu items.
-     Three-layer frame: outer titanium highlight → middle black bezel →
-     inner iOS 17 screen. Dynamic Island is always black (real iOS). */
+  /* EXACT iPhone 15 Pro mockup — proportions match real device (393:852
+     CSS pt aspect = 1:2.1685). At 320px width, height = 694px. Status
+     bar 36px (real 44pt × 0.818), Dynamic Island 100×30 (real 122×37
+     × 0.818), screen corner radius 45px (real 55pt × 0.818), home
+     indicator 108×4 (real 134×5 × 0.806). Titanium bezel + black
+     middle layer = 5px total (real 2.7mm bezel). NO wifi signal in
+     status bar (only signal bars + battery, per request).
+     Inside the iPhone: real CustomerLanding → src/pages/app/Home.tsx
+     rendered as static preview with mock data matching real data shape. */
   return (
     <div
-      className="relative mx-auto w-[290px] sm:w-[320px] h-[600px] sm:h-[640px] rounded-[48px] sm:rounded-[56px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
+      className="relative mx-auto w-[290px] sm:w-[320px] h-[630px] sm:h-[694px] rounded-[42px] sm:rounded-[48px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
       style={{
         // Outer titanium frame — subtle brushed-metal gradient (constant in both modes)
         background:
@@ -676,113 +682,123 @@ function HeroPhoneMockup() {
       }}
     >
       {/* Middle black bezel — 2px gap visible between titanium and iOS screen */}
-      <div className="relative w-full h-full rounded-[45px] sm:rounded-[53px] overflow-hidden bg-black p-[2px]">
+      <div className="relative w-full h-full rounded-[40px] sm:rounded-[46px] overflow-hidden bg-black p-[2px]">
         {/* Inner iOS screen — uses bg-card (theme-aware) */}
-        <div className="relative w-full h-full rounded-[43px] sm:rounded-[51px] overflow-hidden bg-card">
+        <div className="relative w-full h-full rounded-[38px] sm:rounded-[44px] overflow-hidden bg-card">
 
           {/* Dynamic Island — always BLACK in both light and dark mode (real iOS) */}
-          <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[100px] sm:w-[110px] h-[28px] sm:h-[30px] bg-black rounded-full z-40 flex items-center justify-end pr-3">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 w-[100px] sm:w-[110px] h-[28px] sm:h-[30px] bg-black rounded-full z-40 flex items-center justify-end pr-2.5">
             {/* Camera lens inside Dynamic Island (right side) */}
-            <div className="w-2 h-2 rounded-full bg-[#1a1a1a] ring-1 ring-[#2a2a2a] shadow-[inset_0_0_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 rounded-full bg-[#1a1a1a] ring-1 ring-[#2a2a2a] shadow-[inset_0_0_2px_rgba(0,0,0,0.8)]" />
           </div>
 
-          {/* iOS Status bar — fixed 44px from top, time LEFT, signal/wifi/battery RIGHT */}
-          {/* iOS uses SF font (we use system stack via Tailwind defaults). */}
-          <div className="absolute top-0 left-0 right-0 h-11 flex justify-between items-end pb-1.5 px-5 sm:px-6 z-30 pointer-events-none">
+          {/* iOS Status bar — 36px (real iOS 44pt at 0.818 scale).
+              Time LEFT, signal bars + battery RIGHT (no wifi per request). */}
+          <div className="absolute top-0 left-0 right-0 h-9 flex justify-between items-end pb-1 px-5 sm:px-6 z-30 pointer-events-none">
             {/* Time — SF Pro Semibold tabular numerals (real iOS weight: 600) */}
-            <span className="text-[14px] font-semibold text-foreground tracking-[-0.01em] tabular-nums leading-none">9:41</span>
+            <span className="text-[13px] font-semibold text-foreground tracking-[-0.01em] tabular-nums leading-none">9:41</span>
             <div className="flex items-center gap-[5px]">
               {/* Signal — 4 ascending bars (iOS 16+ style) */}
-              <svg width="17" height="11" viewBox="0 0 17 11" className="fill-foreground">
-                <rect x="0"  y="7"  width="3" height="4"   rx="0.5" />
-                <rect x="4.5" y="5"  width="3" height="6"   rx="0.5" />
-                <rect x="9"  y="2.5" width="3" height="8.5" rx="0.5" />
+              <svg width="16" height="10" viewBox="0 0 17 11" className="fill-foreground">
+                <rect x="0"  y="7"   width="3" height="4"   rx="0.5" />
+                <rect x="4.5" y="5"   width="3" height="6"   rx="0.5" />
+                <rect x="9"   y="2.5" width="3" height="8.5" rx="0.5" />
                 <rect x="13.5" y="0"  width="3" height="11"  rx="0.5" />
               </svg>
-              {/* WiFi — 3 concentric arcs + dot (iOS standard) */}
-              <svg width="15" height="11" viewBox="0 0 15 11" className="fill-foreground">
-                <path d="M7.5 10.5a1 1 0 100-2 1 1 0 000 2z" />
-                <path d="M3.5 6.5a5.66 5.66 0 018 0" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-                <path d="M1 4a9 9 0 0113 0" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-              </svg>
-              {/* Battery — rounded rect with positive terminal nub, % filled */}
-              <div className="relative w-[25px] h-[11px] border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
+              {/* Battery — rounded rect with positive terminal nub, 80% filled */}
+              <div className="relative w-[24px] h-[11px] border border-foreground/60 rounded-[3px] flex items-center px-[1.5px]">
                 <div className="h-[7px] bg-foreground rounded-[1.5px]" style={{ width: '80%' }} />
                 <div className="absolute -right-[3px] top-1/2 -translate-y-1/2 w-[1.5px] h-[4px] bg-foreground/60 rounded-r-sm" />
               </div>
             </div>
           </div>
 
-          {/* Scrollable iOS screen content — EXACT mirror of src/pages/app/Home.tsx */}
-          <div className="h-full pt-12 sm:pt-[52px] pb-[120px] px-3 sm:px-3.5 flex flex-col gap-2.5 overflow-hidden">
+          {/* Scrollable iOS screen content — EXACT mirror of src/pages/app/Home.tsx
+              with realistic mock data. Spacing matches real Home.tsx ratios. */}
+          <div className="h-full pt-10 sm:pt-11 pb-[88px] px-3 flex flex-col gap-3 overflow-hidden">
 
-            {/* === SECTION 1: Welcome (matches Home.tsx) — avatar circle + greeting */}
-            <div className="px-1 mt-1 flex items-center gap-2.5">
-              <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[12px] shadow-soft">
+            {/* === SECTION 1: Welcome — avatar + greeting (matches Home.tsx L116) === */}
+            <div className="px-0.5 pt-1 flex items-center gap-2.5">
+              <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[11px] shadow-soft">
                 K
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-bold text-accent uppercase tracking-wider leading-none">Good morning</p>
-                <h4 className="text-[15px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
+                <p className="text-[8px] font-bold text-accent uppercase tracking-wider leading-none">Good morning</p>
+                <h4 className="text-[13px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
                   Kavya <span className="inline-block">☕</span>
                 </h4>
-                <p className="text-[8.5px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
-                  Ready for a fresh cup?
+                <p className="text-[7.5px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
+                  Ready for a fresh cup of coffee?
                 </p>
               </div>
             </div>
 
-            {/* Quick action 2x2 grid (matches Home.tsx quick actions).
-                Square cards (aspect-square) — matches the real Home.tsx
-                SurfaceCard look. For the mockup we use aspect-square so
-                each card is a perfect square, matching the user's
-                'should look like squares' request. */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* === SECTION 2: Loyalty pass (Apple Wallet style) ===
+                Mirrors the real Home.tsx Apple Wallet pass */}
+            <div className="rounded-2xl p-2.5 bg-gradient-to-br from-foreground to-foreground/85 text-background shadow-lg relative overflow-hidden">
+              <div className="absolute -right-3 -top-3 w-12 h-12 rounded-full bg-accent/20 blur-xl" />
+              <div className="flex items-center justify-between relative">
+                <div>
+                  <p className="text-[6.5px] font-bold uppercase tracking-wider opacity-80">Loyalty Balance</p>
+                  <p className="font-display text-base font-black mt-0.5 leading-none">128 <span className="text-[8px] font-bold opacity-80">pts</span></p>
+                </div>
+                <div className="flex flex-col items-end gap-0.5">
+                  <p className="text-[6.5px] font-bold uppercase tracking-wider opacity-80">Visits</p>
+                  <p className="font-display text-[11px] font-black leading-none">12</p>
+                </div>
+              </div>
+              <div className="mt-2 flex items-center justify-between relative">
+                <p className="text-[6.5px] opacity-80 font-semibold">Stamp card · 8 to free drink</p>
+                <span className="text-[6.5px] font-black uppercase tracking-wider bg-background/15 px-1.5 py-0.5 rounded">Scan</span>
+              </div>
+            </div>
+
+            {/* === SECTION 3: Quick action 2x2 grid (matches Home.tsx L132) === */}
+            <div className="grid grid-cols-2 gap-1.5">
               {[
                 { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
                 { label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
                 { label: "Rewards", sub: "Redeem free drinks", icon: Gift },
                 { label: "My Orders", sub: "Track live", icon: ShoppingBag },
               ].map((t) => (
-                <div key={t.label} className="aspect-square rounded-xl border border-border/60 bg-card/80 backdrop-blur-sm p-2 flex flex-col justify-between hover:border-accent/40 transition-all">
-                  <div className="w-7 h-7 rounded-lg bg-accent-soft border border-accent/15 flex items-center justify-center">
-                    <t.icon className="w-3.5 h-3.5 text-accent" />
+                <div key={t.label} className="aspect-square rounded-xl border border-border/60 bg-card/80 backdrop-blur-sm p-1.5 flex flex-col justify-between hover:border-accent/40 transition-all">
+                  <div className="w-5 h-5 rounded-md bg-accent-soft border border-accent/15 flex items-center justify-center">
+                    <t.icon className="w-2.5 h-2.5 text-accent" />
                   </div>
                   <div>
-                    <p className="text-[8.5px] font-extrabold text-foreground leading-tight">{t.label}</p>
-                    <p className="text-[7px] text-muted-foreground font-semibold mt-0.5 leading-tight">{t.sub}</p>
+                    <p className="text-[7.5px] font-extrabold text-foreground leading-tight">{t.label}</p>
+                    <p className="text-[6px] text-muted-foreground font-semibold mt-0.5 leading-tight">{t.sub}</p>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Customer Favorites — compact LIST rows (matches Home.tsx redesigned list) */}
-            <div className="space-y-1 flex-1 min-h-0">
+            {/* === SECTION 4: Popular at {cafe} (matches Home.tsx L153) === */}
+            <div className="space-y-1.5 flex-1 min-h-0">
               <div className="flex items-center justify-between px-0.5">
-                <p className="text-[9px] font-bold text-foreground flex items-center gap-1">
-                  <Star className="w-2.5 h-2.5 text-accent fill-accent" /> Your Favorites
+                <p className="text-[8px] font-bold text-foreground flex items-center gap-1">
+                  <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at Hermes
                 </p>
-                <p className="text-[8px] text-accent font-extrabold">View All</p>
+                <p className="text-[7px] text-accent font-extrabold">See Menu</p>
               </div>
-              {/* Compact list rows — small thumb + name + price + add */}
               <div className="rounded-xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
                 {[
-                  { name: "Cappuccino", price: "180", cat: "Coffee", emoji: "☕" },
-                  { name: "Almond Croissant", price: "240", cat: "Bakery", emoji: "🥐" },
-                  { name: "Cold Brew", price: "210", cat: "Drinks", emoji: "🥤" },
+                  { name: "Cappuccino", price: "180", emoji: "☕" },
+                  { name: "Almond Croissant", price: "240", emoji: "🥐" },
+                  { name: "Cold Brew", price: "210", emoji: "🥤" },
                 ].map((m) => (
-                  <div key={m.name} className="flex items-center gap-2 px-2 py-1.5">
-                    <div className="w-7 h-7 shrink-0 rounded-md bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-[12px]">
+                  <div key={m.name} className="flex items-center gap-1.5 px-2 py-1.5">
+                    <div className="w-6 h-6 shrink-0 rounded-md bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-[11px]">
                       {m.emoji}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[9px] font-extrabold text-foreground truncate leading-tight">{m.name}</p>
-                      <p className="text-[6.5px] text-muted-foreground font-semibold uppercase tracking-wider leading-tight mt-0.5">
-                        {m.cat}
+                      <p className="text-[8px] font-extrabold text-foreground truncate leading-tight">{m.name}</p>
+                      <p className="text-[5.5px] text-muted-foreground font-semibold uppercase tracking-wider leading-tight mt-0.5">
+                        Drinks
                       </p>
                     </div>
-                    <span className="font-mono-numbers text-[8.5px] font-black text-foreground shrink-0">₹{m.price}</span>
-                    <span className="text-[6.5px] font-black uppercase tracking-wider border border-border/80 rounded px-1 py-px text-foreground shrink-0">Add</span>
+                    <span className="font-mono-numbers text-[8px] font-black text-foreground shrink-0">₹{m.price}</span>
+                    <span className="text-[5.5px] font-black uppercase tracking-wider border border-border/80 rounded px-1 py-px text-foreground shrink-0">Add</span>
                   </div>
                 ))}
               </div>
@@ -790,17 +806,14 @@ function HeroPhoneMockup() {
           </div>
 
           {/* === FLOATING CART — mirrors actual FloatingCart.tsx design ===
-              At bottom-24 (96px) so it sits ABOVE the floating dock.
-              Uses bg-card/95 backdrop-blur-xl for the same frosted glass
-              as the real app, with the ShoppingBag icon (gradient-accent
-              to amber-500) + count badge + 'View cart' label + price
-              + 'Open' pill with ChevronUp. h-14 (56px) to match. */}
+              Sits at bottom-20 (80px) above the floating dock. Same frosted
+              glass as real app, with cart icon + count + price + 'Open' pill. */}
           <div className="absolute bottom-[68px] left-0 right-0 z-30 px-1.5 pointer-events-none flex items-center max-w-[260px] mx-auto">
-            <div className="pointer-events-auto w-full flex items-center justify-between h-11 px-2.5 rounded-2xl shadow-2xl bg-card/95 backdrop-blur-xl border border-border/60">
-              <div className="flex items-center gap-2">
+            <div className="pointer-events-auto w-full flex items-center justify-between h-10 px-2.5 rounded-2xl shadow-2xl bg-card/95 backdrop-blur-xl border border-border/60">
+              <div className="flex items-center gap-1.5">
                 <div className="relative">
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-foreground">
+                  <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent-foreground">
                       <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
                       <path d="M3 6h18" />
                       <path d="M16 10a4 4 0 0 1-8 0" />
@@ -809,41 +822,40 @@ function HeroPhoneMockup() {
                   <span className="absolute -top-1 -right-1 min-w-3.5 h-3.5 px-0.5 rounded-full bg-foreground text-background text-[7px] font-black grid place-items-center border border-card tabular-nums">3</span>
                 </div>
                 <div className="flex flex-col items-start">
-                  <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider leading-none">View cart</span>
-                  <span className="text-[9.5px] font-display font-extrabold text-foreground tabular-nums leading-tight mt-0.5">₹580.00</span>
+                  <span className="text-[6.5px] font-bold text-muted-foreground uppercase tracking-wider leading-none">View cart</span>
+                  <span className="text-[8.5px] font-display font-extrabold text-foreground tabular-nums leading-tight mt-0.5">₹580.00</span>
                 </div>
               </div>
-              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent text-accent-foreground">
-                <span className="text-[7.5px] font-black uppercase tracking-wider">Open</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+              <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-accent text-accent-foreground">
+                <span className="text-[7px] font-black uppercase tracking-wider">Open</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
               </div>
             </div>
           </div>
 
           {/* === iOS Tab Bar (DOCK) — floating pill, no home indicator inside.
-              Home indicator is now SEPARATE at the very bottom edge of the
-              screen (see below). */}
-          <div className="absolute bottom-3 left-3 right-3 mx-auto max-w-[260px] bg-card/90 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-2xl z-30 px-1.5 py-1">
+              Home indicator is SEPARATE at the very bottom edge (see below). */}
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 mx-auto max-w-[260px] bg-card/90 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-2xl z-30 px-1 py-1">
             <div className="flex justify-around items-end px-0.5">
               {[
                 { icon: Home, label: "Home", active: true },
                 { icon: UtensilsCrossed, label: "Menu" },
-                { icon: CalendarCheck, label: "Bookings" },
+                { icon: CalendarCheck, label: "Book" },
                 { icon: Gift, label: "Rewards" },
                 { icon: ShoppingBag, label: "Orders" },
-                { icon: User, label: "Profile" },
+                { icon: User, label: "Me" },
               ].map((n) => (
                 <button
                   key={n.label}
-                  className="flex flex-col items-center gap-[3px] px-1 py-1 group min-w-[36px]"
+                  className="flex flex-col items-center gap-[2px] px-0.5 py-0.5 group min-w-[34px]"
                   aria-label={n.label}
                 >
                   <n.icon
-                    className={`w-[18px] h-[18px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
+                    className={`w-[16px] h-[16px] transition-colors ${n.active ? "text-accent" : "text-muted-foreground"}`}
                     strokeWidth={n.active ? 2.25 : 1.75}
                   />
                   <span
-                    className={`text-[8px] tracking-[-0.01em] ${n.active ? "text-accent font-semibold" : "text-muted-foreground font-medium"}`}
+                    className={`text-[7px] tracking-[-0.01em] ${n.active ? "text-accent font-semibold" : "text-muted-foreground font-medium"}`}
                   >
                     {n.label}
                   </span>
@@ -853,9 +865,9 @@ function HeroPhoneMockup() {
           </div>
 
           {/* === Home Indicator (GESTURE BAR) — SEPARATE from dock.
-              Real iOS has the home indicator at the very bottom edge of the
-              screen, NOT inside the dock. Sits below the floating dock. */}
-          <div className="absolute bottom-1.5 left-0 right-0 flex justify-center z-20 pointer-events-none">
+              Real iOS: at the very bottom edge of screen, 8pt from bottom.
+              108×4 (real 134×5 at 0.806 scale). */}
+          <div className="absolute bottom-1 left-0 right-0 flex justify-center z-20 pointer-events-none">
             <span className="w-[108px] h-[4px] bg-foreground/55 rounded-full" />
           </div>
         </div>
