@@ -547,7 +547,7 @@ export default function CustomerLanding() {
               return (
                 <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                    <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                    <p className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground">
                       <AnimatedCounter
                         value={s.value}
                         duration={2}
@@ -555,7 +555,7 @@ export default function CustomerLanding() {
                         className="inline-block min-w-[1.6ch] text-center tabular-nums"
                       />
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                    <p className="mt-2 text-[11px] sm:text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                       {s.label}
                     </p>
                   </div>
@@ -688,7 +688,7 @@ function HeroPhoneMockup() {
      - Bottom nav: 6-tab floating dock, no home indicator. */
   return (
     <div
-      className="relative mx-auto w-[260px] sm:w-[280px] h-[540px] sm:h-[600px] rounded-[40px] sm:rounded-[44px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
+      className="relative mx-auto w-[260px] sm:w-[280px] h-[580px] sm:h-[640px] rounded-[40px] sm:rounded-[44px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
       style={{
         // Outer titanium frame — subtle brushed-metal gradient (constant in both modes)
         background:
@@ -727,19 +727,19 @@ function HeroPhoneMockup() {
 
           {/* iOS screen content — EXACT mirror of src/pages/app/Home.tsx.
               Scrollable in real app, clipped here for static preview. */}
-          <div className="h-full pt-9 sm:pt-10 pb-12 px-2.5 flex flex-col gap-2.5 overflow-hidden">
+          <div className="h-full pt-9 sm:pt-10 pb-12 px-3 flex flex-col gap-2.5 overflow-hidden">
 
             {/* === SECTION 1: Welcome — avatar + greeting (matches Home.tsx L116-129) === */}
-            <div className="px-0.5 pt-1 flex items-center gap-2">
-              <div className="w-9 h-9 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[11px] shrink-0 shadow-soft">
+            <div className="px-0.5 pt-1 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[12px] shrink-0 shadow-soft">
                 A
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[7.5px] font-bold text-accent uppercase tracking-wider leading-none">Good afternoon</p>
-                <h4 className="text-[12px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
+                <p className="text-[8px] font-bold text-accent uppercase tracking-wider leading-none">Good afternoon</p>
+                <h4 className="text-[13px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
                   Ananya <span className="inline-block">☕</span>
                 </h4>
-                <p className="text-[7px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
+                <p className="text-[8px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
                   Ready for a fresh cup of coffee?
                 </p>
               </div>
@@ -747,22 +747,22 @@ function HeroPhoneMockup() {
 
             {/* === SECTION 2: Quick action 2x2 grid (matches Home.tsx L131-151).
                 NOT aspect-square — natural height with flex flex-col justify-between
-                + p-3 + 28×28 icon at top-left + label+sub at bottom-left.
+                + p-3 + 32x32 icon at top-left + label+sub at bottom-left.
                 Tile ratio is wide-rectangle (2.15:1 at desktop), NOT boxy square. */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
                 { label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
                 { label: "Rewards", sub: "Redeem free drinks", icon: Gift },
                 { label: "My Orders", sub: "Track live", icon: ShoppingBag },
               ].map((t) => (
-                <div key={t.label} className="rounded-xl border border-border/60 bg-card/80 backdrop-blur-sm p-2.5 flex flex-col justify-between text-left h-[52px]">
-                  <div className="w-5 h-5 rounded-md bg-accent-soft border border-accent/15 flex items-center justify-center">
-                    <t.icon className="w-2.5 h-2.5 text-accent" />
+                <div key={t.label} className="rounded-xl border border-border/60 bg-card/80 backdrop-blur-sm p-2.5 flex flex-col justify-between text-left h-[64px]">
+                  <div className="w-7 h-7 rounded-lg bg-accent-soft border border-accent/15 flex items-center justify-center">
+                    <t.icon className="w-3.5 h-3.5 text-accent" />
                   </div>
                   <div>
-                    <p className="text-[7.5px] font-extrabold text-foreground leading-tight">{t.label}</p>
-                    <p className="text-[5.5px] text-muted-foreground font-semibold mt-px leading-tight">{t.sub}</p>
+                    <p className="text-[9px] font-extrabold text-foreground leading-tight">{t.label}</p>
+                    <p className="text-[7px] text-muted-foreground font-semibold mt-px leading-tight">{t.sub}</p>
                   </div>
                 </div>
               ))}
