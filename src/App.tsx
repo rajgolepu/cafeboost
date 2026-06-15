@@ -70,26 +70,6 @@ const queryClient = new QueryClient({
 
 const CustomerAppRoutes = () => null; // Deprecated — routes now declared directly in App's <Routes>
 
-/**
- * CustomerRoutes — nested routes inside the customer layout shell.
- * Kept as a separate component so the inner <Suspense> in App.tsx can
- * wrap only the route content (not the layout), preserving the
- * CustomerLayout, FloatingCart, and bottom nav across page navigations.
- */
-const CustomerRoutes = () => (
-  <Routes>
-    <Route path="/app" element={<CustomerHome />} />
-    <Route path="/app/menu" element={<CustomerMenu />} />
-    <Route path="/app/orders" element={<CustomerOrders />} />
-    <Route path="/app/orders/:id/invoice" element={<CustomerInvoice />} />
-    <Route path="/app/profile" element={<CustomerProfile />} />
-    <Route path="/app/rewards" element={<CustomerRewards />} />
-    <Route path="/app/book" element={<CustomerBook />} />
-    <Route path="/app/bookings" element={<CustomerBookings />} />
-    <Route path="/app/favorites" element={<CustomerFavorites />} />
-  </Routes>
-);
-
 const App = () => {
   // LAG FIX: idle-preload all customer chunks after the main bundle is
   // interactive. By the time the user taps the bottom nav, all chunks
@@ -174,14 +154,15 @@ const App = () => {
                       </RequireRole>
                     }
                   >
-                    <Route
-                      path="/app/*"
-                      element={
-                        <Suspense fallback={<PageSkeleton variant="list" rows={4} />}>
-                          <CustomerRoutes />
-                        </Suspense>
-                      }
-                    />
+                    <Route path="/app" element={<CustomerHome />} />
+                    <Route path="/app/menu" element={<CustomerMenu />} />
+                    <Route path="/app/orders" element={<CustomerOrders />} />
+                    <Route path="/app/orders/:id/invoice" element={<CustomerInvoice />} />
+                    <Route path="/app/profile" element={<CustomerProfile />} />
+                    <Route path="/app/rewards" element={<CustomerRewards />} />
+                    <Route path="/app/book" element={<CustomerBook />} />
+                    <Route path="/app/bookings" element={<CustomerBookings />} />
+                    <Route path="/app/favorites" element={<CustomerFavorites />} />
                   </Route>
 
                   {/* NotFound must be the last catch-all — handles unknown routes */}

@@ -5,6 +5,9 @@ import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { prefetchers, type PrefetchKey } from "@/lib/prefetchers";
+import { PageSkeleton } from "./PageSkeleton";
+import { SmoothLink } from "@/hooks/useSmoothNavigate";
+import { Suspense } from "react";
 import type { MouseEvent, TouchEvent } from "react";
 
 const nav = [
@@ -22,10 +25,6 @@ function prefetchHandlers(key: PrefetchKey) {
     onMouseEnter: fn,
     onFocus: fn,
     onTouchStart: fn as unknown as (e: TouchEvent<HTMLElement>) => void,
-  } as {
-    onMouseEnter: (e: MouseEvent<HTMLElement>) => void;
-    onFocus: (e: MouseEvent<HTMLElement>) => void;
-    onTouchStart: (e: TouchEvent<HTMLElement>) => void;
   };
 }
 
@@ -110,10 +109,18 @@ export function CustomerLayout() {
       {/* Main Content — edge-to-edge scroll. pt-16 keeps content below the
           fixed header when at rest, pb-32 keeps it above the floating
           pill. Content can scroll FULL HEIGHT — the opaque bars hide
-          anything that goes behind them. */}
+          anything that goes behind them.
+
+          LAG FIX: <Suspense> wraps the <Outlet> with a <PageSkeleton>
+          fallback instead of a full-screen PageShell. Layout (header,
+          bottom nav, floating cart) stays mounted through every
+          navigation. With idle-preload of customer chunks, the
+          skeleton rarely shows. */}
       <main className="pt-16 pb-32 min-h-[100dvh]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton variant="list" rows={4} />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 
@@ -145,7 +152,7 @@ export function CustomerLayout() {
               ? location.pathname === to
               : location.pathname.startsWith(to);
             return (
-              <NavLink
+              <SmoothLink
                 key={to}
                 to={to}
                 end={end}
@@ -161,7 +168,7 @@ export function CustomerLayout() {
               >
                 <Icon className={`w-[18px] h-[18px] transition-transform duration-200 ${isActive ? "scale-110" : ""}`} />
                 <span>{label}</span>
-              </NavLink>
+              </SmoothLink>
             );
           })}
         </div>
