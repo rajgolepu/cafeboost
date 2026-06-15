@@ -259,4 +259,46 @@
   ::view-transition-new(root) {
     animation: none;
   }
+  .float-card-1, .float-card-2 { animation: none !important; }
+}
+
+/* ── LAG-FIX: CSS-only floating card animations (replaces framer-motion
+   infinite loops that were causing scroll lag). GPU-accelerated. */
+@keyframes float-card-1 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50%      { transform: translate3d(0, -6px, 0) rotate(-1deg); }
+}
+@keyframes float-card-2 {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
+  50%      { transform: translate3d(0, 4px, 0) rotate(1deg); }
+}
+@keyframes float-icon-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.08); }
+}
+@keyframes scroll-bounce-anim {
+  0%, 100% { transform: translate3d(-50%, 0, 0); }
+  50%      { transform: translate3d(-50%, 6px, 0); }
+}
+.float-card-1 {
+  animation: float-card-1 5s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.float-card-2 {
+  animation: float-card-2 6s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.float-icon-pulse {
+  animation: float-icon-pulse 2s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.scroll-bounce {
+  animation: scroll-bounce-anim 1.5s ease-in-out infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-bounce { animation: none !important; }
 }

@@ -254,37 +254,25 @@ export default function CustomerLanding() {
             transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
             style={{ transformPerspective: 1200 }}
           >
-            {/* Glowing underlay — same animated breathing pattern as Landing.tsx */}
-            <motion.div
+            {/* Glowing underlay — STATIC gradient (was infinite framer-motion
+                opacity loop, removed for scroll lag fix). */}
+            <div
               className="absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
-              animate={{ opacity: [0.15, 0.25, 0.15] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              style={{ opacity: 0.2 }}
             />
 
-            <TiltCard maxTilt={4}>
-              <HeroPhoneMockup />
-            </TiltCard>
+            {/* iPhone — no TiltCard wrapper (was heavy useSpring mouse-track).
+                Replaced with a tiny CSS transform on hover via parent. */}
+            <HeroPhoneMockup />
 
             {/* Floating rewards card — desktop only. Card 1: bottom-left
                 corner. Uses POSITIVE left offsets (left-4 sm:left-6) to
                 pull the card INTO the iPhone body (same logic as card 2
                 — iPhone is centered in col-span-7, so negative offsets
-                push cards away from the iPhone into empty column space). */}
-            <motion.div
-              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-20"
-              initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
-              animate={{
-                opacity: 1,
-                y: [0, -8, 0],
-                rotate: [-3, -1, -3],
-                scale: 1,
-              }}
-              transition={{
-                opacity: { type: "spring", stiffness: 120, damping: 18, delay: 1 },
-                y: { duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1.2 },
-                rotate: { duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1.2 },
-                scale: { type: "spring", stiffness: 120, damping: 18, delay: 1 },
-              }}
+                push cards away from the iPhone into empty column space).
+                LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
+            <div
+              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-20 float-card-1"
             >
               <SurfaceCard
                 glow
@@ -292,20 +280,16 @@ export default function CustomerLanding() {
                 className="p-4 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
               >
                 <div className="flex items-center gap-3">
-                  <motion.div
-                    className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0"
-                    animate={{ scale: [1, 1.08, 1] }}
-                    transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                  >
+                  <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
                     <Gift className="w-4 h-4 text-success" />
-                  </motion.div>
+                  </div>
                   <div className="text-left">
                     <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Free drink unlocked</p>
                     <p className="font-display font-black text-sm text-foreground mt-0.5">Ananya S. (Gold)</p>
                   </div>
                 </div>
               </SurfaceCard>
-            </motion.div>
+            </div>
 
             {/* Floating menu-item card — desktop only. Card 2: top-right
                 corner. Uses POSITIVE right offsets (right-4 sm:right-6) to
@@ -313,19 +297,15 @@ export default function CustomerLanding() {
                 push the card out of the column past the iPhone, creating
                 a visible gap. The iPhone is centered in col-span-7 so we
                 need positive offsets to overlap its right edge. */}
-            <motion.div
-              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-20"
-              initial={{ opacity: 0, y: 20, rotate: 5 }}
-              animate={{
-                opacity: 1,
-                y: [0, 6, 0],
-                rotate: [3, 1, 3],
-              }}
-              transition={{
-                opacity: { type: "spring", stiffness: 120, damping: 18, delay: 1.2 },
-                y: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
-                rotate: { duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 },
-              }}
+            {/* Floating menu-item card — desktop only. Card 2: top-right
+                corner. Uses POSITIVE right offsets (right-4 sm:right-6) to
+                pull the card INTO the iPhone body. Negative right offsets
+                push the card out of the column past the iPhone, creating
+                a visible gap. The iPhone is centered in col-span-7 so we
+                need positive offsets to overlap its right edge.
+                LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
+            <div
+              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-20 float-card-2"
             >
               <SurfaceCard
                 glow
@@ -343,18 +323,14 @@ export default function CustomerLanding() {
                   </div>
                 </div>
               </SurfaceCard>
-            </motion.div>
+            </div>
           </motion.div>
         </div>
 
-        {/* Scroll indicator — matches Landing.tsx */}
-        <motion.div
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 text-muted-foreground"
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-        >
+        {/* Scroll indicator — LAG FIX: CSS bounce (GPU) instead of framer-motion loop. */}
+        <div className="scroll-bounce absolute bottom-6 left-1/2 -translate-x-1/2 text-muted-foreground">
           <ChevronDown className="w-5 h-5" />
-        </motion.div>
+        </div>
       </section>
 
       {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
@@ -676,7 +652,8 @@ export default function CustomerLanding() {
 function HeroPhoneMockup() {
   /* Faithful replica of src/pages/app/Home.tsx rendered as a static
      preview inside an iPhone shell. Key spec:
-     - iPhone: 280×600px (proportional, real iPhone 15 Pro ratio 2.1685).
+     - iPhone: 300×600px (proportional, real iPhone 15 Pro ratio 2.1685,
+       a touch wider and shorter than before for better hero balance).
      - NO wifi in status bar (signal + battery only).
      - NO fake loyalty card (Home.tsx has none).
      - 2x2 action tiles: NOT aspect-square. Real Home.tsx uses
@@ -685,10 +662,12 @@ function HeroPhoneMockup() {
        (282×131 at desktop width).
      - Welcome: avatar + greeting + h1 + sub (Home.tsx L116-129).
      - Popular list: real list-row pattern (Home.tsx L153-201).
-     - Bottom nav: 6-tab floating dock, no home indicator. */
+     - Bottom nav: 6-tab floating dock, no home indicator.
+     - LAG FIX: no internal framer-motion animations. All transforms
+       are CSS-only or static so scroll/render stays at 60fps. */
   return (
     <div
-      className="relative mx-auto w-[260px] sm:w-[280px] h-[580px] sm:h-[640px] rounded-[40px] sm:rounded-[44px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
+      className="relative mx-auto w-[280px] sm:w-[300px] h-[560px] sm:h-[600px] rounded-[42px] sm:rounded-[46px] p-[3px] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.04)_inset]"
       style={{
         // Outer titanium frame — subtle brushed-metal gradient (constant in both modes)
         background:
