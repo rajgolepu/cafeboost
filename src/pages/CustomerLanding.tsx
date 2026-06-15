@@ -526,19 +526,20 @@ export default function CustomerLanding() {
               From Bangalore to Mumbai — independent cafes and their regulars.
             </p>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 auto-rows-fr">
+          {/* Mirrors Landing.tsx (#stats) — font-black + text-sm labels + gap-8 + md:grid-cols-4 */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
               { label: "Live cafes", value: liveStats.liveCafes },
               { label: "Orders completed", value: liveStats.completedOrders },
               { label: "Coffee lovers", value: liveStats.totalUsers },
               { label: "Cities live", value: liveStats.distinctCities },
-            ].map((s) => (
-              <FadeInOnView key={s.label} y={20}>
-                <div className="h-full text-center p-5 sm:p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft flex flex-col items-center justify-center">
-                  <p className="font-display text-4xl sm:text-6xl font-extrabold tracking-tighter text-foreground leading-none">
-                    <AnimatedCounter value={s.value} />
+            ].map((s, i) => (
+              <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
+                <div className="h-full text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft flex flex-col items-center justify-center">
+                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-none">
+                    <AnimatedCounter value={s.value} duration={2} />
                   </p>
-                  <p className="mt-2.5 text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider leading-tight">
+                  <p className="mt-3 text-sm font-semibold text-muted-foreground uppercase tracking-wider leading-tight">
                     {s.label}
                   </p>
                 </div>
@@ -566,24 +567,27 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          <div className="grid md:grid-cols-3 gap-5 mt-14">
+          {/* Mirrors Landing.tsx testimonials — gap-6 + text-sm italic quote + font-extrabold name */}
+          <div className="grid md:grid-cols-3 gap-6 mt-14">
             {testimonials.map((t, i) => (
               <FadeInOnView key={t.name} delay={i * 0.1} y={24}>
                 <SurfaceCard
                   elevation="interactive"
-                  className="p-7 text-left flex flex-col h-full hover:border-accent/30 hover:scale-[1.02] transition-all duration-300 hover:-translate-y-1"
+                  className="p-7 text-left flex flex-col justify-between h-full border border-border/60 hover:border-accent/30 transition-all duration-300"
                 >
-                  <div className="flex gap-1 mb-4">
-                    {[...Array(t.rating)].map((_, i) => (
-                      <Star key={i} className="w-5 h-5 fill-accent text-accent" />
-                    ))}
+                  <div>
+                    <div className="flex gap-1 mb-4">
+                      {[...Array(t.rating)].map((_, i) => (
+                        <Star key={i} className="w-5 h-5 fill-accent text-accent" />
+                      ))}
+                    </div>
+                    <p className="text-sm text-foreground/95 font-semibold leading-relaxed italic flex-1">
+                      "{t.quote}"
+                    </p>
                   </div>
-                  <p className="text-base text-foreground font-medium leading-relaxed flex-1">
-                    "{t.quote}"
-                  </p>
                   <div className="mt-6 pt-4 border-t border-border/60">
-                    <p className="font-bold text-sm text-foreground">{t.name}</p>
-                    <p className="text-xs text-muted-foreground font-medium mt-0.5">{t.role}</p>
+                    <p className="font-extrabold text-sm text-foreground">{t.name}</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t.role}</p>
                   </div>
                 </SurfaceCard>
               </FadeInOnView>
