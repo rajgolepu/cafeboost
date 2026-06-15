@@ -1,13 +1,13 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, Moon, Sun, CreditCard, Search,
+  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, CreditCard, Search,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
-import { useTheme } from "@/hooks/useTheme";
+import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
 import { CommandPalette } from "./design-system/CommandPalette";
 
@@ -34,7 +34,6 @@ export function OwnerLayout({
   const location = useLocation();
   const { profile } = useAuth();
   const { cafe } = useOwnerCafe();
-  const { toggle: toggleTheme, theme } = useTheme();
 
   // Sequential key shortcuts (e.g. G then D)
   useEffect(() => {
@@ -234,9 +233,7 @@ export function OwnerLayout({
 
             <div className="flex items-center gap-2 shrink-0">
               <NotificationsBell />
-              <Button variant="ghost" size="icon" className="rounded-lg h-9 w-9 text-muted-foreground hover:text-foreground" onClick={toggleTheme} aria-label="Toggle dark mode">
-                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </Button>
+              <ThemeToggle />
               {action}
             </div>
           </div>
