@@ -266,11 +266,12 @@ export default function CustomerLanding() {
             </TiltCard>
 
             {/* Floating rewards card — desktop only. Card 1: bottom-left
-                corner. Brought IN closer than the owner dashboard's card
-                (iPhone is narrower), so the card visibly touches the
-                iPhone body but doesn't overlap it deeply. */}
+                corner. Uses POSITIVE left offsets (left-4 sm:left-6) to
+                pull the card INTO the iPhone body (same logic as card 2
+                — iPhone is centered in col-span-7, so negative offsets
+                push cards away from the iPhone into empty column space). */}
             <motion.div
-              className="absolute -bottom-3 -left-1 sm:-left-3 w-52 hidden sm:block z-20"
+              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-20"
               initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
               animate={{
                 opacity: 1,
@@ -307,11 +308,13 @@ export default function CustomerLanding() {
             </motion.div>
 
             {/* Floating menu-item card — desktop only. Card 2: top-right
-                corner. Brought IN closer than the owner dashboard's card
-                (iPhone is narrower), so the card visibly touches the
-                iPhone body but doesn't overlap it deeply. */}
+                corner. Uses POSITIVE right offsets (right-4 sm:right-6) to
+                pull the card INTO the iPhone body. Negative right offsets
+                push the card out of the column past the iPhone, creating
+                a visible gap. The iPhone is centered in col-span-7 so we
+                need positive offsets to overlap its right edge. */}
             <motion.div
-              className="absolute -top-2 right-0 sm:-right-3 w-48 hidden sm:block z-20"
+              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-20"
               initial={{ opacity: 0, y: 20, rotate: 5 }}
               animate={{
                 opacity: 1,
