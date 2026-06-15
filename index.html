@@ -33,12 +33,36 @@
       // Prevents FOUC and ensures landing pages respect device theme
       // (Landing.tsx / CustomerLanding.tsx don't call useTheme, so without
       // this the .dark class would never be set on those routes).
+      //
+      // Order of precedence:
+      //   1. URL ?theme=light|dark|system  (highest, for hard-pinning during testing)
+      //   2. localStorage 'cafeboost:theme' = 'light' or 'dark' (explicit user pick)
+      //   3. window.matchMedia('(prefers-color-scheme: dark)')  (device default)
+      //
+      // NOTE: this app uses HashRouter, so query params can live inside the
+      // hash (e.g. `#/app/home?theme=light`) — we read from both locations.
       (function () {
         try {
+          var hash = window.location.hash || "";
+          var fromHash = hash.indexOf("?") !== -1 ? hash.split("?")[1] : "";
+          var fromSearch = window.location.search.replace(/^\?/, "");
+          var queryString = fromHash || fromSearch;
+          var urlTheme = null;
+          if (queryString) {
+            var m = queryString.match(/(?:^|&)theme=(light|dark|system)(?:&|$)/);
+            if (m) urlTheme = m[1];
+          }
           var saved = localStorage.getItem("cafeboost:theme");
-          var resolved = saved === "light" || saved === "dark"
-            ? saved
-            : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          var resolved;
+          if (urlTheme === "light" || urlTheme === "dark" || urlTheme === "system") {
+            resolved = urlTheme === "system"
+              ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+              : urlTheme;
+          } else if (saved === "light" || saved === "dark") {
+            resolved = saved;
+          } else {
+            resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
           if (resolved === "dark") document.documentElement.classList.add("dark");
           // Keep the theme-color meta in sync so the address bar / status bar matches
           var meta = document.querySelector('meta[name="theme-color"]');
