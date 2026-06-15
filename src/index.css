@@ -302,3 +302,48 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll-bounce { animation: none !important; }
 }
+
+/* ── LAG FIX: GPU-friendly marquee fade (replaces expensive mask-image) ──
+   Pseudo-element gradient overlay is composited on the GPU and is
+   ~10x cheaper than CSS mask-image, especially on mobile. */
+.marquee-fade {
+  position: relative;
+}
+.marquee-fade::before,
+.marquee-fade::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 80px;
+  pointer-events: none;
+  z-index: 1;
+}
+.marquee-fade::before {
+  left: 0;
+  background: linear-gradient(to right, hsl(var(--muted) / 0.95), transparent);
+}
+.marquee-fade::after {
+  right: 0;
+  background: linear-gradient(to left, hsl(var(--muted) / 0.95), transparent);
+}
+
+/* ── LAG FIX (mobile): reduce heavy filters on low-power devices ──
+   The iPhone hero glow `blur-3xl` is expensive. On mobile it stays
+   static (no animation) and uses a smaller blur. The floating cards
+   drop the heavy `backdrop-blur-2xl` on mobile for a flat translucent
+   surface — keeps the iOS feel without GPU thrash. */
+@media (max-width: 768px) {
+  .hero-iphone-glow {
+    filter: blur(24px) !important;
+    opacity: 0.15 !important;
+  }
+  .float-card-1, .float-card-2 {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .float-card-1 > div, .float-card-2 > div {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

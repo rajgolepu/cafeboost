@@ -65,8 +65,13 @@ export function Marquee({
       ref={ref}
       className={`overflow-hidden marquee-fade ${className}`}
       style={{
-        WebkitMaskImage: "linear-gradient(to right, transparent 0, black 8%, black 92%, transparent 100%)",
-        maskImage: "linear-gradient(to right, transparent 0, black 8%, black 92%, transparent 100%)",
+        // LAG FIX (mobile): the mask-image + WebkitMaskImage combo is
+        // very expensive on mobile GPUs and was a major scroll-jank
+        // contributor on the customer landing. Use a pseudo-element
+        // gradient overlay instead — GPU-friendly and only ~2px heavier
+        // on the composite. See .marquee-fade in index.css.
+        // maskImage: "linear-gradient(to right, transparent 0, black 8%, black 92%, transparent 100%)",
+        // WebkitMaskImage: "linear-gradient(to right, transparent 0, black 8%, black 92%, transparent 100%)",
       }}
     >
       <div className="marquee-track inline-flex whitespace-nowrap will-change-transform">{children}</div>

@@ -257,7 +257,7 @@ export default function CustomerLanding() {
             {/* Glowing underlay — STATIC gradient (was infinite framer-motion
                 opacity loop, removed for scroll lag fix). */}
             <div
-              className="absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
+              className="hero-iphone-glow absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
               style={{ opacity: 0.2 }}
             />
 
