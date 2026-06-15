@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { NoCafeSelected } from "@/components/NoCafeSelected";
-import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star } from "lucide-react";
+import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Sparkles } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,6 +49,22 @@ export default function CustomerHome() {
       return (data?.map(d => d.menu_items).filter(Boolean) as Featured[]) || [];
     },
     enabled: !!cafe && !!user,
+  });
+
+  // Public discovery feed — anonymous-safe (menu_items RLS public-readable).
+  // Shows up for new users (no favorites yet) so the home page never feels empty.
+  const { data: popular = [] } = useQuery({
+    queryKey: ["popular-menu", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data } = await supabase.from("menu_items")
+        .select("id, name, price, description, category")
+        .eq("cafe_id", cafe.id).eq("available", true)
+        .order("category").order("name").limit(6);
+      return (data as Featured[]) || [];
+    },
+    enabled: !!cafe,
+    staleTime: 1000 * 60 * 5,
   });
 
   const { data: recent = [], isLoading: recentLoading } = useQuery({
@@ -133,6 +149,57 @@ export default function CustomerHome() {
             </Link>
           ))}
         </div>
+
+        {/* Popular at {cafe} — default discovery feed for new users */}
+        {featured.length === 0 && popular.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
+                <Sparkles className="w-4 h-4 text-accent" /> Popular at {cafe.name}
+              </h2>
+              <Link to="/app/menu" className="text-xs text-accent font-extrabold hover:underline">
+                See Menu
+              </Link>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
+              {popular.slice(0, 5).map(f => {
+                const inCart = cart.find(c => c.id === f.id);
+                return (
+                  <div key={f.id} className="flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors">
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {f.category.toLowerCase().includes("coffee") ? "☕" :
+                       f.category.toLowerCase().includes("bakery") || f.category.toLowerCase().includes("food") ? "🥐" :
+                       f.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
+                        {f.category}
+                      </p>
+                    </div>
+                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                      {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
+                    </span>
+                    {inCart ? (
+                      <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40 shrink-0">
+                        <button type="button" aria-label="Decrease" onClick={() => dec(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">−</button>
+                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <button type="button" aria-label="Increase" onClick={() => inc(f.id)}
+                          className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">+</button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => handleAdd(f)}
+                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0">
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Customer Favorites — compact list rows, no large square cards */}
         {featured.length > 0 && (

@@ -135,7 +135,7 @@ export function FloatingCart() {
 
   if (justPlacedOrder && !hasCart) {
     return (
-      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+      <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -162,7 +162,7 @@ export function FloatingCart() {
   if (hasActiveOrder && !hasCart) {
     const isDone = ORDER_DONE_STATUSES.includes(activeOrder.status);
     return (
-      <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+      <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
         <div className="pointer-events-auto w-full bg-background/95 backdrop-blur-md border border-border rounded-2xl shadow-lg flex items-center justify-between h-12">
           <div className="flex items-center gap-2 pl-3">
             <div className="w-7 h-7 rounded-md bg-accent grid place-items-center">
@@ -193,9 +193,9 @@ export function FloatingCart() {
   // ── Cart UI
   return (
     <>
-      {/* Collapsed bar - elegant pill */}
+      {/* Collapsed bar - elegant pill, width-aligned to the bottom dock */}
       {!expanded && (
-        <div className="fixed bottom-24 left-0 right-0 z-30 px-3 pointer-events-none flex items-center max-w-md mx-auto">
+        <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
           <button
             onClick={() => setExpanded(true)}
             className={`pointer-events-auto w-full flex items-center justify-between h-14 px-4 rounded-2xl shadow-2xl transition-all duration-200 bg-card/95 backdrop-blur-xl border border-border/60 hover:scale-[1.01] ${

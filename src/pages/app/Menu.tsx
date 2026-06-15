@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { NoCafeSelected } from "@/components/NoCafeSelected";
-import { Plus, Minus, Search, UtensilsCrossed, Heart } from "lucide-react";
+import { Plus, Minus, Search, UtensilsCrossed } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,116 +157,87 @@ export default function CustomerMenu() {
             <p className="font-display text-lg font-bold">No Menu Items Yet</p>
             <p className="text-xs text-muted-foreground mt-1">This cafe hasn't populated their digital menu.</p>
           </SurfaceCard>
-        ) : Array.from(grouped.entries()).map(([cat, list]) => (
-          <div key={cat} className="space-y-3.5">
-            <h3 className="font-display text-base font-extrabold tracking-tight text-foreground/90 pl-1 mt-6 first:mt-2">
-              {cat}
-            </h3>
-            
-            <div className="space-y-3">
-              <AnimatePresence>
-                {list.map(item => {
-                  const inCart = cart.find(c => c.id === item.id);
-                  return (
-                    <motion.div
-                      key={item.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                    >
-                      <SurfaceCard
-                        className={`p-3.5 flex items-center gap-3.5 border-border/60 transition-all duration-200 hover:border-accent/40 hover:shadow-soft ${
-                          !item.available ? "opacity-40" : ""
-                        }`}
-                      >
-                        {/* Image overlay */}
-                        {item.image_url ? (
-                          <img 
-                            src={item.image_url} 
-                            alt={item.name} 
-                            className="w-16 h-16 rounded-xl object-cover shrink-0 shadow-soft border border-border/40" 
-                            loading="lazy" 
-                          />
-                        ) : (
-                          <div className="w-16 h-16 rounded-xl bg-accent-soft/20 border border-accent-soft/30 flex items-center justify-center shrink-0">
-                            <UtensilsCrossed className="w-6 h-6 text-accent/60" />
-                          </div>
+        ) : (
+          <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
+            {Array.from(grouped.entries()).flatMap(([cat, list]) =>
+              list.map(item => {
+                const inCart = cart.find(c => c.id === item.id);
+                return (
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className={`flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors ${!item.available ? "opacity-40" : ""}`}
+                  >
+                    {/* Category emoji thumb — matches the favorites row pattern */}
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {item.category.toLowerCase().includes("coffee") ? "☕" :
+                       item.category.toLowerCase().includes("bakery") || item.category.toLowerCase().includes("food") ? "🥐" :
+                       item.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
+
+                    {/* Name + category + price (price moves up next to name) */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <p className="text-sm font-extrabold text-foreground truncate leading-tight">{item.name}</p>
+                        {!item.available && (
+                          <span className="text-[8px] font-black uppercase tracking-wider bg-destructive/15 text-destructive border border-destructive/10 px-1.5 py-0.5 rounded-full shrink-0">
+                            Sold Out
+                          </span>
                         )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5 truncate">
+                        {item.category}{item.description ? ` · ${item.description}` : ""}
+                      </p>
+                    </div>
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-extrabold text-foreground truncate">{item.name}</p>
-                            {!item.available && (
-                              <span className="text-[8px] font-black uppercase tracking-wider bg-destructive/15 text-destructive border border-destructive/10 px-1.5 py-0.5 rounded-full shrink-0">
-                                Sold Out
-                              </span>
-                            )}
-                          </div>
-                          {item.description && (
-                            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 line-clamp-2 leading-relaxed">
-                              {item.description}
-                            </p>
-                          )}
+                    {/* Price + Add button — tight group, right-aligned */}
+                    <div className="flex flex-col items-end gap-1 shrink-0 pl-2">
+                      <span className="font-mono-numbers text-sm font-black text-foreground">
+                        {currencySymbol(cafe?.currency)}{Number(item.price).toFixed(0)}
+                      </span>
+
+                      {inCart ? (
+                        <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40">
+                          <button
+                            type="button"
+                            aria-label="Decrease"
+                            onClick={() => dec(item.id)}
+                            className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
+                          >
+                            −
+                          </button>
+                          <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                          <button
+                            type="button"
+                            aria-label="Increase"
+                            onClick={() => inc(item.id)}
+                            disabled={!item.available}
+                            className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center"
+                          >
+                            +
+                          </button>
                         </div>
-
-                        <div className="flex flex-col items-end justify-between gap-3 shrink-0 self-stretch py-0.5 pl-2">
-                          <div className="flex items-center gap-1.5">
-                            {user && (
-                              <button 
-                                type="button"
-                                className="p-1.5 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-swift active:scale-90"
-                                onClick={() => toggleFavorite(item.id)} 
-                                aria-label={favoriteIds.has(item.id) ? "Remove from favorites" : "Add to favorites"}
-                              >
-                                <Heart className={`w-3.5 h-3.5 ${
-                                  favoriteIds.has(item.id) ? "fill-destructive text-destructive" : "text-muted-foreground"
-                                }`} />
-                              </button>
-                            )}
-                            <span className="font-mono-numbers text-xs font-black text-foreground">
-                              {currencySymbol(cafe?.currency)}{Number(item.price).toFixed(0)}
-                            </span>
-                          </div>
-
-                          {/* Spring controls */}
-                          {inCart ? (
-                            <div className="flex items-center gap-2 bg-muted p-1 rounded-xl border border-border/40">
-                              <button 
-                                onClick={() => dec(item.id)} 
-                                className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90 flex items-center justify-center"
-                              >
-                                <Minus className="w-4 h-4" />
-                              </button>
-                              <span className="text-sm font-extrabold px-1 font-mono-numbers min-w-[24px] text-center">{inCart.qty}</span>
-                              <button 
-                                onClick={() => inc(item.id)} 
-                                disabled={!item.available}
-                                className="w-11 h-11 rounded-lg bg-background text-foreground font-bold hover:bg-muted text-sm shadow-soft transition-swift active:scale-90 flex items-center justify-center"
-                              >
-                                <Plus className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-11 text-xs font-black rounded-xl uppercase tracking-wider border-border/80 px-5 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform"
-                              onClick={() => handleAdd(item)}
-                              disabled={!item.available}
-                            >
-                              Add
-                            </Button>
-                          )}
-                        </div>
-                      </SurfaceCard>
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleAdd(item)}
+                          disabled={!item.available}
+                          className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
+                        >
+                          Add
+                        </Button>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
           </div>
-        ))}
+        )}
       </div>
     </>
   );
