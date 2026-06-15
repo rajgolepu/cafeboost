@@ -536,21 +536,32 @@ export default function CustomerLanding() {
               { label: "Orders completed", value: liveStats.completedOrders },
               { label: "Coffee lovers", value: liveStats.totalUsers },
               { label: "Cities live", value: liveStats.distinctCities },
-            ].map((s, i) => (
-              <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
-                <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                  <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
-                    {/* className="" overrides AnimatedCounter's default
-                        font-mono-numbers so the number inherits parent's
-                        font-display (Fraunces) — matches owner byte-for-byte */}
-                    <AnimatedCounter value={s.value} duration={2} className="" />
-                  </p>
-                  <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                    {s.label}
-                  </p>
-                </div>
-              </FadeInOnView>
-            ))}
+            ].map((s, i) => {
+              // Reserve 2-digit width visually so 1-digit values ("3", "8")
+              // and 2-digit values ("29") occupy the same character cell
+              // on mobile 2x2 grid. Uses \u00A0 (nbsp) so it doesn't
+              // collapse + tabular-nums for equal digit width.
+              const targetWidth = Math.max(2, String(s.value).length);
+              const pad = (n: number) =>
+                String(Math.floor(n)).padStart(targetWidth, "\u00A0");
+              return (
+                <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
+                  <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                    <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                      <AnimatedCounter
+                        value={s.value}
+                        duration={2}
+                        format={pad}
+                        className="inline-block min-w-[1.6ch] text-center tabular-nums"
+                      />
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                      {s.label}
+                    </p>
+                  </div>
+                </FadeInOnView>
+              );
+            })}
           </div>
         </div>
       </section>
