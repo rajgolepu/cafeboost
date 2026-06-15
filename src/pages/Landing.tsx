@@ -679,7 +679,7 @@ export default function Landing() {
               return (
                 <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                    <p className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                    <p className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground">
                       <AnimatedCounter
                         to={s.value}
                         duration={2.5}
@@ -688,7 +688,7 @@ export default function Landing() {
                       />
                       <span className="text-accent">{s.suffix}</span>
                     </p>
-                    <p className="mt-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                    <p className="mt-2 text-[11px] sm:text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                       {s.label}
                     </p>
                   </div>
