@@ -1,9 +1,9 @@
 import { NavLink, useNavigate, useLocation, Outlet } from "react-router-dom";
-import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown, Moon, Sun } from "lucide-react";
+import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown } from "lucide-react";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
-import { useTheme } from "@/hooks/useTheme";
 import { Logo } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
 import { prefetchers, type PrefetchKey } from "@/lib/prefetchers";
 import type { MouseEvent, TouchEvent } from "react";
 
@@ -34,7 +34,6 @@ export function CustomerLayout() {
   const cafe = useActiveCafe();
   const navigate = useNavigate();
   const location = useLocation();
-  const { toggle: toggleTheme, theme } = useTheme();
 
   const onLogout = async () => { await signOut(); navigate("/discover"); };
   const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
@@ -80,14 +79,7 @@ export function CustomerLayout() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle dark mode"
-              data-cursor="Theme"
-              className="h-9 w-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 transition-transform"
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-1 sm:gap-1.5">
                 <span className="text-xs font-bold text-muted-foreground hidden sm:inline px-1">
