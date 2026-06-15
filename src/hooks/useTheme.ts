@@ -2,9 +2,34 @@ import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark" | "system";
 const STORAGE_KEY = "cafeboost:theme";
+const URL_PARAM = "theme";
 
 function getSystemTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** Read a one-time `?theme=light|dark|system` override from the URL.
+ *  Useful when the browser is on a VNC/remote desktop whose OS theme
+ *  doesn't match the user's actual device — you can hard-pin a theme
+ *  for the current page load. Persists into the storage key so the
+ *  picker shows the same choice.
+ *
+ *  NOTE: this app uses HashRouter, so query params live INSIDE the hash,
+ *  e.g. `https://app/#/app/home?theme=light`. We parse the hash, falling
+ *  back to the regular location.search for non-hash URLs. */
+function getUrlThemeOverride(): Theme | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const hash = window.location.hash || "";
+    const fromHash = hash.includes("?") ? hash.split("?")[1] : "";
+    const fromSearch = window.location.search.replace(/^\?/, "");
+    const queryString = fromHash || fromSearch;
+    if (!queryString) return null;
+    const params = new URLSearchParams(queryString);
+    const v = params.get("theme");
+    if (v === "light" || v === "dark" || v === "system") return v;
+  } catch { /* no URL API */ }
+  return null;
 }
 
 function applyTheme(theme: Theme) {
@@ -20,6 +45,11 @@ function applyTheme(theme: Theme) {
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
+      // URL param wins over storage, wins over default. This lets you
+      // hard-pin a theme for a given page load (handy on remote/VNC boxes
+      // whose OS theme doesn't match the device you're actually on).
+      const urlOverride = getUrlThemeOverride();
+      if (urlOverride) return urlOverride;
       // "system" is the implicit default — we DON'T persist it. The absence
       // of the storage key means "follow device". Only light/dark are persisted,
       // because those are explicit user overrides.
