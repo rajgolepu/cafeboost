@@ -181,7 +181,7 @@ export default function CustomerLanding() {
             </StaggerItem>
 
             <StaggerItem>
-              <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed font-medium">
+              <p className="mt-6 text-sm sm:text-base text-muted-foreground max-w-lg leading-relaxed font-medium">
                 <TextReveal triggerOnView={false} delay={0.5} splitBy="words">
                   Specialty coffee, table booking, contactless ordering, and a loyalty card that actually works. Browse free — sign up when you place your first order.
                 </TextReveal>
@@ -362,7 +362,7 @@ export default function CustomerLanding() {
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
               <p className="text-xs font-black text-accent uppercase tracking-widest">App Benefits</p>
-              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
                 Everything coffee lovers want
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -403,7 +403,7 @@ export default function CustomerLanding() {
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
               <p className="text-xs font-black text-accent uppercase tracking-widest">Simple flow</p>
-              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
                 Three taps to coffee
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -454,7 +454,7 @@ export default function CustomerLanding() {
             <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
               <div>
                 <p className="text-xs font-black text-accent uppercase tracking-widest">Featured spots</p>
-                <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+                <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
                   Cafes near you
                 </h2>
               </div>
@@ -519,7 +519,7 @@ export default function CustomerLanding() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
-            <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+            <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
               Built for coffee cities
             </h2>
             <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -555,7 +555,7 @@ export default function CustomerLanding() {
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
               <p className="text-xs font-black text-accent uppercase tracking-widest">Customer love</p>
-              <h2 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
                 Loved by regulars
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -601,15 +601,15 @@ export default function CustomerLanding() {
           Theme-aware muted band (bg-muted/40) so it blends with the page in
           BOTH light and dark mode — light cream in light, dark charcoal
           in dark. Matches the /for-cafes pre-footer style. */}
-      <section className="relative py-16 md:py-20 bg-muted/40 border-t border-border/40 overflow-hidden">
+      <section className="relative py-20 md:py-24 bg-muted/40 border-t border-border/40 overflow-hidden">
         <div className="relative max-w-2xl mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-foreground">
+          <h2 className="font-display text-3xl md:text-5xl font-black tracking-tight text-foreground">
             Run a cafe? Get more regulars.
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
+          <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
             CafeBoost gives independent cafes their own ordering app, loyalty program, table reservations, and CRM — for free during early access.
           </p>
-          <Link to="/for-cafes" className="inline-block mt-6">
+          <Link to="/for-cafes" className="inline-block mt-8">
             <MagneticButton
               strength={0.25}
               data-cursor="Owner info"
