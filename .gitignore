@@ -24,8 +24,13 @@ dist-ssr
 .env.development
 .env.staging
 .env.production
+.env.production.live
+.env.production.*
 .env.e2e
 .env.*.local
+.env.*.bak*
+.env.*.bak
+.env.local.bak.*
 .dev.vars
 
 # Editor directories and files
@@ -63,6 +68,12 @@ ai-review-debate/
 
 # Testing
 coverage/
+
+# Debug Playwright scripts (one-off audit runs at repo root)
+test-*.mjs
+test-*.cjs
+/tmp-audit/
+/audit-tmp/
 
 # Lefthook (use npm run to install)
 .lefthook
