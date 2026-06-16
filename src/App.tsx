@@ -30,6 +30,7 @@ const OwnerCustomers = lazy(() => import("./pages/owner/Customers"));
 const OwnerLoyalty = lazy(() => import("./pages/owner/Loyalty"));
 const OwnerMenu = lazy(() => import("./pages/owner/Menu"));
 const OwnerQR = lazy(() => import("./pages/owner/QR"));
+const OwnerTables = lazy(() => import("./pages/owner/Tables"));
 const OwnerStaff = lazy(() => import("./pages/owner/Staff"));
 const OwnerSettings = lazy(() => import("./pages/owner/Settings"));
 const OwnerPayments = lazy(() => import("./pages/owner/Payments"));
@@ -108,6 +109,7 @@ const App = () => {
                   <Route path="/owner/loyalty" element={<RequireRole role="owner"><OwnerLoyalty /></RequireRole>} />
                   <Route path="/owner/menu" element={<RequireRole role="owner"><OwnerMenu /></RequireRole>} />
                   <Route path="/owner/qr" element={<RequireRole role="owner"><OwnerQR /></RequireRole>} />
+                  <Route path="/owner/tables" element={<RequireRole role="owner"><OwnerTables /></RequireRole>} />
                   <Route path="/owner/table-qr" element={<Navigate to="/owner/qr" replace />} />
                   <Route path="/owner/staff" element={<RequireRole role="owner"><OwnerStaff /></RequireRole>} />
                   <Route path="/owner/payments" element={<RequireRole role="owner"><OwnerPayments /></RequireRole>} />

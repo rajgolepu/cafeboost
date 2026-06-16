@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, CreditCard, Search,
+  LayoutDashboard, ShoppingBag, CalendarCheck, Users, Gift, UtensilsCrossed, QrCode, Settings, LogOut, Menu, X, UserRoundCog, Wallet, CreditCard, Search, TableProperties,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
@@ -19,6 +19,7 @@ const nav = [
   { to: "/owner/loyalty", label: "Loyalty", icon: Gift, shortcut: "G+L" },
   { to: "/owner/menu", label: "Menu", icon: UtensilsCrossed, shortcut: "G+M" },
   { to: "/owner/qr", label: "QR Codes", icon: QrCode, shortcut: "G+Q" },
+  { to: "/owner/tables", label: "Tables", icon: TableProperties, shortcut: "G+T" },
   { to: "/owner/staff", label: "Staff", icon: UserRoundCog, shortcut: "G+S" },
   { to: "/owner/payments", label: "Payments", icon: Wallet, shortcut: "G+P" },
   { to: "/owner/billing", label: "Billing", icon: CreditCard, shortcut: "G+I" },
@@ -86,6 +87,9 @@ export function OwnerLayout({
             break;
           case "q":
             targetPath = "/owner/qr";
+            break;
+          case "t":
+            targetPath = "/owner/tables";
             break;
           case "p":
             targetPath = "/owner/payments";
