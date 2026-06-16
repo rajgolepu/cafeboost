@@ -106,9 +106,12 @@ export function PaymentDialog({
         prefill: { name: customerName, contact: customerPhone ?? undefined },
         onSuccess: async (resp) => {
           setWaitingUpi(false);
-          setPaid(true); // Optimistic UI update for immediate feedback
+          // DON'T optimistically mark paid — wait for server verification.
+          // The Razorpay modal can close on a non-payment event in some
+          // browser flows, and we must not clear the cart until the
+          // signature is verified.
           try {
-            await supabase.functions.invoke("razorpay-verify", {
+            const { data, error } = await supabase.functions.invoke("razorpay-verify", {
               body: {
                 razorpay_order_id: resp.razorpay_order_id,
                 razorpay_payment_id: resp.razorpay_payment_id,
@@ -116,14 +119,22 @@ export function PaymentDialog({
                 order_id: orderId
               }
             });
+            if (error || (data && (data as { error?: string }).error)) {
+              // Verification FAILED — show error, do NOT mark as paid.
+              const msg = (data as { error?: string })?.error ?? error?.message ?? "Verification failed";
+              toast.error(`Payment unverified: ${msg}. If money was deducted, it will be auto-refunded within 5-7 days.`);
+              setPaid(false);
+              return;
+            }
+            setPaid(true);
             toast.success("Payment received");
             onPaid?.();
             setTimeout(() => onOpenChange(false), 900);
           } catch (err) {
-             console.error(err);
-             toast.error("Verification failed, but if money was deducted it will be tracked.");
-             onPaid?.();
-             setTimeout(() => onOpenChange(false), 1500);
+            console.error(err);
+            toast.error("Verification failed — if money was deducted, it will be auto-refunded within 5-7 days.");
+            setPaid(false);
+            // Do NOT call onPaid — cart stays.
           }
         },
         onDismiss: () => { setWaitingUpi(false); toast("Checkout closed — you can retry anytime"); },

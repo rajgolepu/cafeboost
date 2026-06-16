@@ -26,7 +26,11 @@ export function FloatingCart() {
   const location = useLocation();
 
   const [tableNo, setTableNo] = useState("");
-  const [lockedTable] = useState(cafe?.table ?? "");
+  // Re-sync tableNo when cafe changes (e.g. QR scan in a different cafe)
+  useEffect(() => {
+    setTableNo(cafe?.table ?? "");
+  }, [cafe?.id, cafe?.table]);
+  const lockedTable = cafe?.table ?? "";
   const [expanded, setExpanded] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [paidOrder, setPaidOrder] = useState<{ id: string; total: number } | null>(null);
@@ -395,8 +399,8 @@ export function FloatingCart() {
             }
           }}
           orderId={paidOrder.id}
-          cafeId={cafe!.id}
-          cafeName={cafe!.name}
+          cafeId={cafe?.id ?? ""}
+          cafeName={cafe?.name ?? "Cafe"}
           amount={paidOrder.total}
           customerName={profile?.full_name ?? user?.email ?? "Guest"}
           customerPhone={profile?.phone}

@@ -14,6 +14,8 @@ export type CreateBookingInput = {
   persons: number;
   notes?: string | null;
   tableNo?: string | null;
+  occasion?: string | null;
+  requests?: string[];
 };
 
 type DayHours = { open: string; close: string; closed?: boolean };
@@ -76,6 +78,8 @@ export async function createBooking(input: CreateBookingInput) {
     _persons: input.persons,
     _notes: input.notes ?? null,
     _table_no: input.tableNo ?? null,
+    _occasion: input.occasion ?? null,
+    _requests: input.requests ?? [],
   });
 
   if (error) {

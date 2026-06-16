@@ -15,7 +15,7 @@ const QrScannerDialog = lazy(() =>
   import("@/components/QrScannerDialog").then((m) => ({ default: m.QrScannerDialog }))
 );
 
-type Cafe = { id: string; slug: string; name: string; city: string | null; description: string | null };
+type Cafe = { id: string; slug: string; name: string; city: string | null; description: string | null; currency: string | null };
 
 export default function Discover() {
   const [cafes, setCafes] = useState<Cafe[]>([]);
@@ -30,7 +30,7 @@ export default function Discover() {
 
   useEffect(() => {
     document.title = "Discover Cafes — CafeBoost";
-    void supabase.from("cafes_safe").select("id, slug, name, city, description")
+    void supabase.from("cafes_safe").select("id, slug, name, city, description, currency")
       .eq("onboarding_completed", true).order("name")
       .then(({ data, error }) => {
         if (error) { import("sonner").then(m => m.toast.error("Couldn't load cafes. Pull to refresh.")); }
@@ -40,7 +40,7 @@ export default function Discover() {
   }, []);
 
   const pick = (c: Cafe) => {
-    setActiveCafe({ id: c.id, slug: c.slug, name: c.name });
+    setActiveCafe({ id: c.id, slug: c.slug, name: c.name, currency: c.currency ?? null });
     // Always go to /app — RequireRole forwards unauthenticated users to /auth
     // with returnTo=/app, so after sign-in/guest they land back here without
     // having to pick the cafe again.

@@ -54,7 +54,10 @@ export default function CafePublic() {
         id: cafe.id,
         slug: cafe.slug,
         name: cafe.name,
-        table: tableNo ? decodeURIComponent(tableNo) : null,
+        table: (() => {
+          if (!tableNo) return null;
+          try { return decodeURIComponent(tableNo); } catch { return null; }
+        })(),
         currency: cafe.currency,
       });
 

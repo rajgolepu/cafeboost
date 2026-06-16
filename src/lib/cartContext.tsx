@@ -71,12 +71,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const count = cart.reduce((s, c) => s + c.qty, 0);
 
   const submitOrder = async (opts: { customerName: string; customerPhone?: string; notes?: string; tableNo?: string }) => {
-    if (!cafe || cart.length === 0 || ordering) return null;
+    if (!cafe || !user || cart.length === 0 || ordering) {
+      if (!user) toast.error("Please sign in to place an order");
+      return null;
+    }
     setOrdering(true);
     try {
       const result = await placeOrder({
         cafeId: cafe.id,
-        customerUserId: user!.id,
+        customerUserId: user.id,
         customerName: opts.customerName,
         customerPhone: opts.customerPhone ?? null,
         notes: opts.notes ?? null,

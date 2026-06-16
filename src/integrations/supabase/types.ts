@@ -1,3 +1,4 @@
+Connecting to db 5432
 export type Json =
   | string
   | number
@@ -137,6 +138,9 @@ export type Database = {
           booking_date: string
           booking_time: string
           cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           checked_in_at: string | null
           checked_out_at: string | null
           confirmed_at: string | null
@@ -149,8 +153,10 @@ export type Database = {
           id: string
           no_show_count: number
           notes: string | null
+          occasion: string | null
           persons: number
           preferred_time: string | null
+          requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
           table_no: string | null
@@ -167,6 +173,9 @@ export type Database = {
           booking_date: string
           booking_time: string
           cafe_id: string
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           checked_in_at?: string | null
           checked_out_at?: string | null
           confirmed_at?: string | null
@@ -179,8 +188,10 @@ export type Database = {
           id?: string
           no_show_count?: number
           notes?: string | null
+          occasion?: string | null
           persons?: number
           preferred_time?: string | null
+          requests?: string[] | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
           table_no?: string | null
@@ -199,6 +210,9 @@ export type Database = {
           booking_date?: string
           booking_time?: string
           cafe_id?: string
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           checked_in_at?: string | null
           checked_out_at?: string | null
           confirmed_at?: string | null
@@ -211,8 +225,10 @@ export type Database = {
           id?: string
           no_show_count?: number
           notes?: string | null
+          occasion?: string | null
           persons?: number
           preferred_time?: string | null
+          requests?: string[] | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
           table_no?: string | null
@@ -488,6 +504,7 @@ export type Database = {
           address: string | null
           analytics_enabled: boolean
           auto_response_feedback: boolean
+          avg_visit_minutes: number
           banner_url: string | null
           booking_duration_minutes: number
           cash_drawer_enabled: boolean
@@ -511,6 +528,8 @@ export type Database = {
           logo_url: string | null
           loyalty_enabled: boolean
           name: string
+          no_show_fee_inr: number
+          no_show_grace_count: number
           onboarding_completed: boolean
           opening_hours: Json
           operational_alerts_enabled: boolean
@@ -519,6 +538,7 @@ export type Database = {
           owner_user_id: string | null
           phone: string | null
           points_per_currency: number
+          quiet_hours: Json | null
           razorpay_key_id: string | null
           razorpay_key_secret: string | null
           razorpay_mode: string
@@ -548,6 +568,7 @@ export type Database = {
           address?: string | null
           analytics_enabled?: boolean
           auto_response_feedback?: boolean
+          avg_visit_minutes?: number
           banner_url?: string | null
           booking_duration_minutes?: number
           cash_drawer_enabled?: boolean
@@ -571,6 +592,8 @@ export type Database = {
           logo_url?: string | null
           loyalty_enabled?: boolean
           name: string
+          no_show_fee_inr?: number
+          no_show_grace_count?: number
           onboarding_completed?: boolean
           opening_hours?: Json
           operational_alerts_enabled?: boolean
@@ -579,6 +602,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
+          quiet_hours?: Json | null
           razorpay_key_id?: string | null
           razorpay_key_secret?: string | null
           razorpay_mode?: string
@@ -608,6 +632,7 @@ export type Database = {
           address?: string | null
           analytics_enabled?: boolean
           auto_response_feedback?: boolean
+          avg_visit_minutes?: number
           banner_url?: string | null
           booking_duration_minutes?: number
           cash_drawer_enabled?: boolean
@@ -631,6 +656,8 @@ export type Database = {
           logo_url?: string | null
           loyalty_enabled?: boolean
           name?: string
+          no_show_fee_inr?: number
+          no_show_grace_count?: number
           onboarding_completed?: boolean
           opening_hours?: Json
           operational_alerts_enabled?: boolean
@@ -639,6 +666,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
+          quiet_hours?: Json | null
           razorpay_key_id?: string | null
           razorpay_key_secret?: string | null
           razorpay_mode?: string
@@ -2229,6 +2257,7 @@ export type Database = {
           status: Database["public"]["Enums"]["table_status"]
           table_name: string | null
           table_number: string
+          table_tags: string[] | null
           updated_at: string
         }
         Insert: {
@@ -2245,6 +2274,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["table_status"]
           table_name?: string | null
           table_number: string
+          table_tags?: string[] | null
           updated_at?: string
         }
         Update: {
@@ -2261,6 +2291,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["table_status"]
           table_name?: string | null
           table_number?: string
+          table_tags?: string[] | null
           updated_at?: string
         }
         Relationships: [
@@ -2325,7 +2356,6 @@ export type Database = {
           analytics_enabled: boolean | null
           auto_response_feedback: boolean | null
           banner_url: string | null
-          booking_duration_minutes: number | null
           cash_drawer_enabled: boolean | null
           city: string | null
           country: string | null
@@ -2350,7 +2380,6 @@ export type Database = {
           operational_alerts_enabled: boolean | null
           order_modification_window_minutes: number | null
           order_timer_enabled: boolean | null
-          owner_user_id: string | null
           phone: string | null
           points_per_currency: number | null
           razorpay_key_id: string | null
@@ -2382,7 +2411,6 @@ export type Database = {
           analytics_enabled?: boolean | null
           auto_response_feedback?: boolean | null
           banner_url?: string | null
-          booking_duration_minutes?: number | null
           cash_drawer_enabled?: boolean | null
           city?: string | null
           country?: string | null
@@ -2407,7 +2435,6 @@ export type Database = {
           operational_alerts_enabled?: boolean | null
           order_modification_window_minutes?: number | null
           order_timer_enabled?: boolean | null
-          owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number | null
           razorpay_key_id?: string | null
@@ -2439,7 +2466,6 @@ export type Database = {
           analytics_enabled?: boolean | null
           auto_response_feedback?: boolean | null
           banner_url?: string | null
-          booking_duration_minutes?: number | null
           cash_drawer_enabled?: boolean | null
           city?: string | null
           country?: string | null
@@ -2464,7 +2490,6 @@ export type Database = {
           operational_alerts_enabled?: boolean | null
           order_modification_window_minutes?: number | null
           order_timer_enabled?: boolean | null
-          owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number | null
           razorpay_key_id?: string | null
@@ -2522,6 +2547,10 @@ export type Database = {
     }
     Functions: {
       _get_push_auth: { Args: never; Returns: string }
+      _is_quiet_hour: {
+        Args: { _day_key: string; _qh: Json; _slot: string }
+        Returns: boolean
+      }
       _push_function_url: { Args: never; Returns: string }
       add_to_waitlist: {
         Args: {
@@ -2651,6 +2680,50 @@ export type Database = {
         Args: { _redemption_id: string }
         Returns: undefined
       }
+      assign_table_to_booking: {
+        Args: { _booking_id: string; _table_no: string }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       become_cafe_owner: { Args: never; Returns: Json }
       calculate_staff_efficiency_score: {
         Args: {
@@ -2665,8 +2738,145 @@ export type Database = {
         Args: { _action: string; _cafe_id: string; _user_id: string }
         Returns: boolean
       }
+      cancel_booking_atomic:
+        | {
+            Args: { _booking_id: string }
+            Returns: {
+              average_spend: number | null
+              booking_date: string
+              booking_time: string
+              cafe_id: string
+              cancellation_reason: string | null
+              cancelled_at: string | null
+              cancelled_by: string | null
+              checked_in_at: string | null
+              checked_out_at: string | null
+              confirmed_at: string | null
+              confirmed_by: string | null
+              created_at: string
+              customer_name: string
+              customer_phone: string | null
+              customer_user_id: string | null
+              estimated_wait_time_minutes: number | null
+              id: string
+              no_show_count: number
+              notes: string | null
+              occasion: string | null
+              persons: number
+              preferred_time: string | null
+              requests: string[] | null
+              special_requests: string | null
+              status: Database["public"]["Enums"]["booking_status"]
+              table_no: string | null
+              total_visits: number
+              updated_at: string
+              waitlist_added_at: string | null
+              waitlist_notes: string | null
+              waitlist_position: number | null
+              waitlist_promoted_at: string | null
+              waitlist_status:
+                | Database["public"]["Enums"]["waitlist_status"]
+                | null
+            }
+            SetofOptions: {
+              from: "*"
+              to: "bookings"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
+        | {
+            Args: { _booking_id: string; _reason?: string }
+            Returns: {
+              average_spend: number | null
+              booking_date: string
+              booking_time: string
+              cafe_id: string
+              cancellation_reason: string | null
+              cancelled_at: string | null
+              cancelled_by: string | null
+              checked_in_at: string | null
+              checked_out_at: string | null
+              confirmed_at: string | null
+              confirmed_by: string | null
+              created_at: string
+              customer_name: string
+              customer_phone: string | null
+              customer_user_id: string | null
+              estimated_wait_time_minutes: number | null
+              id: string
+              no_show_count: number
+              notes: string | null
+              occasion: string | null
+              persons: number
+              preferred_time: string | null
+              requests: string[] | null
+              special_requests: string | null
+              status: Database["public"]["Enums"]["booking_status"]
+              table_no: string | null
+              total_visits: number
+              updated_at: string
+              waitlist_added_at: string | null
+              waitlist_notes: string | null
+              waitlist_position: number | null
+              waitlist_promoted_at: string | null
+              waitlist_status:
+                | Database["public"]["Enums"]["waitlist_status"]
+                | null
+            }
+            SetofOptions: {
+              from: "*"
+              to: "bookings"
+              isOneToOne: true
+              isSetofReturn: false
+            }
+          }
       cancel_order_by_customer: { Args: { _order_id: string }; Returns: Json }
       cancel_order_by_staff: { Args: { _order_id: string }; Returns: undefined }
+      check_in_booking: {
+        Args: { _booking_id: string }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       check_order_rate_limit: {
         Args: { p_cafe_id: string; p_user_id: string }
         Returns: undefined
@@ -2686,6 +2896,50 @@ export type Database = {
         }
         Returns: string
       }
+      complete_booking: {
+        Args: { _booking_id: string }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_booking_atomic: {
         Args: {
           _booking_date: string
@@ -2695,7 +2949,9 @@ export type Database = {
           _customer_phone: string
           _customer_user_id: string
           _notes?: string
+          _occasion?: string
           _persons: number
+          _requests?: string[]
           _table_no?: string
         }
         Returns: string
@@ -2710,6 +2966,17 @@ export type Database = {
       }
       end_break: { Args: never; Returns: Json }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
+      get_available_slots_for_cafe: {
+        Args: { _booking_date: string; _cafe_id: string; _persons: number }
+        Returns: {
+          available_tables: number
+          is_popular: boolean
+          is_quiet_hour: boolean
+          remaining_seats: number
+          time_slot: string
+          total_tables: number
+        }[]
+      }
       get_available_tables: {
         Args: {
           _booking_date?: string
@@ -2824,6 +3091,7 @@ export type Database = {
         Returns: Json
       }
       get_platform_metrics: { Args: never; Returns: Json }
+      get_public_platform_stats: { Args: never; Returns: Json }
       get_site_url: { Args: never; Returns: string }
       get_staff_performance: {
         Args: { _cafe_id: string; _days?: number }
@@ -2859,6 +3127,50 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_no_show_count: {
+        Args: { _booking_id: string }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       initiate_refund_request: { Args: { _order_id: string }; Returns: Json }
       is_active_cafe_staff: {
         Args: { _cafe_id: string; _user_id: string }
@@ -2876,6 +3188,22 @@ export type Database = {
       join_staff_with_code: {
         Args: { _code: string; _full_name?: string }
         Returns: Json
+      }
+      join_waitlist: {
+        Args: {
+          _booking_date: string
+          _booking_time: string
+          _cafe_id: string
+          _customer_name: string
+          _customer_phone?: string
+          _notes?: string
+          _persons: number
+        }
+        Returns: {
+          booking_id: string
+          estimated_wait_minutes: number
+          waitlist_pos: number
+        }[]
       }
       kds_act_on_order: {
         Args: {
@@ -2910,6 +3238,50 @@ export type Database = {
       kds_set_credentials: {
         Args: { _cafe_id: string; _new_code: string; _new_pin: string }
         Returns: Json
+      }
+      leave_waitlist: {
+        Args: { _booking_id: string }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       list_cafes_for_admin: {
         Args: {
@@ -2951,6 +3323,58 @@ export type Database = {
       merge_guest_into_user: {
         Args: { _email: string; _new_user_id: string; _phone: string }
         Returns: number
+      }
+      modify_booking_atomic: {
+        Args: {
+          _booking_id: string
+          _new_date?: string
+          _new_occasion?: string
+          _new_persons?: number
+          _new_requests?: string[]
+          _new_table_no?: string
+          _new_time?: string
+        }
+        Returns: {
+          average_spend: number | null
+          booking_date: string
+          booking_time: string
+          cafe_id: string
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          checked_in_at: string | null
+          checked_out_at: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string | null
+          estimated_wait_time_minutes: number | null
+          id: string
+          no_show_count: number
+          notes: string | null
+          occasion: string | null
+          persons: number
+          preferred_time: string | null
+          requests: string[] | null
+          special_requests: string | null
+          status: Database["public"]["Enums"]["booking_status"]
+          table_no: string | null
+          total_visits: number
+          updated_at: string
+          waitlist_added_at: string | null
+          waitlist_notes: string | null
+          waitlist_position: number | null
+          waitlist_promoted_at: string | null
+          waitlist_status: Database["public"]["Enums"]["waitlist_status"] | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       open_cash_drawer: {
         Args: {
@@ -3284,3 +3708,5 @@ export const Constants = {
   },
 } as const
 
+A new version of Supabase CLI is available: v2.106.0 (currently installed v2.98.2)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

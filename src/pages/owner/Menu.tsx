@@ -28,9 +28,23 @@ export default function OwnerMenu() {
 
   useEffect(() => {
     if (!cafe) return;
-    void supabase.from("menu_items").select("id, category, name, description, price, tags, available, image_url")
+    setLoading(true);
+    supabase.from("menu_items").select("id, category, name, description, price, tags, available, image_url")
       .eq("cafe_id", cafe.id).order("category").order("name")
-      .then(({ data }) => { setItems((data as MenuItem[]) ?? []); setLoading(false); });
+      .then(({ data, error }) => {
+        if (error) {
+          toast.error("Failed to load menu — please refresh");
+          console.error(error);
+        } else {
+          setItems((data as MenuItem[]) ?? []);
+        }
+        setLoading(false);
+      })
+      .catch((e) => {
+        console.error(e);
+        toast.error("Network error loading menu");
+        setLoading(false);
+      });
   }, [cafe]);
 
   const add = async () => {
@@ -52,14 +66,27 @@ export default function OwnerMenu() {
   };
   const handleDeleteConfirm = async () => {
     if (!deleteDialog.id) return;
-    await supabase.from("menu_items").delete().eq("id", deleteDialog.id);
+    const { error } = await supabase.from("menu_items").delete().eq("id", deleteDialog.id);
+    if (error) {
+      toast.error(error.message);
+      setDeleteDialog({ open: false, id: null });
+      return;
+    }
     setItems(p => p.filter(i => i.id !== deleteDialog.id));
     setDeleteDialog({ open: false, id: null });
+    toast.success("Item deleted");
   };
 
   const toggle = async (id: string, available: boolean) => {
-    await supabase.from("menu_items").update({ available }).eq("id", id);
+    const prev = items.find(i => i.id === id)?.available;
+    // Optimistic
     setItems(p => p.map(i => i.id === id ? { ...i, available } : i));
+    const { error } = await supabase.from("menu_items").update({ available }).eq("id", id);
+    if (error) {
+      // Roll back
+      setItems(p => p.map(i => i.id === id ? { ...i, available: prev ?? available } : i));
+      toast.error(error.message);
+    }
   };
 
   const openEdit = (item: MenuItem) => {
