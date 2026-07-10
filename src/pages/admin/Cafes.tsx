@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Search, Loader2, Building2, ExternalLink, MoreVertical, Pause, Play, Calendar, X } from "lucide-react";
 import { toast } from "sonner";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
@@ -44,15 +45,31 @@ const statusVariant: Record<string, string> = {
 };
 
 export default function AdminCafes() {
+  const [searchParams] = useSearchParams();
   const [rows, setRows] = useState<CafeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
+  // BUG-ADM-3 FIX: read ?status= from URL on first mount so links from
+  // /admin/subscriptions land pre-filtered. Re-sync if the user navigates
+  // to a different status link while already on this page.
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => searchParams.get("status") ?? ""
+  );
   const [extendOpen, setExtendOpen] = useState<{ cafe: CafeRow; days: number } | null>(null);
   const [pauseOpen, setPauseOpen] = useState<{ cafe: CafeRow; reason: string } | null>(null);
   const [statusDialog, setStatusDialog] = useState<{ cafe: CafeRow; newStatus: "active" | "cancelled" | "trialing" } | null>(null);
 
   useEffect(() => { document.title = "Cafes — CafeBoost Admin"; }, []);
+
+  // BUG-ADM-3 FIX: keep the filter in sync with ?status= in the URL even
+  // if the user navigates to a new status link while already on this page.
+  useEffect(() => {
+    const fromUrl = searchParams.get("status") ?? "";
+    setStatusFilter((prev) => (prev === fromUrl ? prev : fromUrl));
+    // We deliberately do NOT depend on statusFilter — this effect only
+    // re-runs when the URL changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const load = async () => {
     setLoading(true);

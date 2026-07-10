@@ -179,6 +179,12 @@ export default function AdminPlans() {
                 <Button variant="ghost" size="icon" onClick={() => setEditing(p)}><Pencil className="w-4 h-4" /></Button>
               </div>
               <p className="text-3xl font-display font-bold">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+              {/* BUG-ADM-7 FIX: surface the yearly price — it's the bigger revenue lever for SaaS and was hidden in the DB. */}
+              {p.price_yearly_inr != null && (
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">
+                  or {fmtINR(p.price_yearly_inr)}/yr
+                </p>
+              )}
               {p.description && <p className="text-xs text-muted-foreground mt-2">{p.description}</p>}
               <ul className="mt-4 space-y-1.5">
                 {(p.features ?? []).map((f, i) => (
