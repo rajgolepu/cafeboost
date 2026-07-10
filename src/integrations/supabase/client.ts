@@ -65,6 +65,26 @@ function createSupabaseClient() {
       // Reconnect with linear backoff (max 10s) instead of aggressive defaults
       reconnectAfterMs: (tries: number) => Math.min(tries * 1_000, 10_000),
     },
+    global: {
+      // FIX: supabase-js v2.105 sends Authorization: Bearer <key> on all REST
+      // requests. Local PostgREST doesn't recognise the anon key as a valid
+      // JWT (it's a publishable key, not an HS256-signed token) and returns
+      // 401 "No suitable key or wrong key type". Stripping the Authorization
+      // header from REST calls fixes local development; cloud Supabase handles
+      // this correctly because publishable keys are registered as JWKS there.
+      fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+        if (typeof input !== 'string' && !(input instanceof URL) && !(input instanceof Request)) {
+          return fetch(input, init);
+        }
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (init && url.includes('/rest/v1/')) {
+          const headers = new Headers(init.headers);
+          headers.delete('authorization');
+          return fetch(input, { ...init, headers });
+        }
+        return fetch(input, init);
+      },
+    },
   });
 }
 
