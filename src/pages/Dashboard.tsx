@@ -202,7 +202,7 @@ export default function Dashboard() {
       .from("orders")
       .select("*", { count: "exact", head: true })
       .eq("cafe_id", cafe.id)
-      .not("status", "in", "('completed','cancelled')")
+      .not("status", "in", "(completed,cancelled)")
       .then(({ count }) => setPendingCount(count ?? 0));
   }, [cafe]);
 

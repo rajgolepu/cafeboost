@@ -62,17 +62,22 @@ export default function OwnerAuth() {
         });
         if (err) throw err;
         if (!data.user) return;
+        // Check role — owner OR super_admin can sign in here.
+        // Super admins get routed to /admin instead of /dashboard.
         const { data: hasOwner } = await supabase.rpc("has_role", {
           _user_id: data.user.id, _role: "owner",
         });
-        if (!hasOwner) {
+        const { data: hasSuper } = await supabase.rpc("has_role", {
+          _user_id: data.user.id, _role: "super_admin",
+        });
+        if (!hasOwner && !hasSuper) {
           await supabase.auth.signOut();
           setError("This account isn't a cafe owner. Use the customer sign-in page.");
           setLoading(false);
           return;
         }
         toast.success("Welcome back!");
-        navigate("/dashboard", { replace: true });
+        navigate(hasSuper && !hasOwner ? "/admin" : "/dashboard", { replace: true });
       } else {
         // Step 1 → Step 2
         if (signupStep === 1) {

@@ -55,6 +55,7 @@ const CustomerRewards = lazy(() => import("./pages/app/Rewards"));
 const CustomerBook = lazy(() => import("./pages/app/Book"));
 const CustomerBookings = lazy(() => import("./pages/app/Bookings"));
 const CustomerInvoice = lazy(() => import("./pages/app/Invoice"));
+const CustomerCart = lazy(() => import("./pages/app/Cart"));
 const CustomerFavorites = lazy(() => import("./pages/app/Favorites"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -164,6 +165,7 @@ const App = () => {
                     <Route path="/app/rewards" element={<CustomerRewards />} />
                     <Route path="/app/book" element={<CustomerBook />} />
                     <Route path="/app/bookings" element={<CustomerBookings />} />
+                    <Route path="/app/cart" element={<CustomerCart />} />
                     <Route path="/app/favorites" element={<CustomerFavorites />} />
                   </Route>
 

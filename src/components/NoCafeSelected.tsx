@@ -24,8 +24,9 @@ export function NoCafeSelected({ message = "Pick a cafe to start ordering, booki
   useEffect(() => {
     supabase
       .from("cafes_safe")
-      .select("id, name, slug, address")
-      .eq("active", true)
+      .select("id, name, slug, address, city")
+      .eq("onboarding_completed", true)
+      .eq("accept_online_orders", true)
       .limit(10)
       .then(({ data }) => {
         if (data) setCafes(data as Cafe[]);
