@@ -59,15 +59,10 @@ CafeBoost is an all-in-one B2B2C SaaS platform designed to modernize cafe operat
 
 | Document | Audience | Purpose |
 |----------|----------|---------|
-| [FULL_AUDIT_REPORT.md](FULL_AUDIT_REPORT.md) | Everyone | Complete project audit — scores, issues, roadmap, architecture |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | AI Agents / Returning Developers | Latest session state — what's done, what's next, exact commit hashes |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Tech Leads | Architecture mandates, strategic roadmap, bootstrap runbook |
-| [CLAUDE.md](CLAUDE.md) | Developers | Quick reference for commands, directory structure, architectural rules |
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | New Contributors | Step-by-step local setup guide |
-| [docs/COLLABORATION.md](docs/COLLABORATION.md) | Teams | Branch governance, environment configuration, CI/CD pipeline |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engineers | Architecture Decision Records (ADRs) |
 | [docs/schema/ARCHITECTURE.md](docs/schema/ARCHITECTURE.md) | Backend Engineers | Database domain map, authorization model, privilege manifest |
-| [docs/schema/AGENT_GUIDE.md](docs/schema/AGENT_GUIDE.md) | AI Agents | Absolute rules for database modifications |
 
 ---
 
@@ -152,8 +147,6 @@ CafeBoost implements a defense-in-depth security model:
 - **Role escalation prevention** — `handle_new_user` always assigns 'customer'; owner promotion via `become_cafe_owner()` RPC only
 - **Cafe-scoped refund authorization** — prevents cross-tenant refund attacks
 - **Direct INSERT blocking** on orders/bookings — must use atomic RPCs
-
-See [FULL_AUDIT_REPORT.md](FULL_AUDIT_REPORT.md) for the complete security audit.
 
 ---
 

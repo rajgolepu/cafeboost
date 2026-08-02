@@ -24,12 +24,12 @@ test.describe('Live Order Lifecycle', () => {
     !E2E_CREDS_PRESENT,
     'E2E_CUSTOMER_EMAIL/PASSWORD, E2E_OWNER_EMAIL/PASSWORD, and E2E_TARGET_CAFE must be set to run this spec.',
   );
-  
+
   test('Full Customer to Owner Workflow', async ({ browser }) => {
     // 1. Setup Isolated Contexts
     const ownerContext = await browser.newContext();
     const customerContext = await browser.newContext();
-    
+
     const ownerPage = await ownerContext.newPage();
     const customerPage = await customerContext.newPage();
 
@@ -59,22 +59,22 @@ test.describe('Live Order Lifecycle', () => {
     const cafeCard = customerPage.locator('.card, .p-5').filter({ hasText: TARGET_CAFE }).first();
     await cafeCard.waitFor({ state: 'visible' });
     await cafeCard.locator('button:has-text("Visit")').click();
-    
+
     await customerPage.waitForURL(/.*app/, { timeout: 20000 });
     await customerPage.goto('/#/app/menu');
     await customerPage.waitForSelector('button:has-text("Add")', { timeout: 20000 });
     await customerPage.locator('button:has-text("Add")').first().click();
-    
+
     console.log('🚀 Customer: Proceeding to checkout...');
     await customerPage.locator('button:has-text("item")').click();
     await customerPage.locator('button:has-text("Pay")').click();
-    
+
     console.log('🚀 Customer: Selecting Cash payment...');
     await customerPage.waitForSelector('button:has-text("Pay Cash at Counter")', { timeout: 15000 });
     await customerPage.locator('button:has-text("Pay Cash at Counter")').click();
-    
+
     await customerPage.waitForURL(/.*app\/orders/, { timeout: 20000 });
-    
+
     // Capture the Order ID from the tracking page
     const orderIdElement = customerPage.locator('p:has-text("Order #")').first();
     await expect(orderIdElement).toBeVisible({ timeout: 15000 });
@@ -85,7 +85,7 @@ test.describe('Live Order Lifecycle', () => {
     // ── OWNER: PROCESS ORDER ──
     console.log('🚀 Owner: Opening orders board...');
     await ownerPage.goto('/#/owner/orders');
-    
+
     // Ensure "Live Board" is active
     const liveBoardTab = ownerPage.getByRole('button', { name: /Live Board/i });
     if (await liveBoardTab.isVisible()) {
@@ -95,7 +95,7 @@ test.describe('Live Order Lifecycle', () => {
     // Find the specific order card using the Short ID
     console.log(`🚀 Owner: Looking for order #${orderShortId}...`);
     const orderCard = ownerPage.locator('.card, .border').filter({ hasText: orderShortId }).first();
-    
+
     // Retry logic for owner board with shorter intervals
     let found = false;
     for (let i = 0; i < 5; i++) {
@@ -109,7 +109,7 @@ test.describe('Live Order Lifecycle', () => {
             await ownerPage.waitForLoadState('networkidle');
         }
     }
-    
+
     if (!found) throw new Error(`Failed to find order card for #${orderShortId}`);
 
     // Flow: Accept -> Start preparing -> Mark ready
@@ -123,13 +123,13 @@ test.describe('Live Order Lifecycle', () => {
       console.log(`🚀 Owner: Clicking "${step.action}"...`);
       const btn = orderCard.getByRole('button', { name: step.action, exact: true });
       await btn.click();
-      
+
       // Wait for the next button to appear on Owner side
       await expect(orderCard.getByRole('button', { name: step.nextAction, exact: true })).toBeVisible({ timeout: 10000 });
-      
+
       // Verify Customer side reflects the status (without reload if possible, but reload is safer)
       console.log(`🚀 Verification: Checking customer status is "${step.customerStatus}"...`);
-      await customerPage.reload(); 
+      await customerPage.reload();
       await expect(customerPage.locator(`text=${step.customerStatus}`).first()).toBeVisible({ timeout: 10000 });
     }
 
@@ -141,7 +141,7 @@ test.describe('Live Order Lifecycle', () => {
         const confirmCollectBtn = ownerPage.locator('button:has-text("Collect")').filter({ hasText: "Cash" });
         await confirmCollectBtn.waitFor({ state: 'visible', timeout: 5000 });
         await confirmCollectBtn.click();
-        
+
         // Wait for Collect Payment button to disappear
         await expect(collectBtn).not.toBeVisible({ timeout: 10000 });
         console.log('✅ Owner: Cash collected.');
@@ -153,14 +153,14 @@ test.describe('Live Order Lifecycle', () => {
 
     console.log('🚀 Owner: Finalizing order (Complete)...');
     await completeBtn.click();
-    
+
     // Wait for order to disappear from Live Board
     await expect(orderCard).not.toBeVisible({ timeout: 10000 });
     console.log('✅ Owner: Full lifecycle finished.');
-    
+
     // ── FINAL SYNC VERIFICATION ──
     console.log('🚀 Final Verification: Checking customer view for "Done"...');
-    await customerPage.reload(); 
+    await customerPage.reload();
     await expect(customerPage.locator('text=Done').first()).toBeVisible({ timeout: 15000 });
     console.log('⭐ SUCCESS: Life cycle verified from both ends.');
 

@@ -82,9 +82,9 @@ export default function CustomerMenu() {
     const q = search.toLowerCase();
     return items.filter(i => (activeCat === "All" || i.category === activeCat) && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)));
   }, [items, search, activeCat]);
-  
+
   const cats = useMemo(() => ["All", ...Array.from(new Set(items.map(i => i.category)))], [items]);
-  
+
   const grouped = useMemo(() => {
     const g = new Map<string, MenuItem[]>();
     filtered.forEach(i => {
@@ -124,8 +124,8 @@ export default function CustomerMenu() {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-accent" />
           <Input
             placeholder="Search our coffee, snacks..."
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
+            value={search}
+            onChange={e => setSearch(e.target.value)}
             className="pl-11 pr-4 py-6 rounded-2xl border-border/80 focus-visible:ring-accent bg-card/60 backdrop-blur-md transition-swift shadow-soft"
           />
         </div>

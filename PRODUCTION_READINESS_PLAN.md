@@ -365,4 +365,3 @@ These are must-fix before any real customer touches the product.
 
 ## FILES CREATED:
 - `/home/ubuntu/cafeboost/PRODUCTION_READINESS_PLAN.md` — This plan
-- `/home/ubuntu/cafeboost/AUDIT_REPORT.md` — Detailed backend audit (432 lines)

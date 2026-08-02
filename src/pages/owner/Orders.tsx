@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from "react";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
@@ -16,7 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
-import { useOwnerOrders, useOwnerOrderCounts } from "@/hooks/useOwnerOrders";
+import { useOwnerOrders, useOwnerOrderCounts, type OwnerOrder, type OrderItem } from "@/hooks/useOwnerOrders";
 import { useDebouncedCallback } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -71,7 +70,7 @@ export default function OwnerOrders() {
 
   // Confirmation dialogs (replace browser confirm()/prompt())
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
-  const [refundDialog, setRefundDialog] = useState<{ open: boolean; order: any | null; label: string }>({ open: false, order: null, label: "" });
+  const [refundDialog, setRefundDialog] = useState<{ open: boolean; order: OwnerOrder | null; label: string }>({ open: false, order: null, label: "" });
   const [denyRefundDialog, setDenyRefundDialog] = useState<{ open: boolean; orderId: string | null; reason: string }>({ open: false, orderId: null, reason: "" });
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -83,32 +82,27 @@ export default function OwnerOrders() {
 
   useEffect(() => {
     if (!cafe) return;
-    
+
     const ch = supabase.channel(`orders:${cafe.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, (payload) => {
         if (payload.new && payload.eventType === "UPDATE") {
-           queryClient.setQueryData(["owner-orders", cafe.id], (old: any) => {
-             if (!old) return old;
-             return old.map((o: any) => o.id === (payload.new as any).id ? { ...o, ...(payload.new as any) } : o);
-           });
-        } else if (payload.eventType === "INSERT") {
-           invalidate(); // Let it re-fetch for new orders to ensure joins (items, cafe etc) are loaded
-        } else {
-           invalidate();
+          const updated = payload.new as OwnerOrder;
+          queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe.id], (old) =>
+            old?.map((o) => (o.id === updated.id ? { ...o, ...updated } : o)),
+          );
         }
-        // Always trigger a debounced full refresh as a fallback and to update counts
+        // Debounced full refresh: repairs joins on INSERT and keeps tab counts fresh.
         invalidate();
       })
       .subscribe();
     channelRef.current = ch;
     return () => { if (channelRef.current) void supabase.removeChannel(channelRef.current); };
-  }, [cafe, invalidate]);
+  }, [cafe, invalidate, queryClient]);
 
   const updateStatus = async (id: string, status: Status) => {
-    queryClient.setQueryData(["owner-orders", cafe?.id], (old: any) => {
-      if (!old) return old;
-      return old.map((o: any) => o.id === id ? { ...o, status } : o);
-    });
+    queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe?.id], (old) =>
+      old?.map((o) => (o.id === id ? { ...o, status } : o)),
+    );
     const { error } = await supabase.rpc("advance_order_workflow", { _order_id: id, _next_status: status });
     if (error) {
       toast.error(error.message);
@@ -124,10 +118,9 @@ export default function OwnerOrders() {
     if (!cancelDialog.orderId) return;
     const orderId = cancelDialog.orderId;
     setCancelDialog({ open: false, orderId: null });
-    queryClient.setQueryData(["owner-orders", cafe?.id], (old: any) => {
-      if (!old) return old;
-      return old.map((o: any) => o.id === orderId ? { ...o, status: "cancelled" } : o);
-    });
+    queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe?.id], (old) =>
+      old?.map((o) => (o.id === orderId ? { ...o, status: "cancelled" } : o)),
+    );
     const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: orderId });
     if (error) {
       toast.error(error.message);
@@ -141,7 +134,7 @@ export default function OwnerOrders() {
     if (error) toast.error(error.message);
     else invalidate();
   };
-  const handleRefund = (order: any, label: string) => {
+  const handleRefund = (order: OwnerOrder, label: string) => {
     setRefundDialog({ open: true, order, label });
   };
   const handleRefundConfirm = async () => {
@@ -255,7 +248,7 @@ export default function OwnerOrders() {
                 </div>
 
                 <div className="mt-3 space-y-1">
-                  {(o.order_items || []).map((l: any) => (
+                  {((o.order_items as OrderItem[] | undefined) ?? []).map((l) => (
                     <div key={l.id} className="flex justify-between text-[10px] text-muted-foreground">
                       <span>{l.quantity}× {l.name}</span>
                       <span>{fmtMoney(Number(l.price) * l.quantity, cafe?.currency)}</span>

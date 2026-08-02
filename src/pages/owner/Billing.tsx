@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Loader2, Check, Sparkles, AlertCircle, Receipt, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerLayout } from "@/components/OwnerLayout";
@@ -61,7 +61,7 @@ export default function OwnerBilling() {
 
   useEffect(() => { document.title = "Billing — CafeBoost"; }, []);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     const [plansRes, subRes] = await Promise.all([
       supabase.from("subscription_plans").select("*").eq("is_active", true).order("display_order", { ascending: true }),
@@ -80,9 +80,9 @@ export default function OwnerBilling() {
       setEvents((ev as Event[]) ?? []);
     }
     setLoading(false);
-  };
+  }, [cafe?.id]);
 
-  useEffect(() => { if (cafe) void load(); /* eslint-disable-next-line */ }, [cafe?.id]);
+  useEffect(() => { if (cafe) void load(); }, [cafe, load]);
 
   const startCheckout = async () => {
     if (!pendingPlan) return;

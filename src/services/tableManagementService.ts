@@ -242,7 +242,7 @@ export class TableManagementService {
    */
   static async getTableStatusSummary(cafeId: string): Promise<Record<TableStatus, number>> {
     const tables = await this.getTables(cafeId);
-    
+
     const summary: Record<TableStatus, number> = {
       available: 0,
       occupied: 0,

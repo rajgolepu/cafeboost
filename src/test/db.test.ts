@@ -33,11 +33,11 @@ describe('Database RPC Tests', () => {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
+
       supabase = createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: false },
-        global: { 
-          fetch: (url, options) => 
+        global: {
+          fetch: (url, options) =>
             fetch(url, { ...options, signal: controller.signal })
               .finally(() => clearTimeout(timeoutId))
         }

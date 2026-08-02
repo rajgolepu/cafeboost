@@ -69,7 +69,7 @@ export default function StaffDashboard() {
 
   useEffect(() => {
     if (!cafe) return;
-    
+
     const ch = supabase.channel(`staff-orders:${cafe.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, () => invalidate())
       .subscribe();
@@ -144,7 +144,7 @@ export default function StaffDashboard() {
         <div className="flex flex-col items-end gap-1">
           <p className="text-sm font-bold">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>
           <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
-            o.payment_status === 'paid' 
+            o.payment_status === 'paid'
               ? "bg-success/15 text-success"
               : (o.status === 'cancelled' ? "bg-muted text-muted-foreground" : "bg-amber-500 text-white animate-pulse shadow-lg")
           }`}>

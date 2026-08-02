@@ -262,7 +262,7 @@ export default function OwnerSettings() {
           <h2 className="font-display text-xl font-bold flex items-center gap-2"><Monitor className="w-5 h-5" /> Kitchen Display (KDS)</h2>
           <p className="text-sm text-muted-foreground mt-1">Pair a tablet inside the kitchen. Once paired, it stays signed in and shows live tickets without a user login.</p>
         </div>
-        
+
         {!form.kds_enabled && (
           <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-sm flex items-start gap-2">
             <Monitor className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />

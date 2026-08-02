@@ -61,10 +61,10 @@ export function useStaffCafe() {
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
-  return { 
+  return {
     assignment: data?.assignment ?? null,
     cafe: data?.cafe ?? null,
-    loading: authLoading || (isLoading && !!user), 
-    refresh: refetch 
+    loading: authLoading || (isLoading && !!user),
+    refresh: refetch
   };
 }

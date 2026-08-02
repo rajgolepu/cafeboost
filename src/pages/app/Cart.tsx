@@ -17,10 +17,11 @@ import { useState } from "react";
 import { placeOrder } from "@/services/orderService";
 
 /**
- * Cart page — BUG-10 fix. /app/cart was returning 404; cart was only
- * available as a bottom sheet. This full-page view gives the cart a
- * proper URL so share-links and back-button work, and it always opens
- * with the cart contents visible (not hidden behind a bottom sheet).
+ * Full-page cart view at /app/cart.
+ *
+ * Gives the cart a real URL so share-links and the browser back button
+ * behave correctly, and always renders contents inline rather than
+ * behind a bottom sheet.
  */
 export default function Cart() {
   const { cart, total, count, inc, dec, remove, clear } = useCart();

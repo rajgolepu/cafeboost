@@ -63,7 +63,7 @@ export default function OwnerLoyalty() {
       .select("id, customer_user_id, loyalty_points, total_visits, last_visit_at, created_at")
       .eq("cafe_id", cafeId)
       .order("loyalty_points", { ascending: false });
-    
+
     const list = (membersData as LoyaltyMember[]) ?? [];
     if (list.length) {
       const ids = Array.from(new Set(list.map(m => m.customer_user_id)));
@@ -118,7 +118,7 @@ export default function OwnerLoyalty() {
   const adjustPoints = async (memberId: string, adjustment: number, note: string) => {
     const member = members.find(m => m.id === memberId);
     if (!member || !cafe) return;
-    
+
     try {
       const { error } = await supabase.rpc("adjust_loyalty_points", {
         _cafe_id: cafe.id,
@@ -126,16 +126,16 @@ export default function OwnerLoyalty() {
         _points: adjustment,
         _note: note
       });
-      
+
       if (error) throw error;
-      
+
       // Update local state
       setMembers(prev => prev.map(m =>
         m.id === memberId
           ? { ...m, loyalty_points: Math.max(0, m.loyalty_points + adjustment) }
           : m
       ));
-      
+
       toast.success(`Points ${adjustment >= 0 ? 'added' : 'deducted'} successfully`);
       setPointsAdjustment(prev => ({ ...prev, [memberId]: 0 }));
     } catch (error: unknown) {
@@ -174,7 +174,7 @@ export default function OwnerLoyalty() {
               <Button variant="hero" onClick={add}><Plus className="w-4 h-4 mr-1" /> Add</Button>
             </div>
           </Card>
-          
+
           {rewards.length === 0 ? (
             <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No rewards yet</p></Card>
           ) : (
@@ -261,7 +261,7 @@ export default function OwnerLoyalty() {
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center gap-2 pt-3 border-t border-border">
                     <Input
                       type="number"

@@ -12,8 +12,6 @@ import { CalendarCheck, UtensilsCrossed, Loader2 } from "lucide-react";
  * - Table-QR scans (path includes /table/:tableNo) auto-redirect to /app/menu
  *   so the customer lands directly on ordering for their seat.
  * - Share-link visits (no tableNo) show a choice: Order now / Book a table.
- *   This is the BUG-3 fix — previously the page silently redirected customers
- *   to /app or /app/menu with no discoverable booking CTA.
  * - Owners are always redirected to their dashboard.
  * - Customers and anonymous users land on /app/* routes.
  */
@@ -117,7 +115,6 @@ export default function CafePublic() {
     );
   }
 
-  // BUG-3 FIX: share-link landing now shows Order/Book choice.
   return (
     <div className="min-h-screen bg-gradient-hero px-4 py-10 flex flex-col items-center">
       <div className="w-full max-w-md">
@@ -166,10 +163,9 @@ export default function CafePublic() {
 }
 
 /**
- * CafeLanding — BUG-3 fix: shown when an unauthenticated visitor hits
- * /cafe/:slug via a share link (not a table QR scan). They get a clear
- * "Order now" or "Book a table" choice instead of a silent redirect that
- * buries the booking CTA. Table-QR scans still go straight to /app/menu.
+ * CafeLanding — shown when an unauthenticated visitor hits /cafe/:slug via a
+ * share link (not a table QR scan). Presents an explicit "Order now" or
+ * "Book a table" choice. Table-QR scans go straight to /app/menu instead.
  */
 export function CafeLanding() {
   const { slug } = useParams<{ slug: string }>();

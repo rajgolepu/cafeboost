@@ -115,7 +115,7 @@ export default function OwnerStaff() {
 
   const totals = perf.reduce((acc, p) => ({
     orders: acc.orders + p.orders_accepted + p.orders_prepared + p.orders_served + p.orders_completed,
-    revenue: acc.revenue + Number(p.revenue_touched || 0), 
+    revenue: acc.revenue + Number(p.revenue_touched || 0),
     hours: acc.hours + Number(p.hours_worked || 0),
   }), { orders: 0, revenue: 0, hours: 0 });
 

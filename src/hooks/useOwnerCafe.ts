@@ -28,9 +28,9 @@ export function useOwnerCafe() {
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
-  return { 
-    cafe: cafe ?? null, 
-    loading: authLoading || (isLoading && !!user), 
-    refresh: refetch 
+  return {
+    cafe: cafe ?? null,
+    loading: authLoading || (isLoading && !!user),
+    refresh: refetch
   };
 }

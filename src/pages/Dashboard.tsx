@@ -130,7 +130,7 @@ export default function Dashboard() {
   const fetchAnalytics = useCallback(async () => {
     if (!cafe) return;
     setLoadingStats(true);
-    
+
     try {
       const { data, error } = await supabase.rpc("get_owner_analytics", {
         _cafe_id: cafe.id,
@@ -222,13 +222,13 @@ export default function Dashboard() {
       <div className="flex items-center justify-between gap-2 mb-6">
         <div className="flex items-center gap-1.5 bg-muted/40 p-1.5 rounded-2xl border border-border/40">
           {(["7d", "30d", "90d"] as Range[]).map(r => (
-            <button 
-              key={r} 
-              type="button" 
+            <button
+              key={r}
+              type="button"
               onClick={() => setRange(r)}
               className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-swift ${
-                range === r 
-                  ? "bg-background text-foreground shadow-soft border border-border/40" 
+                range === r
+                  ? "bg-background text-foreground shadow-soft border border-border/40"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
               }`}
             >
@@ -236,9 +236,9 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           className="h-9 text-xs gap-1.5 font-bold rounded-xl"
           onClick={handleRefresh}
           disabled={refreshing}
@@ -250,38 +250,38 @@ export default function Dashboard() {
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <MetricTile 
-          label="Revenue" 
-          value={loadingStats ? "—" : fmtCurrency(k.revenue ?? 0, currency)} 
-          sub={`paid orders · ${range}`} 
-          icon={IndianRupee} 
-          to="/owner/orders" 
-          loading={loadingStats} 
+        <MetricTile
+          label="Revenue"
+          value={loadingStats ? "—" : fmtCurrency(k.revenue ?? 0, currency)}
+          sub={`paid orders · ${range}`}
+          icon={IndianRupee}
+          to="/owner/orders"
+          loading={loadingStats}
         />
-        <MetricTile 
-          label="Orders" 
-          value={loadingStats ? "—" : k.orders ?? 0} 
-          sub={`${pendingCount} pending`} 
-          icon={ShoppingBag} 
-          to="/owner/orders" 
-          growthPct={weekGrowth} 
-          loading={loadingStats} 
+        <MetricTile
+          label="Orders"
+          value={loadingStats ? "—" : k.orders ?? 0}
+          sub={`${pendingCount} pending`}
+          icon={ShoppingBag}
+          to="/owner/orders"
+          growthPct={weekGrowth}
+          loading={loadingStats}
         />
-        <MetricTile 
-          label="Avg Ticket" 
-          value={loadingStats ? "—" : fmtCurrency(k.avg_ticket ?? 0, currency)} 
-          sub="vs last week" 
-          icon={TrendingUp} 
-          growthPct={weekGrowth} 
-          loading={loadingStats} 
+        <MetricTile
+          label="Avg Ticket"
+          value={loadingStats ? "—" : fmtCurrency(k.avg_ticket ?? 0, currency)}
+          sub="vs last week"
+          icon={TrendingUp}
+          growthPct={weekGrowth}
+          loading={loadingStats}
         />
-        <MetricTile 
-          label="New Customers" 
-          value={loadingStats ? "—" : k.new_customers ?? 0} 
-          sub={range} 
-          icon={Users} 
-          to="/owner/customers" 
-          loading={loadingStats} 
+        <MetricTile
+          label="New Customers"
+          value={loadingStats ? "—" : k.new_customers ?? 0}
+          sub={range}
+          icon={Users}
+          to="/owner/customers"
+          loading={loadingStats}
         />
       </div>
 
@@ -306,7 +306,7 @@ export default function Dashboard() {
                   </span>
                 </div>
               </div>
-              
+
               {chartData.length === 0 ? (
                 <div className="py-20 text-center">
                   <BarChart3 className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
@@ -366,7 +366,7 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-            
+
             <div className="mt-6 pt-4 border-t border-border/40 grid grid-cols-2 gap-3">
               <div className="bg-accent-soft/30 rounded-xl p-3 text-center border border-accent/5">
                 <p className="text-[9px] text-muted-foreground font-black uppercase tracking-wider">Orders / Day</p>

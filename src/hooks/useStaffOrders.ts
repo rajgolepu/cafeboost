@@ -3,9 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 type OrderItem = { id: string; name: string; price: number; quantity: number };
-type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & { 
-  order_items: OrderItem[]; 
-  collector_name?: string | null; 
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
+  order_items: OrderItem[];
+  collector_name?: string | null;
 };
 
 const SELECT = "*, order_items(id, name, price, quantity)";
@@ -19,9 +19,9 @@ export function useStaffOrders(cafeId: string | undefined, isCheckedIn: boolean)
       const { data, error } = await supabase.from("orders").select(SELECT).eq("cafe_id", cafeId)
         .in("status", ["placed", "accepted", "preparing", "ready"])
         .order("created_at", { ascending: false }).limit(150);
-      
+
       if (error) throw error;
-      
+
       const orderData = data as unknown as OrderRow[];
       // Resolve collector names manually
       const collectorIds = Array.from(new Set(orderData?.map(o => o.paid_collected_by).filter(Boolean) as string[]));

@@ -22,7 +22,7 @@ export function EtaBadge({
 
     const base = etaUpdatedAt ? new Date(etaUpdatedAt).getTime() : Date.now();
     const targetMs = base + minutes * 60_000;
-    
+
     const updateRemaining = () => {
       const now = Date.now();
       const newRemaining = Math.max(0, Math.round((targetMs - now) / 60_000));

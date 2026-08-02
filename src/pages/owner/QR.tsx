@@ -103,7 +103,7 @@ export default function OwnerQR() {
 
   const handleCreateTable = async () => {
     if (!cafe?.id) return;
-    
+
     setIsCreating(true);
     try {
       await TableManagementService.createTable({
@@ -114,7 +114,7 @@ export default function OwnerQR() {
         locationDescription: newTable.locationDescription || undefined,
         notes: newTable.notes || undefined
       });
-      
+
       toast.success(`Table ${newTable.tableNumber} created`);
       setNewTable({
         tableNumber: "",

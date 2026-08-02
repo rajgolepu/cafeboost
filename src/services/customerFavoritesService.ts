@@ -213,7 +213,7 @@ export class CustomerFavoritesService {
         data.forEach(fav => {
             const menuItem = fav.menu_items as Database['public']['Tables']['menu_items']['Row'] | null;
             const existing = counts.get(fav.menu_item_id);
-            
+
             if (existing) {
                 existing.favorite_count += 1;
                 if (new Date(fav.added_at) > new Date(existing.last_favorited)) {

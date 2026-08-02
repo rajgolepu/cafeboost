@@ -11,8 +11,7 @@ export function cn(...inputs: ClassValue[]) {
  * Returns a stable, debounced version of the provided callback.
  * Useful for handling realtime subscription events that might fire in rapid succession.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
+export function useDebouncedCallback<T extends (...args: never[]) => unknown>(
   callback: T,
   delay: number
 ) {

@@ -66,9 +66,8 @@ export default function AdminCafes() {
   useEffect(() => {
     const fromUrl = searchParams.get("status") ?? "";
     setStatusFilter((prev) => (prev === fromUrl ? prev : fromUrl));
-    // We deliberately do NOT depend on statusFilter — this effect only
-    // re-runs when the URL changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Intentionally keyed on the URL only: statusFilter is the output of this
+    // effect, so depending on it would loop.
   }, [searchParams]);
 
   const load = async () => {
@@ -84,7 +83,9 @@ export default function AdminCafes() {
     setLoading(false);
   };
 
-  useEffect(() => { void load(); /* eslint-disable-line */ }, [statusFilter]);
+  // Reload whenever the active status filter changes (search is submit-driven).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [statusFilter]);
 
   const onSearchSubmit = (e: React.FormEvent) => { e.preventDefault(); void load(); };
 

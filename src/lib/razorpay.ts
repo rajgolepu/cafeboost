@@ -34,7 +34,7 @@ export async function openRazorpayCheckout(opts: RzpOpts) {
   // Use the key returned by the edge function (authoritative), fall back to env var
   const key = opts.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
   if (!key) throw new Error("Razorpay key not configured");
-  
+
   const rzp = new window.Razorpay({
     key: key,
     amount: opts.amount,

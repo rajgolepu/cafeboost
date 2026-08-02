@@ -27,7 +27,7 @@ export function SurfaceCard({
         elevation === "raised" && "bg-card border-border/80 shadow-soft content-layer hover:border-border",
         elevation === "overlay" && "bg-card border-border shadow-elegant content-layer",
         elevation === "interactive" && "bg-card border-border/80 shadow-soft content-layer hover:shadow-elegant hover:border-accent/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]",
-        
+
         // Featured glowing borders
         featured && "border-accent shadow-glow bg-gradient-to-b from-card to-accent/5",
         className

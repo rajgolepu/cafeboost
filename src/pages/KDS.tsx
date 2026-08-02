@@ -40,7 +40,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
       if (!pin.trim()) { toast.error("Enter the PIN"); return; }
     }
     setBusy(true);
-    
+
     // Stable browser identifier for server-side rate limiting
     let pairingId = localStorage.getItem("cafeboost:kds:pairingId");
     if (!pairingId) {

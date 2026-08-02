@@ -160,7 +160,7 @@ export function OwnerLayout({
             SaaS
           </div>
         </div>
-        
+
         {/* Navigation list */}
         <nav className="flex-1 p-3.5 space-y-1.5 overflow-y-auto">
           {nav.map(({ to, label, icon: Icon, end, shortcut }) => (
@@ -215,7 +215,7 @@ export function OwnerLayout({
             <Button variant="ghost" size="icon" className="lg:hidden shrink-0" onClick={() => setOpen(!open)}>
               {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
-            
+
             {/* Page title area */}
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground tracking-tight truncate">{title}</h1>
@@ -223,7 +223,7 @@ export function OwnerLayout({
             </div>
 
             {/* Quick search input mimicking Linear */}
-            <button 
+            <button
               onClick={() => setOpenPalette(true)}
               className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-border/80 bg-muted/30 hover:bg-muted/60 transition-swift text-left text-xs text-muted-foreground w-40 lg:w-48 select-none"
             >

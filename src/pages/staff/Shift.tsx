@@ -46,19 +46,19 @@ export default function StaffShift() {
         supabase.from("staff_shifts").select("id, clock_in_at, clock_out_at, total_break_seconds")
           .eq("user_id", user.id).order("clock_in_at", { ascending: false }).limit(20),
       ]);
-      
+
       if (statsError) {
         console.error("Failed to load staff stats:", statsError);
         toast.error("Failed to load shift data");
         return;
       }
-      
+
       if (histError) {
         console.error("Failed to load shift history:", histError);
         toast.error("Failed to load shift history");
         return;
       }
-      
+
       setInfo(stats as StaffStats | null);
       setHistory((hist as ShiftRow[] | null) ?? []);
     } catch (err) {
