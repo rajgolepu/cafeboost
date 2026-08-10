@@ -66,24 +66,16 @@ function createSupabaseClient() {
       reconnectAfterMs: (tries: number) => Math.min(tries * 1_000, 10_000),
     },
     global: {
-      // FIX: supabase-js v2.105 sends Authorization: Bearer <key> on all REST
-      // requests. Local PostgREST doesn't recognise the anon key as a valid
-      // JWT (it's a publishable key, not an HS256-signed token) and returns
-      // 401 "No suitable key or wrong key type". Stripping the Authorization
-      // header from REST calls fixes local development; cloud Supabase handles
-      // this correctly because publishable keys are registered as JWKS there.
-      fetch: (input: RequestInfo | URL, init?: RequestInit) => {
-        if (typeof input !== 'string' && !(input instanceof URL) && !(input instanceof Request)) {
-          return fetch(input, init);
-        }
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        if (init && url.includes('/rest/v1/')) {
-          const headers = new Headers(init.headers);
-          headers.delete('authorization');
-          return fetch(input, { ...init, headers });
-        }
-        return fetch(input, init);
-      },
+      // The publishable (anon) key is sent by supabase-js as the `apikey`
+      // header on every request, and a user's session JWT is sent as the
+      // `Authorization: Bearer <jwt>` header when signed in. Local PostgREST
+      // MUST receive the user JWT so Row-Level Security (auth.uid()) works —
+      // without it, every REST write (e.g. owner creating a cafe) fails with
+      // 42501 "permission denied". We therefore do NOT strip Authorization.
+      // Anon reads work fine with the header present (PostgREST accepts the
+      // publishable key as a valid JWT locally), so there is no local quirk
+      // that requires removing it. Cloud Supabase registers the publishable
+      // key as JWKS, so this is correct there too.
     },
   });
 }
