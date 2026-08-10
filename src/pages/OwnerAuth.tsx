@@ -135,24 +135,34 @@ export default function OwnerAuth() {
           return;
         }
 
-        // Step B: Sign in (to ensure we have a session, regardless of if they just signed up or already existed)
-        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-        if (signInErr) {
-          // Most common cause when email confirmation is on:
-          if (signInErr.message.toLowerCase().includes("email not confirmed")) {
-            setError("Please confirm your email first — check your inbox for the link, then come back here to sign in.");
-          } else {
-            setError(signInErr.message);
+        // Step B: Ensure we have an authenticated session + the real user id.
+        // With local/autoconfirm Supabase, signUp already returns a session, so
+        // we must NOT blindly re-sign-in (that can leave auth.uid() out of sync
+        // with the id we insert as owner_user_id, which makes the cafes INSERT
+        // RLS policy reject the row → "Account created! try again"). Prefer the
+        // session we already have; only sign in when none exists.
+        let userId = signupData?.session?.user?.id;
+        if (!userId) {
+          const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          });
+          if (signInErr) {
+            if (signInErr.message.toLowerCase().includes("email not confirmed")) {
+              setError("Please confirm your email first — check your inbox for the link, then come back here to sign in.");
+            } else {
+              setError(signInErr.message);
+            }
+            setLoading(false);
+            return;
           }
-          setLoading(false);
-          return;
+          userId = signInData.user?.id;
         }
-
-        const userId = signInData.user?.id;
+        // Authoritative current user (works whether we signed up or signed in).
+        if (!userId) {
+          const { data: me } = await supabase.auth.getUser();
+          userId = me.user?.id;
+        }
         if (!userId) throw new Error("No user ID found");
 
         // Step C: Check if cafe already exists for this owner
