@@ -3071,16 +3071,27 @@ export type Database = {
           trial_started_at: string
         }[]
       }
-      get_order_timer_status: {
-        Args: { _order_id: string }
-        Returns: {
-          elapsed_seconds: number
-          expected_seconds: number
-          is_paused: boolean
-          is_running: boolean
-          should_alert: boolean
-        }[]
-      }
+      get_order_timer_status:
+        | {
+            Args: { _order_id: string }
+            Returns: {
+              elapsed_seconds: number
+              expected_seconds: number
+              is_paused: boolean
+              is_running: boolean
+              should_alert: boolean
+            }[]
+          }
+        | {
+            Args: { _cafe_id: string; _order_id: string }
+            Returns: {
+              elapsed_seconds: number
+              expected_seconds: number
+              is_paused: boolean
+              is_running: boolean
+              should_alert: boolean
+            }[]
+          }
       get_owner_analytics: {
         Args: { _cafe_id: string; _end: string; _start: string }
         Returns: Json
