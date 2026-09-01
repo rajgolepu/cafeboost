@@ -243,7 +243,6 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
         order_id: 'not-a-uuid',
       }),
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await handler(req);
     expect(res.status).toBe(400);
     expect(mockSupabase.from).not.toHaveBeenCalled();
