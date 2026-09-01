@@ -26,7 +26,7 @@ const mockSupabase = {
   eq: vi.fn().mockReturnThis(),
   single: vi.fn().mockResolvedValue({
     data: {
-      id: 'order_123',
+      id: '00000000-0000-0000-0000-000000000001',
       cafe_id: 'cafe_123',
       total_amount: 100,
       payment_status: 'pending'
@@ -67,7 +67,7 @@ describe('Razorpay Create Order Edge Function', () => {
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer token', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_id: 'order_123' })
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001' })
     });
 
     const res = await handler(req);
@@ -86,7 +86,7 @@ describe('Razorpay Create Order Edge Function', () => {
 
     const req = new Request('https://test.co', {
       method: 'POST',
-      body: JSON.stringify({ order_id: 'order_123' })
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001' })
     });
 
     const res = await handler(req);

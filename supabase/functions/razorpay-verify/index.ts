@@ -1,20 +1,19 @@
+// Verifies a Razorpay checkout result and marks the order paid.
+//
+// SECURITY MODEL (money path — treat every input as hostile):
+//  1. Caller must be signed in AND own the order.
+//  2. The Razorpay checkout signature (HMAC of `order_id|payment_id` with
+//     the key secret) must verify in constant time. The client cannot forge
+//     it; a genuine signature proves Razorpay really processed that pair.
+//  3. The Razorpay order id MUST be the one we stored on this DB order when
+//     `razorpay-create-order` ran. Without this check a signature from a
+//     cheap order A could be replayed against an expensive order B.
+//  4. The payment is re-fetched server-side from the Razorpay API: its
+//     `order_id` must match, its status must be `captured`, and the API's
+//     amount (not the client's, not the DB row's) is what we pass to the
+//     `record_payment_capture` RPC for validation against the order total.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const ALLOWED_ORIGINS = [
-  "https://cafeboost.vercel.app",
-  "https://cafeboost-staged.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:8080",
-];
-
-function corsHeaders(origin: string | null) {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  return {
-    "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-}
+import { corsHeaders, json, isNonEmptyString, isUuid } from "../_shared/http.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -34,11 +33,35 @@ function timingSafeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
+interface RazorpayPayment {
+  id: string;
+  order_id: string;
+  status: string;
+  amount: number;
+  method?: string;
+}
+
+async function fetchRazorpayPayment(
+  paymentId: string,
+  keyId: string,
+  keySecret: string,
+): Promise<RazorpayPayment> {
+  const auth = btoa(`${keyId}:${keySecret}`);
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  if (!res.ok) {
+    throw new Error(`payment fetch failed (${res.status})`);
+  }
+  return (await res.json()) as RazorpayPayment;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   try {
+    const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
     const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
-    if (!KEY_SECRET) throw new Error("Razorpay keys not configured");
+    if (!KEY_ID || !KEY_SECRET) throw new Error("Razorpay keys not configured");
 
     // Authenticate the caller
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -49,69 +72,87 @@ Deno.serve(async (req) => {
     );
     const { data: userRes } = await supabase.auth.getUser();
     const user = userRes?.user;
-    if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (!user) return json({ error: "Not signed in" }, 401, req.headers.get("origin"));
 
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id } = await req.json();
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !order_id) {
-      throw new Error("Missing parameters");
+    const body = await req.json().catch(() => null);
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id } = body ?? {};
+    if (!isNonEmptyString(razorpay_order_id) || !isNonEmptyString(razorpay_payment_id) ||
+        !isNonEmptyString(razorpay_signature) || !isUuid(order_id)) {
+      return json({ error: "Invalid parameters" }, 400, req.headers.get("origin"));
     }
 
-    // Verify signature
-    const body = razorpay_order_id + "|" + razorpay_payment_id;
-    const expected = await hmacSha256Hex(KEY_SECRET, body);
+    // Verify checkout signature
+    const signedBody = razorpay_order_id + "|" + razorpay_payment_id;
+    const expected = await hmacSha256Hex(KEY_SECRET, signedBody);
     if (!timingSafeEqual(razorpay_signature, expected)) {
-      return new Response(JSON.stringify({ error: "Invalid signature" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+      return json({ error: "Invalid signature" }, 401, req.headers.get("origin"));
     }
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Fetch order to get the actual amount and verify ownership
+    // Fetch order; verify ownership AND that this Razorpay order belongs to it
     const { data: order } = await admin
       .from("orders")
-      .select("id, cafe_id, total_amount, customer_user_id")
+      .select("id, cafe_id, total_amount, customer_user_id, razorpay_order_id")
       .eq("id", order_id)
       .single();
-    if (!order) return new Response(JSON.stringify({ error: "Order not found" }), { status: 404, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
-    if (order.customer_user_id !== user.id) return new Response(JSON.stringify({ error: "Not authorised" }), { status: 403, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
+    if (order.customer_user_id !== user.id) return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
+    if (!order.razorpay_order_id || order.razorpay_order_id !== razorpay_order_id) {
+      // Kills the cross-order replay: a signature from order A's checkout
+      // cannot be used to mark order B paid.
+      return json({ error: "Payment does not belong to this order" }, 400, req.headers.get("origin"));
+    }
 
-    // Mark as paid — pass actual amount in paise so RPC can validate
+    // Re-fetch the payment from Razorpay: prove it exists, was captured,
+    // and belongs to this exact Razorpay order. Use the API amount (never
+    // client input, never the DB row) for the amount-mismatch check in the RPC.
+    const payment = await fetchRazorpayPayment(razorpay_payment_id, KEY_ID, KEY_SECRET);
+    if (payment.order_id !== razorpay_order_id) {
+      return json({ error: "Payment does not belong to this order" }, 400, req.headers.get("origin"));
+    }
+    if (payment.status !== "captured") {
+      return json({ error: `Payment not captured (status: ${payment.status})` }, 400, req.headers.get("origin"));
+    }
+
+    // Mark as paid — the RPC validates the amount against the order total (±₹1)
     const { error: rpcErr } = await admin.rpc("record_payment_capture", {
       _order_id: order_id,
-      _method: null, // Let Razorpay determine the actual method
+      _method: payment.method ?? null,
       _rzp_order_id: razorpay_order_id,
       _rzp_payment_id: razorpay_payment_id,
       _rzp_signature: razorpay_signature,
-      _paid_amount_paise: Math.round(Number(order.total_amount) * 100),
+      _paid_amount_paise: payment.amount,
     });
-    
+
     if (rpcErr) {
       console.error("record_payment_capture failed:", rpcErr);
-      // We don't throw immediately, it might be already paid by webhook
+      // Already paid (e.g. the webhook got here first) is success for the client.
       if (!rpcErr.message.includes("already paid")) {
-         throw new Error(`record_payment_capture failed: ${rpcErr.message}`);
+        throw new Error("payment recording failed");
       }
     }
 
-    // Auto-accept the order
+    // Auto-accept the order (no-op if the webhook already did)
     await admin.from("orders").update({
       status: "accepted",
       accepted_at: new Date().toISOString(),
     }).eq("id", order_id).eq("status", "placed");
 
-    // Also write a log
+    // Audit log — the (order_id, event, razorpay_payment_id) unique index
+    // makes repeated calls (webhook race, double-tap) harmless no-ops.
     const { data: ord } = await admin.from("orders").select("cafe_id").eq("id", order_id).single();
     if (ord) {
-      await admin.from("payment_attempts").insert({
+      await admin.from("payment_attempts").upsert({
         order_id: order_id, cafe_id: ord.cafe_id, event: "client.verify",
-        razorpay_order_id, razorpay_payment_id, status: "captured", raw: { verified_by: "edge_function" },
-      });
+        razorpay_order_id, razorpay_payment_id, status: "captured",
+        amount: payment.amount / 100, raw: { verified_by: "edge_function", api_status: payment.status },
+      }, { onConflict: "order_id,event,razorpay_payment_id", ignoreDuplicates: true });
     }
 
-    return new Response(JSON.stringify({ success: true }), {
-      headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" },
-    });
+    return json({ success: true }, 200, req.headers.get("origin"));
   } catch (e) {
     console.error("razorpay-verify error:", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    return json({ error: "Payment verification failed" }, 500, req.headers.get("origin"));
   }
 });

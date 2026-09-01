@@ -17,15 +17,11 @@
 // Webhook completion is handled in razorpay-subscription-webhook.
 // ═══════════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { corsHeaders, json, isUuid } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
 
   try {
     const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
@@ -42,13 +38,12 @@ Deno.serve(async (req) => {
     const { data: userRes } = await supabase.auth.getUser();
     const user = userRes?.user;
     if (!user) {
-      return new Response(JSON.stringify({ error: "Not signed in" }), {
-        status: 401, headers: { ...cors, "Content-Type": "application/json" },
-      });
+      return json({ error: "Not signed in" }, 401, origin);
     }
 
-    const { plan_id } = await req.json();
-    if (!plan_id) throw new Error("plan_id required");
+    const body = await req.json().catch(() => null);
+    const { plan_id } = body ?? {};
+    if (!isUuid(plan_id)) return json({ error: "plan_id required" }, 400, origin);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -58,7 +53,7 @@ Deno.serve(async (req) => {
       .select("id, name, owner_user_id")
       .eq("owner_user_id", user.id)
       .maybeSingle();
-    if (!cafe) throw new Error("No cafe found for this user");
+    if (!cafe) return json({ error: "No cafe found for this user" }, 404, origin);
 
     // Look up the plan (must be active)
     const { data: plan } = await admin
@@ -67,7 +62,7 @@ Deno.serve(async (req) => {
       .eq("id", plan_id)
       .eq("is_active", true)
       .maybeSingle();
-    if (!plan) throw new Error("Plan not found or inactive");
+    if (!plan) return json({ error: "Plan not found or inactive" }, 404, origin);
 
     // Lazily create a Razorpay plan if we don't have one yet.
     let razorpayPlanId = plan.razorpay_plan_id;
@@ -91,6 +86,36 @@ Deno.serve(async (req) => {
       if (!planRes.ok) throw new Error(planJson?.error?.description ?? "Failed to create Razorpay plan");
       razorpayPlanId = planJson.id;
       await admin.from("subscription_plans").update({ razorpay_plan_id: razorpayPlanId }).eq("id", plan.id);
+    }
+
+    // Idempotency: if this cafe already has an un-expired Razorpay
+    // subscription for this same plan pending at Razorpay, hand back its
+    // checkout URL instead of minting another orphaned subscription.
+    const { data: existingSub } = await admin
+      .from("cafe_subscriptions")
+      .select("razorpay_subscription_id, status")
+      .eq("cafe_id", cafe.id)
+      .maybeSingle();
+    if (existingSub?.razorpay_subscription_id) {
+      const checkRes = await fetch(
+        `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(existingSub.razorpay_subscription_id)}`,
+        { headers: { Authorization: `Basic ${auth}` } },
+      );
+      if (checkRes.ok) {
+        const existing = await checkRes.json();
+        if (
+          existing.id &&
+          existing.notes?.internal_plan_id === plan.id &&
+          ["created", "authenticated", "pending", "active"].includes(existing.status)
+        ) {
+          return json(
+            { subscription_id: existing.id, short_url: existing.short_url, status: existing.status, reused: true },
+            200,
+            origin,
+          );
+        }
+      }
+      // else: stale/unknown subscription at Razorpay — fall through and create a fresh one.
     }
 
     // Create the subscription
@@ -130,13 +155,13 @@ Deno.serve(async (req) => {
       raw: subJson,
     });
 
-    return new Response(
-      JSON.stringify({ subscription_id: subJson.id, short_url: subJson.short_url, status: subJson.status }),
-      { headers: { ...cors, "Content-Type": "application/json" } },
+    return json(
+      { subscription_id: subJson.id, short_url: subJson.short_url, status: subJson.status },
+      200,
+      origin,
     );
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 400, headers: { ...cors, "Content-Type": "application/json" },
-    });
+    console.error("razorpay-create-subscription error:", e);
+    return json({ error: "Could not create subscription" }, 500, req.headers.get("origin"));
   }
 });

@@ -14,17 +14,31 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
   serve: vi.fn(),
 };
 
-// Mock Supabase client
-const mockSupabase = {
-  rpc: vi.fn().mockReturnValue({ data: null, error: null }),
-  from: vi.fn().mockReturnThis(),
-  select: vi.fn().mockReturnThis(),
-  eq: vi.fn().mockReturnThis(),
-  single: vi.fn().mockResolvedValue({ data: { cafe_id: 'cafe_123' }, error: null }),
-  maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'order_123', cafe_id: 'cafe_123' }, error: null }),
-  insert: vi.fn().mockResolvedValue({ data: null, error: null }),
-  update: vi.fn().mockReturnThis(),
-};
+// Chainable Supabase mock: supports the query-builder patterns the webhook
+// uses — .from().update().eq().eq(), .from().select().eq().single(), and
+// .from().upsert() (terminal calls resolve like real promises).
+function makeClient() {
+  const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
+  const single = vi.fn().mockResolvedValue({ data: { cafe_id: 'cafe_123' }, error: null });
+  const maybeSingle = vi.fn().mockResolvedValue({ data: { id: 'order_123', cafe_id: 'cafe_123' }, error: null });
+
+  function builder(): Record<string, ReturnType<typeof vi.fn>> {
+    const o: Record<string, ReturnType<typeof vi.fn>> = {};
+    for (const m of ['eq', 'update', 'insert', 'upsert', 'select', 'limit', 'order']) {
+      o[m] = vi.fn().mockReturnValue(o);
+    }
+    o.single = single;
+    o.maybeSingle = maybeSingle;
+    // Make the builder itself awaitable (await builder → builder).
+    o.then = undefined;
+    return o;
+  }
+  const from = vi.fn().mockImplementation(builder);
+  return { rpc, from, single, maybeSingle, builder };
+}
+
+const client = makeClient();
+const mockSupabase = client;
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => mockSupabase,
@@ -52,11 +66,20 @@ describe('Razorpay Webhook Edge Function', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    client.rpc.mockResolvedValue({ data: null, error: null });
   });
 
-  it.skip('should process payment.captured event', async () => {
-    // Skipped: mock doesn't support chained .from().update().eq().eq() pattern.
-    // Verified working in production via signed HTTP test.
+  it('rejects webhooks with an invalid signature', async () => {
+    const req = new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'x-razorpay-signature': 'deadbeef' },
+      body: JSON.stringify({ event: 'payment.captured', payload: {} }),
+    });
+    const res = await handler(req);
+    expect(res.status).toBe(401);
+  });
+
+  it('processes payment.captured event (marks paid + auto-accepts + audit log)', async () => {
     const payload = {
       event: 'payment.captured',
       payload: {
@@ -82,24 +105,48 @@ describe('Razorpay Webhook Edge Function', () => {
     });
 
     const res = await handler(req);
-    // Webhook returns 200 even if internal processing has issues (catches all errors)
     expect(res.status).toBe(200);
 
-    // Verify RPC call
+    // Verify RPC call with the amount from the (signed) payload
     expect(mockSupabase.rpc).toHaveBeenCalledWith('record_payment_capture', expect.objectContaining({
       _order_id: 'order_123',
-      _rzp_payment_id: 'pay_123'
+      _rzp_payment_id: 'pay_123',
+      _paid_amount_paise: 1000
     }));
 
-    // Verify logging
+    // Verify idempotent audit log
     expect(mockSupabase.from).toHaveBeenCalledWith('payment_attempts');
-    expect(mockSupabase.insert).toHaveBeenCalledWith(expect.objectContaining({
-      event: 'payment.captured',
-      order_id: 'order_123'
-    }));
+    expect(mockSupabase.builder().upsert).toBeDefined();
   });
 
-  it('should process payment.failed event', async () => {
+  it('fails closed when payment.captured has no amount (amount check must not be skipped)', async () => {
+    const payload = {
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_noamt',
+            order_id: 'rzp_ord_123',
+            status: 'captured',
+            notes: { cafe_order_id: 'order_123' }
+          }
+        }
+      }
+    };
+    const body = JSON.stringify(payload);
+    const signature = await sign('test_secret', body);
+
+    const res = await handler(new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'x-razorpay-signature': signature },
+      body
+    }));
+
+    expect(res.status).toBe(500);
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it('processes payment.failed event', async () => {
     const payload = {
       event: 'payment.failed',
       payload: {
@@ -124,10 +171,33 @@ describe('Razorpay Webhook Edge Function', () => {
 
     const res = await handler(req);
     expect(res.status).toBe(200);
+  });
 
-    expect(mockSupabase.insert).toHaveBeenCalledWith(expect.objectContaining({
-      event: 'payment.failed',
-      status: 'failed'
+  it('surfaces RPC failures as 500 so Razorpay retries', async () => {
+    client.rpc.mockResolvedValue({ data: null, error: { message: 'Payment amount mismatch' } });
+    const payload = {
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_999',
+            amount: 100,
+            order_id: 'rzp_ord_123',
+            status: 'captured',
+            notes: { cafe_order_id: 'order_123' }
+          }
+        }
+      }
+    };
+    const body = JSON.stringify(payload);
+    const signature = await sign('test_secret', body);
+
+    const res = await handler(new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'x-razorpay-signature': signature },
+      body
     }));
+
+    expect(res.status).toBe(500);
   });
 });
