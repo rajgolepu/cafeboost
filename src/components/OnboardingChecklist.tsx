@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Check, ArrowRight, UtensilsCrossed, QrCode, Settings, Rocket, Sparkles, Loader2 } from "lucide-react";
+import { Check, ArrowRight, UtensilsCrossed, QrCode, Settings, Rocket, Sparkles, Loader2, Armchair } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
@@ -11,13 +11,15 @@ import type { Tables } from "@/integrations/supabase/types";
  * OnboardingChecklist
  *
  * Shown on the owner Dashboard when the cafe hasn't been marked as
- * onboarded yet. Walks the owner through the four things they actually
+ * onboarded yet. Walks the owner through the things they actually
  * need to do before customers can place a real order:
  *
  *   1. Add at least one menu item
- *   2. Generate / share the cafe QR (always available, just nudges them)
- *   3. Configure cafe details (tax rate, opening hours via /owner/settings)
- *   4. Flip "accept_online_orders" on and mark onboarding complete
+ *   2. Review tables for bookings (new cafes start with 4 defaults they
+ *      can rename or delete)
+ *   3. Generate / share the cafe QR (always available, just nudges them)
+ *   4. Configure cafe details (tax rate, opening hours via /owner/settings)
+ *   5. Flip "accept_online_orders" on and mark onboarding complete
  *
  * Once all required items are checked, a "Go live" button completes
  * onboarding atomically.
@@ -31,6 +33,7 @@ type Props = {
 
 type StepState = {
   hasMenu: boolean;
+  hasTables: boolean;
   hasContact: boolean;
   hasOpeningHours: boolean;
 };
@@ -42,15 +45,24 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { count } = await supabase
-        .from("menu_items")
-        .select("id", { count: "exact", head: true })
-        .eq("cafe_id", cafe.id);
+      const [{ count }, { count: tableCount }] = await Promise.all([
+        supabase
+          .from("menu_items")
+          .select("id", { count: "exact", head: true })
+          .eq("cafe_id", cafe.id),
+        supabase
+          .from("tables")
+          .select("id", { count: "exact", head: true })
+          .eq("cafe_id", cafe.id),
+      ]);
 
       if (cancelled) return;
       const oh = (cafe.opening_hours ?? {}) as Record<string, unknown>;
       setState({
         hasMenu: (count ?? 0) > 0,
+        // New cafes are seeded with 4 default tables (B1 fix), so this
+        // usually starts done — the step surfaces that bookings are ready.
+        hasTables: (tableCount ?? 0) > 0,
         hasContact: Boolean(cafe.phone || cafe.email || cafe.address),
         hasOpeningHours: Object.keys(oh).length > 0,
       });
@@ -98,6 +110,15 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
       done: state.hasContact,
       icon: Settings,
       cta: state.hasContact ? "Edit details" : "Add details",
+      required: false,
+    },
+    {
+      key: "tables",
+      label: "Review your tables for bookings",
+      to: "/owner/tables",
+      done: state.hasTables,
+      icon: Armchair,
+      cta: state.hasTables ? "View tables" : "Add tables",
       required: false,
     },
     {

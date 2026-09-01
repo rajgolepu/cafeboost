@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { currencySymbol } from "@/lib/currency";
+import { localDateStr } from "@/lib/date";
 
 type Range = "today" | "week" | "month";
 type Kpis = {
@@ -26,7 +27,7 @@ function rangeDates(r: Range): { start: string; end: string } {
   if (r === "today") start.setHours(0, 0, 0, 0);
   if (r === "week") start.setDate(end.getDate() - 6);
   if (r === "month") start.setDate(end.getDate() - 29);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const fmt = (d: Date) => localDateStr(d);
   return { start: fmt(start), end: fmt(end) };
 }
 

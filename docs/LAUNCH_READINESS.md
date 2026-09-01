@@ -21,30 +21,41 @@ secondary flows, scattered debt, and launch ops** — not architecture.
 
 ## P0 — Bugs that break trust (fix before any paying customer)
 
-Found by live testing, all reproducible locally:
+Found by live testing, all reproducible locally. **Status: all four fixed**
+(2026-09-02) in `20260901130000_fix_p0_product_bugs.sql` + `src/lib/date.ts`,
+each with a regression test (`src/test/integration/p0-product-bugs.test.ts`,
+`src/test/date.test.ts`). Remaining ops item for prod: the legacy-rows audit
+noted inside the migration header (B3).
 
 - **B1 · New cafes have zero tables.** `20260616072943_seed_default_tables.sql`
   backfilled tables only for cafes existing at migration time; nothing seeds
   new cafes. Booking page shows "0 of 0 tables free", Book button disabled —
   and the onboarding checklist never mentions Tables.
-  Fix: trigger on `cafes` INSERT (or seed inside cafe-creation) + add
-  "Add tables" to the go-live checklist.
+  FIXED: `trg_seed_default_tables` trigger on `cafes` INSERT + idempotent
+  backfill; "Review your tables" step added to the go-live checklist.
 - **B2 · Owner Bookings "Today" tab hides fresh bookings.** Today filter is
   computed in UTC while `booking_date` is stored in the cafe's local date
   (IST). Any booking made 00:00–05:30 IST for that day is invisible under
   Today (visible only under All). Fix: derive "today" from the cafe's
   timezone (`cafes.timezone` exists) consistently on both write and read.
+  FIXED: `localDateStr()` helper (local calendar, never UTC) used on every
+  read/write site (owner+app Bookings, Payments, Book); unit-tested. The
+  multi-region `cafes.timezone` refinement stays open for P2.
 - **B3 · GMV/revenue divided by 100.** `get_platform_metrics` +
   `list_cafes_for_admin` (20260621000001) divide `total_amount` by 100
   "because it is paise" — but schema + all write paths store INR. A ₹530
   paid order shows GMV ₹5. A pilot-era data ambiguity got patched as a
   permanent metric bug. Fix: remove /100, one-time audit of legacy rows for
   paise-scale values, and add an assertion comment that total_amount is INR.
+  FIXED: both RPCs rewritten (total_amount treated as INR, tripwire-tested);
+  legacy-rows audit is a documented pre-prod step in the migration header.
 - **B4 · customer_visits is never written.** `place_order_and_update_loyalty`
   stores `login_session_id` on orders, the table + unique constraint exist,
   but no code inserts rows — visit analytics ("1 visit per session") are
   silently dead. Fix: insert on first order per (customer, cafe, session)
   inside the order RPC.
+  FIXED: the RPC now records the visit (ON CONFLICT keeps it 1-per-session);
+  integration-tested incl. the no-duplicate-on-repeat-order case.
 
 ## P1 — Ship-blockers for public launch (1–2 weeks)
 
