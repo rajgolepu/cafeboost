@@ -85,8 +85,8 @@ People: `cafe_staff`, `cafe_staff_codes`, `staff_shifts`, `staff_breaks`,
 `staff_performance_snapshots`.
 
 Loyalty/CRM: `loyalty_memberships`, `loyalty_rewards`, `loyalty_transactions`,
-`reward_redemptions`, `customer_favorites`, `customer_visits` (⚠ currently
-never written — see LAUNCH_READINESS.md), `customer_feedback`, `referrals`,
+`reward_redemptions`, `customer_favorites`, `customer_visits` (1 row per
+(customer, cafe, session), written by the order RPC), `customer_feedback`, `referrals`,
 `notifications`, `push_subscriptions`.
 
 Ops/meta: `kds_devices`, `kds_pairing_attempts`, `activity_logs`,

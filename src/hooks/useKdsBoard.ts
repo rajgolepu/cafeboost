@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 interface KdsItem { name: string; quantity: number; price: number }
 interface KdsOrder {
-  id: string; customer_name: string; table_no: string | null; source: string; status: "accepted"|"preparing"|"ready";
+  id: string; customer_name: string; table_no: string | null; source: string; status: "placed"|"accepted"|"preparing"|"ready";
   payment_status: string; total_amount: number; notes: string | null; created_at: string;
   accepted_at: string | null; preparing_at: string | null; ready_at: string | null;
   wait_eta_minutes: number | null; eta_updated_at: string | null;

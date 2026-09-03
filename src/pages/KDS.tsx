@@ -146,7 +146,7 @@ export default function KDSPage() {
     };
   }, [token, cafeId, queryClient]);
 
-  const act = async (orderId: string, action: "prepare"|"ready"|"set_eta", etaMinutes?: number) => {
+  const act = async (orderId: string, action: "accept"|"prepare"|"ready"|"set_eta", etaMinutes?: number) => {
     if (!token) return;
     setBusyId(orderId);
     const { error } = await supabase.rpc("kds_act_on_order", { _token: token, _order_id: orderId, _action: action, _eta_minutes: etaMinutes ?? null });
@@ -157,7 +157,7 @@ export default function KDSPage() {
   };
 
   const groups = useMemo(() => {
-    const g: Record<"accepted" | "preparing" | "ready", KdsOrder[]> = { accepted: [], preparing: [], ready: [] };
+    const g: Record<"placed" | "accepted" | "preparing" | "ready", KdsOrder[]> = { placed: [], accepted: [], preparing: [], ready: [] };
     (board?.orders ?? []).forEach((o) => {
       if (o.status in g) {
         g[o.status as keyof typeof g].push(o as KdsOrder);
@@ -220,6 +220,11 @@ export default function KDSPage() {
         ) : (
           <div className="flex gap-2 flex-wrap">
             <Button size="sm" variant="outline" onClick={() => setShowEta(o.id)} disabled={busyId === o.id}><Timer className="w-3 h-3 mr-1" /> ETA</Button>
+            {o.status === "placed" && (
+              <Button size="sm" variant="hero" onClick={() => act(o.id, "accept")} disabled={busyId === o.id}>
+                {busyId === o.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><CheckCircle2 className="w-3 h-3 mr-1" /> Accept</>}
+              </Button>
+            )}
             {o.status === "accepted" && (
               <Button size="sm" variant="hero" onClick={() => act(o.id, "prepare")} disabled={busyId === o.id}>
                 {busyId === o.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Flame className="w-3 h-3 mr-1" /> Start prep</>}
@@ -268,7 +273,7 @@ export default function KDSPage() {
       </header>
       <main className="p-4">
         <div className="flex gap-4 overflow-x-auto pb-4">
-          <Column title="New tickets" list={groups.accepted} icon={ChefHat} accent="text-blue-500" />
+          <Column title="New tickets" list={[...groups.placed, ...groups.accepted]} icon={ChefHat} accent="text-blue-500" />
           <Column title="Cooking" list={groups.preparing} icon={Flame} accent="text-orange-500" />
           <Column title="Ready for runner" list={groups.ready} icon={CheckCircle2} accent="text-green-500" />
         </div>

@@ -56,6 +56,28 @@ noted inside the migration header (B3).
   inside the order RPC.
   FIXED: the RPC now records the visit (ON CONFLICT keeps it 1-per-session);
   integration-tested incl. the no-duplicate-on-repeat-order case.
+- **B5 · KDS could never see or accept placed orders.** kds_get_orders
+  filtered to accepted/preparing/ready and kds_act_on_order had no accept
+  action, so a kitchen running only a tablet never saw cash orders until the
+  owner accepted them on the phone. FIXED: placed tickets appear under
+  "New tickets" with an Accept button (placed → accepted, sets accepted_at).
+- **B6 · Modifying a booking's time/date always crashed.**
+  modify_booking_atomic computed `(_min_lead / 60) * INTERVAL '1 hour'` —
+  interval × interval is a type error, so "Modify booking" failed on every
+  use. FIXED (integer minutes → interval cast).
+- **B7 · Table-only booking moves skipped the conflict check** (latent,
+  same function): _new_end was NULL when only the table changed, so moving a
+  booking onto a taken table silently succeeded. FIXED: slot window is
+  always resolved.
+- **B8 · Menus of non-onboarded cafes leaked to anonymous users.**
+  menu_items "Public read menu" was USING (true); now gated on the cafe's
+  onboarding_completed, matching the cafes-side rule (anon also got the
+  SELECT grant on cafes so policy subqueries evaluate instead of erroring).
+
+B5–B8 were surfaced by `src/test/integration/product-audit.test.ts`, a
+19-test full-product audit running every actor (owner/customer/staff/KDS
+device/anon/foreign owner) against the real DB, including the RLS
+tenant-isolation matrix. All 59 unit+integration tests pass.
 
 ## P1 — Ship-blockers for public launch (1–2 weeks)
 

@@ -33,6 +33,7 @@ async function asUser<T = unknown>(
     );
     return await fn(client);
   } finally {
+    try { await client.query("select set_config('request.jwt.claims', '', false)"); } catch { /* ignore */ }
     client.release();
   }
 }
