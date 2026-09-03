@@ -140,7 +140,12 @@ describe('Full product audit (integration)', () => {
       "insert into public.menu_items (id, cafe_id, name, category, price, available) values ($1,$2,'Audit Latte','Coffee',100,true),($3,$2,'Audit Bun','Bakery',50,true)",
       [latteId, cafeId, bunId],
     );
-    const { rows } = await pool.query("select id from public.menu_items where cafe_id = (select id from public.cafes where name='Aurora Coffee') limit 1");
+    // Another tenant's item for cross-cafe rejection. Names are not unique
+    // in production — pick deterministically from any ONBOARDED cafe that
+    // isn't the audit cafe.
+    const { rows } = await pool.query(
+      "select id from public.menu_items where cafe_id = (select id from public.cafes where onboarding_completed and id <> $1 order by created_at limit 1) limit 1",
+      [cafeId]);
     latteIdAurora = rows[0]?.id ?? '';
   });
 
