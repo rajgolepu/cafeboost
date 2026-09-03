@@ -95,6 +95,9 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Delete caches left by pre-VitePWA service workers (the old
+        // hand-rolled /sw.js used cafeboost-*-v1 cache names).
+        cleanupOutdatedCaches: true,
         // Pull our custom push + notificationclick handlers into the
         // Workbox-generated service worker. The handler script lives in
         // /public so it's served at the same origin.

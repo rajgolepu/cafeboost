@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
+import { localDateStr } from "@/lib/date";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 
@@ -185,7 +186,7 @@ export default function OwnerBookings() {
     return <OwnerLayout title="Bookings"><p className="text-muted-foreground">No cafe found.</p></OwnerLayout>;
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr();
 
   // Group visible bookings by time period (only for Today tab)
   const visible = bookings.filter(b => {

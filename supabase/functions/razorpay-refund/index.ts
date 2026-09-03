@@ -1,25 +1,14 @@
 // Owner-initiated refund. Verifies caller is cafe owner, calls Razorpay
 // refund API, then updates the order via SECURITY DEFINER RPC.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { corsHeaders, json, isUuid } from "../_shared/http.ts";
 
-const ALLOWED_ORIGINS = [
-  "https://cafeboost.vercel.app",
-  "https://cafeboost-staged.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:8080",
-];
-
-function corsHeaders(origin: string | null) {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  return {
-    "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
+function cors(origin: string | null) {
+  return corsHeaders(origin);
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req.headers.get("origin")) });
   try {
     const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
     const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
@@ -32,15 +21,16 @@ Deno.serve(async (req) => {
     );
     const { data: userRes } = await supabase.auth.getUser();
     const user = userRes?.user;
-    if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (!user) return json({ error: "Not signed in" }, 401, req.headers.get("origin"));
 
-    const { order_id, amount } = await req.json();
-    if (!order_id) return new Response(JSON.stringify({ error: "order_id required" }), { status: 400, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    const body = await req.json().catch(() => ({}));
+    const { order_id, amount } = body ?? {};
+    if (!isUuid(order_id)) return json({ error: "order_id required" }, 400, req.headers.get("origin"));
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: order } = await admin
-      .from("orders").select("id, cafe_id, total_amount, razorpay_payment_id, payment_status").eq("id", order_id).single();
-    if (!order) return new Response(JSON.stringify({ error: "Order not found" }), { status: 404, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+      .from("orders").select("id, cafe_id, total_amount, refunded_amount, razorpay_payment_id, payment_status").eq("id", order_id).single();
+    if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
 
     // Verify caller is owner or staff with refund permission
     const { data: cafe } = await admin.from("cafes").select("owner_user_id").eq("id", order.cafe_id).single();
@@ -56,17 +46,31 @@ Deno.serve(async (req) => {
         .maybeSingle();
       const allowedRoles = ["manager", "owner"];
       if (!staff || !allowedRoles.includes(staff.role)) {
-        return new Response(JSON.stringify({ error: "Not authorised" }), { status: 403, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+        return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
       }
     }
 
-    if (!order.razorpay_payment_id) return new Response(JSON.stringify({ error: "No Razorpay payment to refund" }), { status: 400, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
-    if (order.payment_status === "refunded") return new Response(JSON.stringify({ error: "Already refunded" }), { status: 409, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (!order.razorpay_payment_id) return json({ error: "No Razorpay payment to refund" }, 400, req.headers.get("origin"));
+    if (order.payment_status === "refunded") return json({ error: "Already refunded" }, 409, req.headers.get("origin"));
 
-    // Validate refund amount doesn't exceed order total
-    const requestedAmount = amount ?? Number(order.total_amount);
-    if (requestedAmount > Number(order.total_amount)) {
-      return new Response(JSON.stringify({ error: `Refund amount ₹${requestedAmount} exceeds order total ₹${order.total_amount}` }), { status: 400, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    // Refund amount: defaults to the remaining un-refunded balance. Reject
+    // non-numeric / zero / negative amounts — NaN used to fall through and
+    // trigger a full refund at Razorpay.
+    const totalInr = Number(order.total_amount);
+    const alreadyRefundedInr = Number(order.refunded_amount ?? 0);
+    let requestedAmount: number;
+    if (amount === undefined || amount === null) {
+      requestedAmount = totalInr - alreadyRefundedInr;
+    } else {
+      if (typeof amount !== "number" || !Number.isFinite(amount)) {
+        return json({ error: "amount must be a number" }, 400, req.headers.get("origin"));
+      }
+      requestedAmount = amount;
+    }
+    if (requestedAmount <= 0) return json({ error: "Nothing left to refund on this order" }, 400, req.headers.get("origin"));
+    // Cumulative cap: this refund plus all prior refunds must not exceed the total.
+    if (alreadyRefundedInr + requestedAmount > totalInr + 0.01) {
+      return json({ error: `Refund total ₹${(alreadyRefundedInr + requestedAmount).toFixed(2)} would exceed order total ₹${totalInr}` }, 400, req.headers.get("origin"));
     }
     const refundAmount = Math.round(requestedAmount * 100);
     const auth = btoa(`${KEY_ID}:${KEY_SECRET}`);
@@ -76,12 +80,12 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order.id } }),
     });
     const j = await r.json();
-    if (!r.ok) return new Response(JSON.stringify({ error: j?.error?.description || "Refund failed" }), { status: r.status, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    if (!r.ok) return json({ error: j?.error?.description || "Refund failed" }, r.status, req.headers.get("origin"));
 
     await admin.rpc("record_payment_refund", { _order_id: order.id, _refund_id: j.id, _amount: refundAmount / 100 });
-    return new Response(JSON.stringify({ ok: true, refund_id: j.id }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    return json({ ok: true, refund_id: j.id }, 200, req.headers.get("origin"));
   } catch (e) {
     console.error("razorpay-refund error:", e);
-    return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    return json({ error: "Internal server error" }, 500, req.headers.get("origin"));
   }
 });

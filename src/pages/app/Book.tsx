@@ -35,6 +35,7 @@ import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { localDateStr } from "@/lib/date";
 import { createBooking, validateAgainstOpeningHours } from "@/services/bookingService";
 
 type DayHours = { open: string; close: string; closed?: boolean };
@@ -183,13 +184,7 @@ export default function CustomerBook() {
   const navigate = useNavigate();
   // Today in the user's local timezone (NOT UTC). For single-region deploys
   // this is also the cafe's local day. Multi-region would require cafe.timezone.
-  const today = (() => {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  })();
+  const today = localDateStr();
 
   const [date, setDate] = useState(today);
   const [time, setTime] = useState<string>("");

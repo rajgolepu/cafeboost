@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, createContext, type ReactNode 
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setActiveCafe } from "@/lib/cafeContext";
+import { logger } from "@/lib/logger";
 import type { Tables } from "@/integrations/supabase/types";
 
 export type AppRole = "owner" | "customer" | "manager" | "cashier" | "chef" | "waiter" | "runner" | "super_admin";
@@ -73,11 +74,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     mounted.current = true;
 
+    // A hung or rejected profile fetch must never leave the app on the
+    // loading spinner forever: race a timeout and always reset the
+    // loading/rolesLoaded flags in `finally`.
+    const PROFILE_FETCH_TIMEOUT_MS = 10_000;
     const fetchProfileAndRoles = async (userId: string) => {
-      const [{ data: prof }, { data: roleRows }] = await Promise.all([
-        supabase.from("profiles").select(PROFILE_COLS).eq("user_id", userId).maybeSingle(),
-        supabase.from("user_roles").select("role").eq("user_id", userId),
-      ]);
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("profile fetch timed out")), PROFILE_FETCH_TIMEOUT_MS),
+      );
+      const query = (async () => {
+        const [{ data: prof }, { data: roleRows }] = await Promise.all([
+          supabase.from("profiles").select(PROFILE_COLS).eq("user_id", userId).maybeSingle(),
+          supabase.from("user_roles").select("role").eq("user_id", userId),
+        ]);
+        return { prof, roleRows };
+      })();
+
+      const { prof, roleRows } = await Promise.race([query, timeout]);
       if (!mounted.current) return;
       setProfile((prof as Profile | null) ?? null);
       const nextRoles = (roleRows ?? []).map((r) => r.role).filter(isAppRole);
@@ -99,12 +112,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(s);
         setUser(s.user);
         setRolesLoaded(false);
-        fetchProfileAndRoles(s.user.id).then(() => {
-          if (mounted.current) {
-            setRolesLoaded(true);
-            setLoading(false);
-          }
-        });
+        fetchProfileAndRoles(s.user.id)
+          .catch((error) => {
+            logger.error("useAuth", "Failed to load profile and roles", error);
+          })
+          .finally(() => {
+            if (mounted.current) {
+              setRolesLoaded(true);
+              setLoading(false);
+            }
+          });
       }
     });
 
@@ -112,12 +129,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted.current) return;
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) {
-        await fetchProfileAndRoles(s.user.id);
-      }
-      if (mounted.current) {
-        setRolesLoaded(true);
-        setLoading(false);
+      try {
+        if (s?.user) {
+          await fetchProfileAndRoles(s.user.id);
+        }
+      } catch (error) {
+        logger.error("useAuth", "Failed to load profile and roles", error);
+      } finally {
+        if (mounted.current) {
+          setRolesLoaded(true);
+          setLoading(false);
+        }
       }
     });
 
@@ -130,13 +152,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = async () => {
     const currentUser = user ?? (await supabase.auth.getSession()).data.session?.user ?? null;
     if (!currentUser) return;
-    const [{ data: prof }, { data: roleRows }] = await Promise.all([
-      supabase.from("profiles").select(PROFILE_COLS).eq("user_id", currentUser.id).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", currentUser.id),
-    ]);
-    setUser(currentUser);
-    setProfile((prof as Profile | null) ?? null);
-    setRoles((roleRows ?? []).map((r) => r.role).filter(isAppRole));
+    try {
+      const [{ data: prof }, { data: roleRows }] = await Promise.all([
+        supabase.from("profiles").select(PROFILE_COLS).eq("user_id", currentUser.id).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", currentUser.id),
+      ]);
+      setUser(currentUser);
+      setProfile((prof as Profile | null) ?? null);
+      setRoles((roleRows ?? []).map((r) => r.role).filter(isAppRole));
+    } catch (error) {
+      logger.error("useAuth", "Failed to refresh profile", error);
+    }
   };
 
   const value: AuthState = {

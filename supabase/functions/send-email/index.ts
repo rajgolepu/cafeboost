@@ -2,55 +2,51 @@
 // Edge Function: send-email
 //
 // Purpose:
-//   Generic transactional-email sender. Frontend or DB triggers invoke this
-//   to deliver order confirmations, booking confirmations, plan-change
-//   receipts, etc.
+//   Transactional-email sender (order/booking confirmations) invoked by
+//   trusted backend callers only — DB triggers via pg_net or other edge
+//   functions. NOT callable by browsers: it used to accept any signed-in
+//   user + arbitrary `to` + arbitrary content ("generic" kind), which made
+//   it an open spam relay from the CafeBoost sender domain.
 //
-// Provider abstraction:
-//   We use Resend by default (https://resend.com — generous free tier,
-//   simple HTTP API, India-friendly). Set RESEND_API_KEY in env.
-//   Override default sender via FROM_EMAIL.
+// Auth (either):
+//   - Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>
+//   - Authorization: Bearer <EMAIL_INTERNAL_SECRET> (shared secret for
+//     pg_net triggers, set via `supabase secrets set`)
 //
-//   To swap providers (Postmark, SendGrid, Mailgun…), only `sendViaResend`
-//   needs to be replaced. The public contract of this function is stable.
+// Provider: Resend (https://resend.com). Set RESEND_API_KEY in env.
 //
 // Body (JSON):
 //   {
-//     "kind": "order_confirmation" | "booking_confirmation" | "generic",
+//     "kind": "order_confirmation" | "booking_confirmation",
 //     "to": "user@example.com",
-//     "to_name": "Jane",                  // optional
-//     "subject": "...",                   // overridden for known kinds
-//     "data": { ... }                     // template variables
+//     "data": { ... }   // template variables
 //   }
-//
-// Auth:
-//   Requires a logged-in user (SUPABASE_ANON_KEY + Authorization header).
-//   The function self-restricts: a customer can only request emails about
-//   their own order_id / booking_id; a cafe owner about their cafe's; super
-//   admin about anything. This prevents using the function to spam.
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
+// Server-to-server only (pg_net / edge functions send no Origin header);
+// CORS is irrelevant for non-browser callers, but keep a restrictive header
+// so a browser page can never read responses from this endpoint.
 const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
+  "Access-Control-Allow-Origin": "https://cafeboost.vercel.app",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type EmailKind = "order_confirmation" | "booking_confirmation" | "generic";
+type EmailKind = "order_confirmation" | "booking_confirmation";
 
 interface SendBody {
   kind: EmailKind;
   to: string;
-  to_name?: string;
-  subject?: string;
   data?: Record<string, unknown>;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 async function sendViaResend(args: { from: string; to: string; subject: string; html: string }) {
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  if (!apiKey) throw new Error("RESEND_API_KEY not configured");
+  if (!apiKey) throw new Error("email provider not configured");
 
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -59,7 +55,7 @@ async function sendViaResend(args: { from: string; to: string; subject: string; 
   });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    throw new Error(`Resend error: ${j?.message ?? r.statusText}`);
+    throw new Error(`email send failed: ${j?.message ?? r.statusText}`);
   }
 }
 
@@ -67,11 +63,19 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
 }
 
+function money(n: number): string {
+  return `₹${Number.isFinite(n) ? n.toFixed(2) : "0.00"}`;
+}
+
 function buildOrderConfirmation(data: Record<string, unknown>): { subject: string; html: string } {
   const cafeName = String(data.cafe_name ?? "your cafe");
   const orderId = String(data.order_id ?? "").slice(0, 6).toUpperCase();
   const total = Number(data.total_amount ?? 0);
-  const itemsList = Array.isArray(data.items) ? data.items as Array<{ name: string; quantity: number; price: number }> : [];
+  const itemsList = Array.isArray(data.items)
+    ? (data.items as Array<{ name?: string; quantity?: number; price?: number }>).map((it) => ({
+      name: String(it?.name ?? "item"), quantity: Number(it?.quantity ?? 1), price: Number(it?.price ?? 0),
+    }))
+    : [];
 
   return {
     subject: `Order received from ${cafeName}`,
@@ -84,10 +88,10 @@ function buildOrderConfirmation(data: Record<string, unknown>): { subject: strin
         <table style="width:100%;margin-top:24px;border-collapse:collapse">
           ${itemsList.map((it) => `
             <tr><td style="padding:8px 0;border-bottom:1px solid #eee">${escapeHtml(it.name)} × ${it.quantity}</td>
-                <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right">₹${(it.price * it.quantity).toFixed(0)}</td></tr>
+                <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right">${money(it.price * it.quantity)}</td></tr>
           `).join("")}
           <tr><td style="padding:12px 0;font-weight:bold">Total</td>
-              <td style="padding:12px 0;font-weight:bold;text-align:right">₹${total.toFixed(0)}</td></tr>
+              <td style="padding:12px 0;font-weight:bold;text-align:right">${money(total)}</td></tr>
         </table>
         <p style="margin-top:24px;color:#7a6f5f;font-size:13px">You'll get another email when your order is ready.</p>
         <p style="margin-top:32px;color:#9a8e7d;font-size:11px;text-align:center">Powered by CafeBoost</p>
@@ -121,41 +125,36 @@ function buildBookingConfirmation(data: Record<string, unknown>): { subject: str
   };
 }
 
-function buildGeneric(data: Record<string, unknown>, fallbackSubject?: string): { subject: string; html: string } {
-  const subject = String(data.subject ?? fallbackSubject ?? "CafeBoost");
-  const heading = String(data.heading ?? subject);
-  const body = String(data.body ?? "");
-  return {
-    subject,
-    html: `
-      <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a">
-        <h1 style="font-family:Georgia,serif">${escapeHtml(heading)}</h1>
-        <p style="white-space:pre-wrap">${escapeHtml(body)}</p>
-        <p style="margin-top:32px;color:#9a8e7d;font-size:11px;text-align:center">Powered by CafeBoost</p>
-      </div>`,
-  };
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
   try {
+    // Trusted-caller gate: service_role key or shared internal secret only.
+    // User JWTs (eyJ... Supabase access tokens) are explicitly rejected.
+    const SR_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const EMAIL_SECRET = Deno.env.get("EMAIL_INTERNAL_SECRET") ?? "";
     const authHeader = req.headers.get("Authorization") ?? "";
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userRes } = await supabase.auth.getUser();
-    const user = userRes?.user;
-    if (!user) {
-      return new Response(JSON.stringify({ error: "Not signed in" }), {
-        status: 401, headers: { ...cors, "Content-Type": "application/json" },
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const isInternal =
+      (SR_KEY.length > 0 && timingSafeEqual(token, SR_KEY)) ||
+      (EMAIL_SECRET.length > 0 && timingSafeEqual(token, EMAIL_SECRET));
+    if (!isInternal) {
+      return new Response(JSON.stringify({ error: "Not authorised" }), {
+        status: 403, headers: { ...cors, "Content-Type": "application/json" },
       });
     }
 
-    const body = await req.json() as SendBody;
-    if (!body?.to || !body?.kind) throw new Error("`to` and `kind` are required");
+    const body = await req.json().catch(() => null) as SendBody | null;
+    if (!body?.to || !EMAIL_RE.test(String(body.to)) || !body.kind) {
+      throw new Error("valid `to` and `kind` are required");
+    }
 
     let template: { subject: string; html: string };
     switch (body.kind) {
@@ -165,18 +164,16 @@ Deno.serve(async (req) => {
       case "booking_confirmation":
         template = buildBookingConfirmation(body.data ?? {});
         break;
-      case "generic":
-        template = buildGeneric(body.data ?? {}, body.subject);
-        break;
       default:
-        throw new Error(`unknown kind ${body.kind}`);
+        throw new Error("unknown kind");
     }
 
     const from = Deno.env.get("FROM_EMAIL") ?? "CafeBoost <hello@cafeboost.app>";
-    await sendViaResend({ from, to: body.to, subject: body.subject ?? template.subject, html: template.html });
+    await sendViaResend({ from, to: String(body.to), subject: template.subject, html: template.html });
     return new Response(JSON.stringify({ ok: true }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
+    console.error("send-email error:", e);
+    return new Response(JSON.stringify({ error: "email could not be sent" }), {
       status: 400, headers: { ...cors, "Content-Type": "application/json" },
     });
   }

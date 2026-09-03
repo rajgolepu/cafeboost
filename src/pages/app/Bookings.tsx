@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/PageHeader";
+import { localDateStr } from "@/lib/date";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Input } from "@/components/ui/input";
@@ -387,7 +388,7 @@ function ModifyBookingDialog({ booking, onClose, onSaved }: { booking: Booking; 
   const [loadingTables, setLoadingTables] = useState(false);
   const [slots, setSlots] = useState<{ time_slot: string; available_tables: number }[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr();
   const isToday = date === today;
 
   useEffect(() => {

@@ -33,14 +33,23 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import webpush from "npm:web-push@3.6.7";
+import { corsHeaders } from "../_shared/http.ts";
 
-// send-push is called internally by DB triggers (pg_net) and by the frontend.
-// Keep wildcard CORS since internal callers don't have an origin header.
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-push-secret, baggage, sentry-trace",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// Browser callers (owner dashboard) must come from the allowlist; pg_net
+// DB triggers and edge functions are server-to-server (no Origin header),
+// so CORS never applies to them — the allowlist is safe for them.
+const cors = (origin: string | null) => ({
+  ...corsHeaders(origin),
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-push-secret, baggage, sentry-trace",
+});
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
 
 interface Body {
   audience: "user" | "cafe";
@@ -60,7 +69,7 @@ interface PushSub {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req.headers.get("origin")) });
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
 
   try {
@@ -69,7 +78,7 @@ Deno.serve(async (req) => {
     const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:hello@cafeboost.app";
     if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
       return new Response(JSON.stringify({ error: "VAPID keys not configured" }), {
-        status: 500, headers: { ...cors, "Content-Type": "application/json" },
+        status: 500, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
       });
     }
     webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
@@ -77,7 +86,7 @@ Deno.serve(async (req) => {
     const payload = (await req.json()) as Body;
     if (!payload?.audience || !payload?.title) {
       return new Response(JSON.stringify({ error: "audience and title are required" }), {
-        status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        status: 400, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
       });
     }
 
@@ -90,8 +99,8 @@ Deno.serve(async (req) => {
     const SR_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const PUSH_SECRET = Deno.env.get("PUSH_INTERNAL_SECRET") ?? SR_KEY;
     const isInternal = payload._internal === true && (
-      authHeader === `Bearer ${SR_KEY}` ||
-      (pushSecret.length > 0 && pushSecret === PUSH_SECRET)
+      (SR_KEY.length > 0 && timingSafeEqual(authHeader, `Bearer ${SR_KEY}`)) ||
+      (pushSecret.length > 0 && PUSH_SECRET.length > 0 && timingSafeEqual(pushSecret, PUSH_SECRET))
     );
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, SR_KEY);
@@ -108,7 +117,7 @@ Deno.serve(async (req) => {
       const { data: { user } } = await userClient.auth.getUser();
       if (!user) {
         return new Response(JSON.stringify({ error: "Not signed in" }), {
-          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+          status: 401, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
         });
       }
 
@@ -118,13 +127,13 @@ Deno.serve(async (req) => {
           .from("cafes").select("owner_user_id").eq("id", payload.cafe_id).maybeSingle();
         if (!cafe || cafe.owner_user_id !== user.id) {
           return new Response(JSON.stringify({ error: "Not authorised for that cafe" }), {
-            status: 403, headers: { ...cors, "Content-Type": "application/json" },
+            status: 403, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
           });
         }
       } else if (payload.audience === "user") {
         if (payload.user_id !== user.id) {
           return new Response(JSON.stringify({ error: "Can only send to yourself" }), {
-            status: 403, headers: { ...cors, "Content-Type": "application/json" },
+            status: 403, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
           });
         }
       }
@@ -135,7 +144,7 @@ Deno.serve(async (req) => {
 
     if (subs.length === 0) {
       return new Response(JSON.stringify({ delivered: 0, reason: "no subscribers" }), {
-        status: 200, headers: { ...cors, "Content-Type": "application/json" },
+        status: 200, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
       });
     }
 
@@ -195,11 +204,11 @@ Deno.serve(async (req) => {
       attempted: subs.length,
       delivered,
       pruned_gone: goneIds.length,
-    }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+    }), { status: 200, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[send-push] error", e);
     return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 400, headers: { ...cors, "Content-Type": "application/json" },
+      status: 400, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
     });
   }
 });

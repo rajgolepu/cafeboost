@@ -17,18 +17,22 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(self)"
+          "value": "camera=(self), microphone=(), geolocation=(self), payment=(self)"
         },
         {
           "key": "Strict-Transport-Security",
           "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon.ico|sw.js|push-handler.js|manifest.webmanifest|icons/|robots.txt).*)",
+      "source": "/((?!assets/|favicon.ico|favicon.png|sw.js|registerSW.js|theme-init.js|push-handler.js|manifest.webmanifest|icons/|robots.txt|sitemap.xml|og-image.png).*)",
       "destination": "/index.html"
     }
   ]

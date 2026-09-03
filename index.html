@@ -6,14 +6,14 @@
     <title>CafeBoost</title>
     <meta name="description" content="CafeBoost helps cafes manage QR ordering, bookings, loyalty rewards, staff workflows, and customer relationships.">
     <meta name="author" content="CafeBoost" />
-    
+
     <!-- PWA Configuration -->
     <meta name="theme-color" content="#0f172a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CafeBoost" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
@@ -24,55 +24,18 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="CafeBoost">
     <meta name="twitter:description" content="QR ordering, loyalty, bookings, payments, and live cafe operations in one platform.">
+
+    <!-- Theme pre-paint hook. External file so production CSP can keep
+         script-src free of 'unsafe-inline'. Must stay blocking (no async/defer). -->
+    <script src="/theme-init.js"></script>
 </head>
 
   <body>
     <div id="root"></div>
-    <script>
-      // Theme application — runs synchronously BEFORE React loads.
-      // Prevents FOUC and ensures landing pages respect device theme
-      // (Landing.tsx / CustomerLanding.tsx don't call useTheme, so without
-      // this the .dark class would never be set on those routes).
-      (function () {
-        try {
-          function resolve() {
-            var saved = localStorage.getItem("cafeboost:theme");
-            return saved === "light" || saved === "dark"
-              ? saved
-              : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-          }
-          function apply() {
-            var r = resolve();
-            if (r === "dark") document.documentElement.classList.add("dark");
-            else document.documentElement.classList.remove("dark");
-            // Keep the theme-color meta in sync so the address bar / status bar matches
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute("content", r === "dark" ? "#191511" : "#fcfcfb");
-          }
-          apply();
-          // Live-update the .dark class when the OS / browser theme changes
-          // — required for landing pages that don't mount the useTheme hook.
-          var mq = window.matchMedia("(prefers-color-scheme: dark)");
-          // Safari < 14 uses addListener; modern browsers use addEventListener
-          if (mq.addEventListener) mq.addEventListener("change", apply);
-          else if (mq.addListener) mq.addListener(apply);
-        } catch (e) { /* localStorage unavailable — defaults to :root (light) */ }
-      })();
-    </script>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      // Register service worker for PWA
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then((registration) => {
-              console.log('ServiceWorker registration successful with scope:', registration.scope);
-            })
-            .catch((error) => {
-              console.log('ServiceWorker registration failed:', error);
-            });
-        });
-      }
-    </script>
+    <!-- PWA service worker registration is handled by vite-plugin-pwa
+         (registerType: autoUpdate) which injects /registerSW.js at build time.
+         The old hand-rolled /sw.js and inline registration were removed —
+         duplicate workers caused double push notifications and stale caches. -->
   </body>
 </html>

@@ -1,22 +1,7 @@
 // Creates a Razorpay order for a given cafe order. Returns the Razorpay
 // order id + key id for the client to launch checkout.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-
-const ALLOWED_ORIGINS = [
-  "https://cafeboost.vercel.app",
-  "https://cafeboost-staged.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:8080",
-];
-
-function corsHeaders(origin: string | null) {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-  return {
-    "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-  };
-}
+import { corsHeaders, json, isUuid } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
@@ -35,8 +20,11 @@ Deno.serve(async (req) => {
     const user = userRes?.user;
     if (!user) return new Response(JSON.stringify({ error: "Not signed in" }), { status: 401, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
 
-    const { order_id } = await req.json();
-    if (!order_id) throw new Error("order_id required");
+    const body = await req.json().catch(() => null);
+    const { order_id } = body ?? {};
+    if (!isUuid(order_id)) {
+      return json({ error: "order_id required" }, 400, req.headers.get("origin"));
+    }
 
     // Verify the caller owns this order (RLS will allow read)
     const { data: order, error: oerr } = await supabase
@@ -44,8 +32,12 @@ Deno.serve(async (req) => {
       .select("id, cafe_id, total_amount, payment_status, customer_user_id, razorpay_order_id")
       .eq("id", order_id)
       .single();
-    if (oerr || !order) throw new Error("Order not found or not yours");
-    if (order.payment_status === "paid") throw new Error("Order already paid");
+    if (oerr || !order) {
+      return json({ error: "Order not found or not yours" }, 404, req.headers.get("origin"));
+    }
+    if (order.payment_status === "paid") {
+      return json({ error: "Order already paid" }, 409, req.headers.get("origin"));
+    }
 
     // If we already have a razorpay order id, reuse it (strip internal fields from response)
     if (order.razorpay_order_id) {
@@ -82,6 +74,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("razorpay-create-order error:", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+    // Never echo internal/DB/Razorpay error text to the client.
+    return json({ error: "Could not create payment order" }, 500, req.headers.get("origin"));
   }
 });

@@ -30,7 +30,7 @@ const mockSupabase = {
     if (table === 'orders') {
       return Promise.resolve({
         data: {
-          id: 'order_123',
+          id: '00000000-0000-0000-0000-000000000001',
           cafe_id: 'cafe_123',
           total_amount: 100,
           razorpay_payment_id: 'pay_123',
@@ -96,7 +96,7 @@ describe('Razorpay Refund Edge Function', () => {
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer token', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_id: 'order_123', amount: 50 })
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 50 })
     });
 
     const res = await handler(req);
@@ -108,7 +108,7 @@ describe('Razorpay Refund Edge Function', () => {
       method: 'POST'
     }));
     expect(mockSupabase.rpc).toHaveBeenCalledWith('record_payment_refund', expect.objectContaining({
-      _order_id: 'order_123',
+      _order_id: '00000000-0000-0000-0000-000000000001',
       _refund_id: 'ref_123',
       _amount: 50
     }));
@@ -119,7 +119,7 @@ describe('Razorpay Refund Edge Function', () => {
 
     const req = new Request('https://test.co', {
       method: 'POST',
-      body: JSON.stringify({ order_id: 'order_123' })
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001' })
     });
 
     const res = await handler(req);
