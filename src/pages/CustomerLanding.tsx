@@ -263,7 +263,7 @@ export default function CustomerLanding() {
 
             {/* iPhone — no TiltCard wrapper (was heavy useSpring mouse-track).
                 Replaced with a tiny CSS transform on hover via parent. */}
-            <HeroPhoneMockup />
+            <HeroPhoneMockup cafeName={cafes[0]?.name} />
 
             {/* Floating rewards card — desktop only. Card 1: bottom-left
                 corner. Uses POSITIVE left offsets (left-4 sm:left-6) to
@@ -649,7 +649,7 @@ export default function CustomerLanding() {
 /* (see src/pages/app/Home.tsx). Layout, copy, and components   */
 /* mirror the real app so the preview is a faithful replica.    */
 /* ============================================================ */
-function HeroPhoneMockup() {
+function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
   /* Faithful replica of src/pages/app/Home.tsx rendered as a static
      preview inside an iPhone shell. Key spec:
      - iPhone: 300×600px (proportional, real iPhone 15 Pro ratio 2.1685,
@@ -752,7 +752,7 @@ function HeroPhoneMockup() {
             <div className="space-y-1 flex-1 min-h-0">
               <div className="flex items-center justify-between px-0.5">
                 <p className="text-[8.5px] font-bold text-foreground flex items-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at {cafes[0]?.name ?? "your cafe"}
+                  <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at {cafeName ?? "your cafe"}
                 </p>
                 <p className="text-[7px] text-accent font-extrabold">See Menu</p>
               </div>

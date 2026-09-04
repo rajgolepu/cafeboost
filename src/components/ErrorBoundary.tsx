@@ -37,6 +37,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             <p className="text-sm text-muted-foreground mt-2">
               An unexpected error broke this page. Reload to try again.
             </p>
+            {/* In dev (and any non-production build), show the actual error so
+                it can be reported/fixed instead of silently swallowed. */}
+            {import.meta.env.VITE_ENVIRONMENT !== "production" && this.state.error && (
+              <pre className="mt-4 text-left text-xs bg-muted/60 border border-border rounded-lg p-3 overflow-auto max-h-48 whitespace-pre-wrap">
+                {this.state.error.name}: {this.state.error.message}
+              </pre>
+            )}
             <Button variant="hero" className="mt-6 w-full" onClick={this.reset}>
               Reload page
             </Button>
