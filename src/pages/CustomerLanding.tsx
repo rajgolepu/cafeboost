@@ -752,7 +752,7 @@ function HeroPhoneMockup() {
             <div className="space-y-1 flex-1 min-h-0">
               <div className="flex items-center justify-between px-0.5">
                 <p className="text-[8.5px] font-bold text-foreground flex items-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at Aurora
+                  <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at {cafes[0]?.name ?? "your cafe"}
                 </p>
                 <p className="text-[7px] text-accent font-extrabold">See Menu</p>
               </div>

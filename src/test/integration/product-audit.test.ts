@@ -86,14 +86,15 @@ describe('Full product audit (integration)', () => {
   const latteId = 'dddddddd-0000-0000-0000-0000000000d2';
   const bunId = 'dddddddd-0000-0000-0000-0000000000d3';
   const slug = 'audit-cafe';
+  let otherOwnerId = '';
   let latteIdAurora = ''; // another tenant's item — used for cross-cafe rejection
 
   beforeAll(async () => {
     try {
       await pool.query('select 1');
       reachable = true;
-    } catch {
-      console.warn('[integration] no local Supabase DB at', DB_URL, '— skipping');
+    } catch (e) {
+      console.warn('[integration] no local Supabase DB at', DB_URL, '— skipping:', (e as Error).message);
       return;
     }
     // ── fresh, isolated workspace ──────────────────────────────────────
@@ -143,10 +144,25 @@ describe('Full product audit (integration)', () => {
     // Another tenant's item for cross-cafe rejection. Names are not unique
     // in production — pick deterministically from any ONBOARDED cafe that
     // isn't the audit cafe.
-    const { rows } = await pool.query(
-      "select id from public.menu_items where cafe_id = (select id from public.cafes where onboarding_completed and id <> $1 order by created_at limit 1) limit 1",
-      [cafeId]);
-    latteIdAurora = rows[0]?.id ?? '';
+    // Self-sufficiency: a fresh DB may hold no other cafe. Create our own
+    // second onboarded tenant (owner + cafe + item) so cross-tenant checks
+    // never depend on leftovers from other sessions.
+    const otherOwner = 'aaaaaaaa-0000-0000-0000-0000000000a3';
+    await pool.query('delete from public.cafes where id = $1', ['ffffffff-0000-0000-0000-0000000000f1']);
+    await pool.query('delete from auth.users where id = $1', [otherOwner]);
+    await pool.query("insert into auth.users (id, email, raw_user_meta_data) values ($1,'other-owner@it.test','{}')", [otherOwner]);
+    await pool.query(
+      `insert into public.cafes (id, name, slug, owner_user_id, onboarding_completed, accept_online_orders, opening_hours)
+       values ('ffffffff-0000-0000-0000-0000000000f1','Other Onboarded Cafe','audit-other-'||gen_random_uuid()::text,$1,true,true,
+         jsonb_build_object('mon',jsonb_build_object('open','09:00','close','21:00')))`,
+      [otherOwner],
+    );
+    otherOwnerId = otherOwner;
+    const otherItem = await pool.query(
+      `insert into public.menu_items (id, cafe_id, name, category, price, available)
+       values ('dddddddd-0000-0000-0000-0000000000d4','ffffffff-0000-0000-0000-0000000000f1','Other Latte','Coffee',120,true) returning id`,
+    );
+    latteIdAurora = otherItem.rows[0].id;
   });
 
   afterAll(async () => {
@@ -167,6 +183,8 @@ describe('Full product audit (integration)', () => {
       await pool.query('delete from public.user_roles where user_id = any($1)', [[ownerId, custId, staffId]]);
       await pool.query('delete from public.profiles where user_id = any($1)', [[ownerId, custId, staffId]]);
       await pool.query('delete from auth.users where id = any($1)', [[ownerId, custId, staffId]]);
+      await pool.query('delete from public.cafes where id = $1', ['ffffffff-0000-0000-0000-0000000000f1']);
+      await pool.query('delete from auth.users where id = $1', ['aaaaaaaa-0000-0000-0000-0000000000a3']);
     } catch (e) {
       console.warn('[audit] cleanup warning:', String(e).slice(0, 200));
     }
@@ -515,10 +533,7 @@ describe('Full product audit (integration)', () => {
   // ═══ 9 · RLS TENANT-ISOLATION MATRIX (raw table access) ═════════════
   it('another cafe owner sees nothing of ours and cannot touch our menu', async () => {
     if (!reachable) return;
-    const { rows: raj } = await pool.query(
-      "select owner_user_id from public.cafes where name = 'Raj Resto'");
-    expect(raj).toHaveLength(1);
-    const rajOwner = raj[0].owner_user_id;
+    const rajOwner = otherOwnerId;
 
     await asAuthed(rajOwner, async (c) => {
       const o = await c.query('select count(*)::int as n from public.orders where cafe_id = $1', [cafeId]);
@@ -565,10 +580,11 @@ describe('Full product audit (integration)', () => {
       // The audit cafe is NOT onboarded → its items must be invisible
       const items = await c.query('select count(*)::int as n from public.menu_items where cafe_id = $1', [cafeId]);
       expect(items.rows[0].n).toBe(0);
-      // Aurora IS onboarded → its items are public. Raw `cafes` is not
+      // The OTHER onboarded cafe's items ARE public. Raw `cafes` is not
       // granted to anon by design; the app reads the cafes_safe view.
       const aur = await c.query(
-        "select count(*)::int as n from public.menu_items where cafe_id = (select id from public.cafes_safe where name='Aurora Coffee')");
+        "select count(*)::int as n from public.menu_items where cafe_id = (select id from public.cafes_safe where onboarding_completed and id <> $1 limit 1)",
+        [cafeId]);
       expect(aur.rows[0].n).toBeGreaterThan(0);
     });
   });

@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
+import { NoCafeSelected } from "@/components/NoCafeSelected";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import {
   Loader2, CalendarCheck, AlertCircle, Users, Minus, Plus, CalendarPlus,
@@ -276,16 +277,20 @@ export default function CustomerBook() {
       .finally(() => setLoadingTables(false));
   }, [cafe, date, time, persons, tableType]);
 
-  // Auto-pick first reasonable time when date/persons change
+  // A slot is bookable only if it's at least LEAD_MIN away (matches the
+  // server's 30-minute lead-time rejection in create/modify booking RPCs).
+  const LEAD_MIN = 30;
+  const slotIsPast = (slotTime: string, forDate: string) =>
+    forDate === today && new Date(`${forDate}T${slotTime}:00`).getTime() <= Date.now() + LEAD_MIN * 60 * 1000;
+
+  // Auto-pick first reasonable time when date/persons change. Never fall
+  // back to a past slot — leaving time empty disables submit instead
+  // (B10: booking 08:00 at 23:40 used to be selectable, then rejected).
   useEffect(() => {
     if (slots.length === 0) { setTime(""); return; }
-    if (time && slots.some(s => s.time_slot === time)) return;
-    const futureSlot = slots.find(s => {
-      if (date !== today) return true;
-      const slotDate = new Date(`${date}T${s.time_slot}:00`);
-      return slotDate.getTime() > Date.now() + 15 * 60 * 1000;
-    });
-    setTime(futureSlot?.time_slot ?? slots[0].time_slot);
+    if (time && slots.some(s => s.time_slot === time) && !slotIsPast(time, date)) return;
+    const futureSlot = slots.find(s => !slotIsPast(s.time_slot, date));
+    setTime(futureSlot?.time_slot ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots, date]);
 
@@ -402,7 +407,14 @@ export default function CustomerBook() {
   };
 
   // ── Early returns (after all hooks) ──
-  if (!cafe) return null;
+  if (!cafe) {
+    return (
+      <>
+        <PageHeader title="Book a Table" />
+        <NoCafeSelected message="Pick a cafe to see real-time table availability and book a spot." />
+      </>
+    );
+  }
 
   if (done) {
     return (
@@ -593,12 +605,16 @@ export default function CustomerBook() {
                           const isSel = time === s.time_slot;
                           const scarce = s.available_tables > 0 && s.available_tables < 3;
                           const full = s.available_tables === 0;
+                          const past = slotIsPast(s.time_slot, date);
+                          const dead = full || past;
                           return (
-                            <button key={s.time_slot} type="button" disabled={full}
+                            <button key={s.time_slot} type="button" disabled={dead}
+                              aria-pressed={isSel}
                               onClick={() => { setTime(s.time_slot); setSelectedTable(null); }}
+                              title={past ? "This time has passed" : undefined}
                               className={`relative px-2.5 py-2 rounded-lg text-sm font-medium transition-all inline-flex flex-col items-center min-w-[68px] ${
                                 isSel ? "bg-accent text-accent-foreground shadow-sm"
-                                  : full ? "bg-muted/40 text-muted-foreground/50 line-through cursor-not-allowed"
+                                  : dead ? "bg-muted/40 text-muted-foreground/50 line-through cursor-not-allowed"
                                   : "bg-muted text-muted-foreground hover:bg-muted/80"
                               }`}>
                               <span className="font-bold">{s.time_slot}</span>

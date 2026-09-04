@@ -119,7 +119,19 @@ export default function KDSPage() {
 
   useEffect(() => { document.title = "KDS — Kitchen Display"; }, []);
 
-  const { data: board, isLoading: boardLoading } = useKdsBoard(token);
+  const { data: board, isLoading: boardLoading, isError: boardError } = useKdsBoard(token);
+
+  // B9: a stored token can go stale (DB reset, device unpaired remotely,
+  // token rotation). The RPC raises "Invalid KDS device" — surface it and
+  // return to pairing instead of rendering a broken board shell.
+  useEffect(() => {
+    if (boardError) {
+      toast.error("This display is no longer paired. Pair it again.");
+      kdsDevice.clear();
+      setToken(null);
+    }
+  }, [boardError]);
+
   const cafeId = board?.cafe?.id;
 
   const invalidate = useDebouncedCallback(() => {
