@@ -114,12 +114,12 @@ export default function CustomerHome() {
       <div className="space-y-6 max-w-xl mx-auto pb-12">
         {/* Welcome Section — with avatar circle (iOS-accurate) */}
         <div className="px-1.5 pt-2 flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-base shrink-0 shadow-soft">
+          <div className="w-12 h-12 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-bold text-base shrink-0 shadow-soft">
             {(firstName || cafe.name || "C").charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-accent uppercase tracking-wider">{timeGreeting}</p>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight mt-0.5 text-foreground leading-tight truncate">
+            <h1 className="text-2xl font-bold tracking-tight mt-0.5 text-foreground leading-tight truncate">
               {firstName ? `${firstName} ☕` : `${cafe.name}`}
             </h1>
             <p className="text-xs text-muted-foreground font-semibold mt-0.5 truncate">
@@ -142,8 +142,8 @@ export default function CustomerHome() {
                   <t.icon className="w-5 h-5 text-accent" />
                 </div>
                 <div className="mt-4">
-                  <p className="font-extrabold text-sm text-foreground">{t.label}</p>
-                  <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">{t.sub}</p>
+                  <p className="font-bold text-sm text-foreground">{t.label}</p>
+                  <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">{t.sub}</p>
                 </div>
               </SurfaceCard>
             </Link>
@@ -154,10 +154,10 @@ export default function CustomerHome() {
         {featured.length === 0 && popular.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
-              <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
+              <h2 className="text-lg font-bold flex items-center gap-1.5 text-foreground">
                 <Sparkles className="w-4 h-4 text-accent" /> Popular at {cafe.name}
               </h2>
-              <Link to="/app/menu" className="text-xs text-accent font-extrabold hover:underline">
+              <Link to="/app/menu" className="text-xs text-accent font-bold hover:underline">
                 See Menu
               </Link>
             </div>
@@ -172,25 +172,25 @@ export default function CustomerHome() {
                        f.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
+                      <p className="text-sm font-bold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
                         {f.category}
                       </p>
                     </div>
-                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                    <span className="font-mono-numbers text-sm font-bold text-foreground shrink-0">
                       {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
                     </span>
                     {inCart ? (
                       <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg border border-border/40 shrink-0">
                         <button type="button" aria-label="Decrease" onClick={() => dec(f.id)}
                           className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">−</button>
-                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <span className="text-xs font-bold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
                         <button type="button" aria-label="Increase" onClick={() => inc(f.id)}
                           className="w-7 h-7 rounded-md bg-background text-foreground font-bold hover:bg-muted text-xs active:scale-90 transition-transform inline-flex items-center justify-center">+</button>
                       </div>
                     ) : (
                       <Button size="sm" variant="outline" onClick={() => handleAdd(f)}
-                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0">
+                        className="h-8 px-3 text-[11px] font-bold rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0">
                         Add
                       </Button>
                     )}
@@ -205,10 +205,10 @@ export default function CustomerHome() {
         {featured.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
-              <h2 className="font-display text-lg font-bold flex items-center gap-1.5 text-foreground">
+              <h2 className="text-lg font-bold flex items-center gap-1.5 text-foreground">
                 <Star className="w-4 h-4 text-accent fill-accent" /> Your Favorites
               </h2>
-              <Link to="/app/favorites" className="text-xs text-accent font-extrabold hover:underline">
+              <Link to="/app/favorites" className="text-xs text-accent font-bold hover:underline">
                 View All
               </Link>
             </div>
@@ -226,12 +226,12 @@ export default function CustomerHome() {
                     </div>
                     {/* Name + category + price */}
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-extrabold text-foreground truncate leading-tight">{f.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
+                      <p className="text-sm font-bold text-foreground truncate leading-tight">{f.name}</p>
+                      <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5">
                         {f.category}
                       </p>
                     </div>
-                    <span className="font-mono-numbers text-sm font-black text-foreground shrink-0">
+                    <span className="font-mono-numbers text-sm font-bold text-foreground shrink-0">
                       {currencySymbol(cafe?.currency)}{Number(f.price).toFixed(0)}
                     </span>
                     {inCart ? (
@@ -244,7 +244,7 @@ export default function CustomerHome() {
                         >
                           −
                         </button>
-                        <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                        <span className="text-xs font-bold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
                         <button
                           type="button"
                           aria-label="Increase"
@@ -259,7 +259,7 @@ export default function CustomerHome() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleAdd(f)}
-                        className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
+                        className="h-8 px-3 text-[11px] font-bold rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
                       >
                         Add
                       </Button>
@@ -275,8 +275,8 @@ export default function CustomerHome() {
         {recent.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h2 className="font-display text-lg font-bold text-foreground">Recent Orders</h2>
-              <Link to="/app/orders" className="text-xs text-accent font-extrabold hover:underline">
+              <h2 className="text-lg font-bold text-foreground">Recent Orders</h2>
+              <Link to="/app/orders" className="text-xs text-accent font-bold hover:underline">
                 View All
               </Link>
             </div>
@@ -302,24 +302,24 @@ export default function CustomerHome() {
                           <ShoppingBag className="w-5 h-5 text-accent" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-foreground truncate">
+                          <p className="text-xs font-bold text-foreground truncate">
                             Order #{r.id.slice(0, 6).toUpperCase()}
                           </p>
-                          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                          <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
                             {friendlyDate}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0 ml-3">
-                        <p className="text-xs font-black text-foreground">
+                        <p className="text-xs font-bold text-foreground">
                           {currencySymbol(cafe?.currency)}{Number(r.total_amount).toFixed(0)}
                         </p>
-                        <span className={`inline-block text-[9px] font-black uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
+                        <span className={`inline-block text-[11px] font-bold uppercase tracking-wider mt-1 px-2 py-0.5 rounded-full ${
                           r.status === "completed"
                             ? "bg-success/15 text-success"
                             : r.status === "cancelled"
                             ? "bg-destructive/15 text-destructive"
-                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            : "bg-amber-500/15 text-warning dark:text-amber-400"
                         }`}>
                           {r.status}
                         </span>

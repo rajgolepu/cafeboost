@@ -226,7 +226,7 @@ export default function OwnerQR() {
           <div className="bg-background p-5 rounded-3xl inline-block shadow-soft">
             <QRCanvas url={url} />
           </div>
-          <h3 className="font-display text-2xl font-bold mt-6">{cafe?.name ?? "Your Cafe"}</h3>
+          <h3 className="text-2xl font-bold mt-6">{cafe?.name ?? "Your Cafe"}</h3>
           <p className="text-sm text-muted-foreground mt-1.5">Menu · Book · Rewards · Orders — all in one scan</p>
           <p className="text-xs text-muted-foreground mt-4 font-mono break-all bg-muted/60 px-3 py-2 rounded-lg inline-block max-w-full">{qrPath(slug, "main")}</p>
           <div className="grid grid-cols-3 gap-2 mt-6">
@@ -241,7 +241,7 @@ export default function OwnerQR() {
             <Card className="p-6 mt-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="font-display text-base font-bold">Table-ordering QR</h3>
+                  <h3 className="text-base font-bold">Table-ordering QR</h3>
                   <p className="text-xs text-muted-foreground mt-0.5">Print one per table — orders arrive tagged.</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -265,7 +265,7 @@ export default function OwnerQR() {
               <Card className="p-6 mt-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="font-display text-base font-bold">Table Management</h3>
+                    <h3 className="text-base font-bold">Table Management</h3>
                     <p className="text-xs text-muted-foreground mt-0.5">Manage all tables, generate QR codes, and update status.</p>
                   </div>
                   <Dialog>
@@ -451,7 +451,7 @@ export default function OwnerQR() {
           <Card className="p-6 mt-6">
             <div className="text-center">
               <TableIcon className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="font-display text-base font-bold">Table ordering is disabled</h3>
+              <h3 className="text-base font-bold">Table ordering is disabled</h3>
               <p className="text-sm text-muted-foreground mt-1">
                 Enable table ordering in Settings to generate per-table QR codes.
               </p>

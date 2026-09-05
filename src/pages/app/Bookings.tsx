@@ -107,7 +107,7 @@ export default function CustomerBookings() {
   const getStatusColor = (s: Booking['status']) => {
     switch (s) {
       case 'confirmed': case 'checked_in': return 'bg-success/15 text-success border-success/20';
-      case 'pending': return 'bg-amber-500/15 text-amber-700 border-amber-500/20';
+      case 'pending': return 'bg-amber-500/15 text-warning border-amber-500/20';
       case 'cancelled': case 'no_show': return 'bg-destructive/15 text-destructive border-destructive/20';
       case 'completed': return 'bg-muted text-muted-foreground border-border';
       default: return 'bg-muted text-muted-foreground border-border';
@@ -157,7 +157,7 @@ export default function CustomerBookings() {
         <PageHeader title="My Bookings" subtitle="Manage your table reservations" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <CalendarCheck className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
-          <h3 className="text-xl font-display font-bold">Sign in to view bookings</h3>
+          <h3 className="text-xl font-bold">Sign in to view bookings</h3>
           <p className="text-muted-foreground mt-2 mb-6">Book tables and manage your reservations.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/bookings")}>Sign in</Button>
         </div>
@@ -184,7 +184,7 @@ export default function CustomerBookings() {
                 isActive ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}>
               {t.label}
-              <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.5 ${isActive ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+              <span className={`text-[11px] font-bold rounded-full px-1.5 py-0.5 ${isActive ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
                 {t.count}
               </span>
             </button>
@@ -195,7 +195,7 @@ export default function CustomerBookings() {
       {loading ? <PageSkeleton variant="list" rows={3} /> : filtered.length === 0 ? (
         <Card className="p-12 text-center">
           <CalendarCheck className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
-          <h3 className="text-xl font-display font-bold">
+          <h3 className="text-xl font-bold">
             {tab === "upcoming" ? "No upcoming bookings" : tab === "past" ? "No past bookings" : "Nothing cancelled"}
           </h3>
           <p className="text-muted-foreground mt-2 mb-6">
@@ -238,7 +238,7 @@ export default function CustomerBookings() {
                         {b.requests.map(r => {
                           const Icon = REQUEST_ICON[r] ?? Sparkles;
                           return (
-                            <span key={r} className="text-[10px] inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                            <span key={r} className="text-[11px] inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
                               <Icon className="w-2.5 h-2.5" /> {r.replace(/_/g, ' ')}
                             </span>
                           );
@@ -308,12 +308,12 @@ export default function CustomerBookings() {
                 <AlertCircle className="w-5 h-5 text-destructive" />
               </div>
               <div className="flex-1">
-                <h3 className="font-display font-bold text-lg">Cancel this booking?</h3>
+                <h3 className="font-bold text-lg">Cancel this booking?</h3>
                 <p className="text-sm text-muted-foreground mt-1">
                   {confirmCancel.cafe.name} on {confirmCancel.booking_date} at {confirmCancel.booking_time} for {confirmCancel.persons} {confirmCancel.persons === 1 ? "person" : "people"}.
                 </p>
                 {isWithinTwoHours(confirmCancel) && (
-                  <p className="text-xs text-amber-700 bg-amber-500/10 rounded-lg px-2 py-1.5 mt-2">
+                  <p className="text-xs text-warning bg-warning/10 rounded-lg px-2 py-1.5 mt-2">
                     ⚠️ You're cancelling within 2 hours of the reservation. The cafe may still hold this table for you.
                   </p>
                 )}
@@ -451,7 +451,7 @@ function ModifyBookingDialog({ booking, onClose, onSaved }: { booking: Booking; 
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 backdrop-blur-sm p-4" onClick={() => !saving && onClose()}>
       <SurfaceCard elevation="overlay" className="w-full max-w-md p-5 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-display font-bold text-lg">Modify booking</h3>
+          <h3 className="font-bold text-lg">Modify booking</h3>
           <button type="button" onClick={onClose} className="p-1 rounded hover:bg-muted" aria-label="Close"><X className="w-4 h-4" /></button>
         </div>
         <div className="space-y-4">
@@ -527,7 +527,7 @@ function RebookHint({ booking, onClose, onProceed }: { booking: Booking; onClose
             <RefreshCcw className="w-5 h-5 text-accent" />
           </div>
           <div className="flex-1">
-            <h3 className="font-display font-bold text-lg">Rebook {booking.cafe.name}?</h3>
+            <h3 className="font-bold text-lg">Rebook {booking.cafe.name}?</h3>
             <p className="text-sm text-muted-foreground mt-1">
               We'll prefill the form with your usual: {booking.persons} {booking.persons === 1 ? "person" : "people"} at {booking.booking_time.slice(0, 5)}
               {booking.table_no ? `, Table ${booking.table_no}` : ""}.

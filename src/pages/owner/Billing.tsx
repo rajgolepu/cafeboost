@@ -154,7 +154,7 @@ export default function OwnerBilling() {
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Current plan</p>
-            <h2 className="font-display text-2xl font-bold mt-1">
+            <h2 className="text-2xl font-bold mt-1">
               {sub?.status === "active" && sub.plan_name
                 ? sub.plan_name
                 : sub?.status === "trialing"
@@ -173,13 +173,13 @@ export default function OwnerBilling() {
                   <span className="text-xs text-muted-foreground">renews {new Date(sub.current_period_end).toLocaleDateString()}</span>
                 )}
                 {sub.status === "past_due" && sub.grace_days_remaining !== null && (
-                  <span className="text-xs text-amber-600">{sub.grace_days_remaining} day{sub.grace_days_remaining === 1 ? "" : "s"} grace remaining</span>
+                  <span className="text-xs text-warning">{sub.grace_days_remaining} day{sub.grace_days_remaining === 1 ? "" : "s"} grace remaining</span>
                 )}
               </div>
             )}
           </div>
           <div className="text-right">
-            <p className="text-3xl font-display font-bold">
+            <p className="text-3xl font-bold">
               {sub?.status === "active"
                 ? fmtINR(sub.subscribed_price_monthly_inr ?? sub.price_monthly_inr ?? 0)
                 : sub?.status === "past_due" && sub.subscribed_price_monthly_inr != null
@@ -199,24 +199,24 @@ export default function OwnerBilling() {
           </div>
         )}
         {sub?.status === "past_due" && (
-          <div className="mt-4 p-3 bg-amber-500/10 rounded-lg flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <div className="mt-4 p-3 bg-warning/10 rounded-lg flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
             <p className="text-xs">Last payment failed. Pick a plan below to reactivate.</p>
           </div>
         )}
       </Card>
 
       {/* Plans */}
-      <h2 className="font-display text-lg font-bold mb-3">{sub?.status === "active" ? "Switch plan" : "Choose a plan"}</h2>
+      <h2 className="text-lg font-bold mb-3">{sub?.status === "active" ? "Switch plan" : "Choose a plan"}</h2>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         {plans.map((p) => {
           const current = sub?.plan_code === p.code;
           return (
             <Card key={p.id} className={`p-5 ${current ? "border-accent border-2 shadow-soft" : ""}`}>
               {current && <Badge className="mb-2 bg-accent text-accent-foreground">Your plan</Badge>}
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{p.code}</p>
-              <h3 className="font-display text-xl font-bold mt-1">{p.name}</h3>
-              <p className="text-3xl font-display font-bold mt-2">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+              <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">{p.code}</p>
+              <h3 className="text-xl font-bold mt-1">{p.name}</h3>
+              <p className="text-3xl font-bold mt-2">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
               {p.description && <p className="text-xs text-muted-foreground mt-2">{p.description}</p>}
               <ul className="mt-4 space-y-1.5">
                 {(p.features ?? []).map((f, i) => (
@@ -240,7 +240,7 @@ export default function OwnerBilling() {
 
       {/* Billing history */}
       <Card className="p-5">
-        <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2">
+        <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
           <Receipt className="w-4 h-4 text-accent" /> Billing history
         </h2>
         {events.length === 0 ? (
@@ -259,7 +259,7 @@ export default function OwnerBilling() {
                 {events.map((e) => (
                   <tr key={e.id} className="border-b border-border last:border-0">
                     <td className="px-2 py-2 text-xs whitespace-nowrap">{new Date(e.created_at).toLocaleString()}</td>
-                    <td className="px-2 py-2"><Badge variant="outline" className="text-[10px]">{e.event_type}</Badge></td>
+                    <td className="px-2 py-2"><Badge variant="outline" className="text-[11px]">{e.event_type}</Badge></td>
                     <td className="px-2 py-2 text-right font-semibold">{fmtINR(e.amount_inr)}</td>
                   </tr>
                 ))}

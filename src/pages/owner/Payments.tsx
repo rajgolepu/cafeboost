@@ -123,22 +123,22 @@ export default function OwnerPayments() {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Card className="p-4">
           <Wallet className="w-4 h-4 text-muted-foreground mb-1" />
-          <p className="text-2xl font-display font-bold">{cur} {Number(data.kpis.gross_revenue).toFixed(0)}</p>
+          <p className="text-2xl font-bold">{cur} {Number(data.kpis.gross_revenue).toFixed(0)}</p>
           <p className="text-xs text-muted-foreground">Gross revenue</p>
         </Card>
         <Card className="p-4">
           <TrendingUp className="w-4 h-4 text-muted-foreground mb-1" />
-          <p className="text-2xl font-display font-bold">{cur} {Number(data.kpis.net_revenue).toFixed(0)}</p>
+          <p className="text-2xl font-bold">{cur} {Number(data.kpis.net_revenue).toFixed(0)}</p>
           <p className="text-xs text-muted-foreground">Net (after refunds)</p>
         </Card>
         <Card className="p-4">
           <Receipt className="w-4 h-4 text-muted-foreground mb-1" />
-          <p className="text-2xl font-display font-bold">{data.kpis.paid_orders}</p>
+          <p className="text-2xl font-bold">{data.kpis.paid_orders}</p>
           <p className="text-xs text-muted-foreground">Paid orders · avg {cur} {Number(data.kpis.avg_ticket).toFixed(0)}</p>
         </Card>
         <Card className="p-4">
           <AlertCircle className="w-4 h-4 text-muted-foreground mb-1" />
-          <p className="text-2xl font-display font-bold">{data.kpis.pending_orders}</p>
+          <p className="text-2xl font-bold">{data.kpis.pending_orders}</p>
           <p className="text-xs text-muted-foreground">Awaiting payment</p>
         </Card>
       </div>
@@ -146,7 +146,7 @@ export default function OwnerPayments() {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Revenue chart */}
         <Card className="p-5 lg:col-span-2">
-          <h2 className="font-display text-xl font-bold mb-4">Revenue trend</h2>
+          <h2 className="text-xl font-bold mb-4">Revenue trend</h2>
           <div className="flex items-end gap-1.5 h-48">
             {data.series.map((s) => {
               const h = Math.max(2, (Number(s.revenue) / maxRevenue) * 100);
@@ -162,7 +162,7 @@ export default function OwnerPayments() {
 
         {/* Method split */}
         <Card className="p-5">
-          <h2 className="font-display text-xl font-bold mb-4">Payment methods</h2>
+          <h2 className="text-xl font-bold mb-4">Payment methods</h2>
           {data.by_method.length === 0 ? (
             <p className="text-sm text-muted-foreground">No payments yet in this range.</p>
           ) : (
@@ -189,7 +189,7 @@ export default function OwnerPayments() {
       <div className="grid lg:grid-cols-2 gap-6 mt-6">
         {/* Pending */}
         <Card className="p-5">
-          <h2 className="font-display text-xl font-bold mb-4 flex items-center gap-2"><AlertCircle className="w-5 h-5" /> Pending UPI / unpaid orders</h2>
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><AlertCircle className="w-5 h-5" /> Pending UPI / unpaid orders</h2>
           {data.pending.length === 0 ? (
             <p className="text-sm text-muted-foreground">All orders are settled. 🎉</p>
           ) : (
@@ -209,7 +209,7 @@ export default function OwnerPayments() {
 
         {/* Refunds */}
         <Card className="p-5">
-          <h2 className="font-display text-xl font-bold mb-4 flex items-center gap-2"><RefreshCcw className="w-5 h-5" /> Recent refunds</h2>
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><RefreshCcw className="w-5 h-5" /> Recent refunds</h2>
           {data.refunds.length === 0 ? (
             <p className="text-sm text-muted-foreground">No refunds in this range.</p>
           ) : (
@@ -230,7 +230,7 @@ export default function OwnerPayments() {
 
       {/* Refund actions on paid orders */}
       <Card className="p-5 mt-6">
-        <h2 className="font-display text-xl font-bold mb-3">Issue a refund</h2>
+        <h2 className="text-xl font-bold mb-3">Issue a refund</h2>
         <p className="text-sm text-muted-foreground mb-4">Search recent paid orders in the Orders page, or paste an order ID below.</p>
         <RefundByIdForm onRefund={refund} loading={refundingId} />
       </Card>

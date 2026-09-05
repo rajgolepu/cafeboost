@@ -51,7 +51,7 @@ const getPriorityBadge = (priority: Order['priority']) => {
   switch (priority) {
     case 'low': return { bg: 'bg-gray-100', text: 'text-gray-700', icon: Clock, label: 'Low' };
     case 'normal': return { bg: 'bg-blue-100', text: 'text-blue-700', icon: Star, label: 'Normal' };
-    case 'high': return { bg: 'bg-amber-100', text: 'text-amber-700', icon: Zap, label: 'High' };
+    case 'high': return { bg: 'bg-warning/10', text: 'text-warning', icon: Zap, label: 'High' };
     case 'vip': return { bg: 'bg-purple-100', text: 'text-purple-700', icon: Crown, label: 'VIP' };
     default: return { bg: 'bg-blue-100', text: 'text-blue-700', icon: Star, label: 'Normal' };
   }
@@ -137,14 +137,35 @@ export default function CustomerOrders() {
       return (data as unknown as Order[]) || [];
     },
     enabled: !!user,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-    refetchInterval: 15_000,
+    // 2026-09 audit fix (P2.6): this page used to triple-refetch — staleTime 0
+    // + 15s polling + refetchOnWindowFocus — re-SELECTing 50 orders with
+    // nested order_items on every phone tab-switch. Realtime now drives
+    // updates (see the channel below); the 60s interval is only a fallback
+    // in case a realtime event is ever missed.
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 
   const invalidate = useDebouncedCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["customer-orders", user?.id] });
   }, 500);
+
+  // Realtime: refresh the list the moment the kitchen or cafe changes any of
+  // this customer's orders (same channel pattern as FloatingCart).
+  useEffect(() => {
+    if (!user) return;
+    const sub = supabase
+      .channel(`customer_orders_${user.id}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "orders",
+        filter: `customer_user_id=eq.${user.id}`,
+      }, () => invalidate())
+      .subscribe();
+    return () => { void supabase.removeChannel(sub); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const cancelByCustomer = async (id: string) => {
     setCancelDialog({ open: true, orderId: id });
@@ -241,7 +262,7 @@ export default function CustomerOrders() {
 <PageHeader title="My Orders" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Sign in to view orders</p>
+          <p className="text-xl font-bold">Sign in to view orders</p>
           <p className="text-sm text-muted-foreground mt-2 mb-6">Track your order history and reorder easily.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/orders")}>Sign in</Button>
         </div>
@@ -256,7 +277,7 @@ export default function CustomerOrders() {
         {orders.length === 0 ? (
           <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
             <ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-            <p className="font-display text-xl font-bold">No orders yet</p>
+            <p className="text-xl font-bold">No orders yet</p>
           </div>
         ) : orders.map(o => {
           const currentIdx = TIMELINE.findIndex(t => t.key === o.status);
@@ -290,7 +311,7 @@ export default function CustomerOrders() {
                 <div className="text-right">
                   <p className="text-sm font-bold text-accent">{fmtMoney(o.total_amount, o.cafe?.currency)}</p>
                   <span className={`text-xs font-bold px-2 py-1 rounded ${
-                    isPaid ? 'bg-success/10 text-success' : (o.status === 'cancelled' ? 'bg-muted text-muted-foreground' : 'bg-amber-500/10 text-amber-600')
+                    isPaid ? 'bg-success/10 text-success' : (o.status === 'cancelled' ? 'bg-muted text-muted-foreground' : 'bg-warning/10 text-warning')
                   }`}>
                     {o.status === 'cancelled' && !isPaid ? 'UNPAID' : o.payment_status.toUpperCase()}
                   </span>
@@ -305,7 +326,7 @@ export default function CustomerOrders() {
                   {isPaid && (
                     <div className="mt-2 pt-2 border-t border-destructive/10">
                       {o.refund_workflow_status === 'requested' ? (
-                        <div className="text-xs text-amber-600 font-bold italic animate-pulse flex items-center gap-2">
+                        <div className="text-xs text-warning font-semibold italic animate-pulse flex items-center gap-2">
                           <RotateCcw className="w-3 h-3" /> Refund pending review
                         </div>
                       ) : o.refund_workflow_status === 'refunded' ? (
@@ -329,7 +350,7 @@ export default function CustomerOrders() {
                   )}
                 </div>
               ) : o.cancellation_requested ? (
-                <div className="bg-amber-500/5 border border-amber-500/10 rounded-xl p-3 mb-4 flex items-center gap-2 text-amber-600 font-bold text-xs">
+                <div className="bg-warning/5 border border-warning/10 rounded-xl p-3 mb-4 flex items-center gap-2 text-warning font-bold text-xs">
                   <AlertCircle className="w-4 h-4" /> Cancellation Pending
                 </div>
               ) : (
@@ -343,7 +364,7 @@ export default function CustomerOrders() {
                           <div className={`w-8 h-8 rounded-full grid place-items-center shrink-0 ${reached ? "bg-accent text-accent-foreground shadow-lg shadow-accent/20" : "bg-muted text-muted-foreground"}`}>
                             <Icon className="w-4 h-4" />
                           </div>
-                          <span className={`text-[8px] mt-1 font-bold uppercase whitespace-nowrap text-center ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
+                          <span className={`text-[11px] mt-1 font-bold uppercase whitespace-nowrap text-center ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
                         </div>
                       );
                     })}

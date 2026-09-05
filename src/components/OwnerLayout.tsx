@@ -10,20 +10,43 @@ import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
 import { CommandPalette } from "./design-system/CommandPalette";
+import { ErrorBoundary } from "./ErrorBoundary";
 
-const nav = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true, shortcut: "G+D" },
-  { to: "/owner/orders", label: "Orders", icon: ShoppingBag, shortcut: "G+O" },
-  { to: "/owner/bookings", label: "Bookings", icon: CalendarCheck, shortcut: "G+B" },
-  { to: "/owner/customers", label: "Customers", icon: Users, shortcut: "G+C" },
-  { to: "/owner/loyalty", label: "Loyalty", icon: Gift, shortcut: "G+L" },
-  { to: "/owner/menu", label: "Menu", icon: UtensilsCrossed, shortcut: "G+M" },
-  { to: "/owner/qr", label: "QR Codes", icon: QrCode, shortcut: "G+Q" },
-  { to: "/owner/tables", label: "Tables", icon: TableProperties, shortcut: "G+T" },
-  { to: "/owner/staff", label: "Staff", icon: UserRoundCog, shortcut: "G+S" },
-  { to: "/owner/payments", label: "Payments", icon: Wallet, shortcut: "G+P" },
-  { to: "/owner/billing", label: "Billing", icon: CreditCard, shortcut: "G+I" },
-  { to: "/owner/settings", label: "Settings", icon: Settings },
+// Grouped IA — mirrors how owners actually think about the product:
+// running the floor today, growing the business, account administration.
+const navGroups: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean; shortcut?: string }[] }[] = [
+  {
+    label: "Overview",
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true, shortcut: "G+D" },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { to: "/owner/orders", label: "Orders", icon: ShoppingBag, shortcut: "G+O" },
+      { to: "/owner/bookings", label: "Bookings", icon: CalendarCheck, shortcut: "G+B" },
+      { to: "/owner/tables", label: "Tables", icon: TableProperties, shortcut: "G+T" },
+      { to: "/owner/staff", label: "Staff", icon: UserRoundCog, shortcut: "G+S" },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      { to: "/owner/menu", label: "Menu", icon: UtensilsCrossed, shortcut: "G+M" },
+      { to: "/owner/customers", label: "Customers", icon: Users, shortcut: "G+C" },
+      { to: "/owner/loyalty", label: "Loyalty", icon: Gift, shortcut: "G+L" },
+      { to: "/owner/qr", label: "QR Codes", icon: QrCode, shortcut: "G+Q" },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { to: "/owner/payments", label: "Payments", icon: Wallet, shortcut: "G+P" },
+      { to: "/owner/billing", label: "Billing", icon: CreditCard, shortcut: "G+I" },
+      { to: "/owner/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 export function OwnerLayout({
@@ -143,6 +166,7 @@ export function OwnerLayout({
   const onLogout = async () => { await signOut(); navigate("/auth"); };
 
   const name = profile?.full_name ?? profile?.email ?? "Owner";
+  const firstName = (profile?.full_name ?? profile?.email ?? "Owner").split(" ")[0];
   const initials = (name.match(/\b(\w)/g) ?? ["C"]).slice(0, 2).join("").toUpperCase();
 
   return (
@@ -152,56 +176,65 @@ export function OwnerLayout({
           open ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
-        <div className="h-16 px-6 flex items-center justify-between border-b border-sidebar-border/40">
+        <div className="h-16 px-6 flex items-center justify-between border-b border-sidebar-border/60">
           <Link to="/dashboard" onClick={() => setOpen(false)} className="transition-transform active:scale-95 duration-100">
             <Logo variant="light" />
           </Link>
-          <div className="px-2 py-0.5 rounded-full border border-sidebar-border bg-sidebar-accent/50 text-[10px] font-semibold text-sidebar-foreground/60 tracking-wider uppercase">
-            SaaS
+          <div className="px-2 py-0.5 rounded-full border border-sidebar-border bg-sidebar-accent/60 text-[11px] font-medium text-sidebar-foreground/60 tracking-wide uppercase">
+            Workspace
           </div>
         </div>
 
-        {/* Navigation list */}
-        <nav className="flex-1 p-3.5 space-y-1.5 overflow-y-auto">
-          {nav.map(({ to, label, icon: Icon, end, shortcut }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-swift group ${
-                  isActive
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-glow"
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                }`
-              }
-            >
-              <div className="flex items-center gap-3">
-                <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
-                <span>{label}</span>
+        {/* Grouped navigation */}
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <div className="px-3 pb-2 text-[11px] font-semibold text-sidebar-foreground/40 uppercase tracking-wider">
+                {group.label}
               </div>
-              {shortcut && (
-                <kbd className="hidden group-hover:inline-flex h-4 items-center rounded border border-sidebar-border bg-sidebar-accent px-1 text-[8px] font-mono text-sidebar-foreground/50 transition-opacity">
-                  {shortcut}
-                </kbd>
-              )}
-            </NavLink>
+              <div className="space-y-0.5">
+                {group.items.map(({ to, label, icon: Icon, end, shortcut }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-swift group ${
+                        isActive
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                      }`
+                    }
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className="w-4 h-4 shrink-0 opacity-90" />
+                      <span>{label}</span>
+                    </div>
+                    {shortcut && (
+                      <kbd className="hidden group-hover:inline-flex h-4 items-center rounded border border-sidebar-border bg-sidebar-accent/60 px-1 font-mono text-[11px] text-sidebar-foreground/50 transition-opacity">
+                        {shortcut}
+                      </kbd>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
-        {/* Profile section */}
-        <div className="p-4 border-t border-sidebar-border/40 bg-sidebar-accent/10">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-accent flex items-center justify-center font-bold text-accent-foreground text-xs shadow-soft">
+        {/* Tenant identity + sign-out */}
+        <div className="p-3 border-t border-sidebar-border/60">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <div className="w-9 h-9 rounded-lg bg-sidebar-accent flex items-center justify-center font-semibold text-sidebar-primary text-xs shrink-0">
               {initials}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold truncate leading-tight">{name}</p>
-              <p className="text-[10px] text-sidebar-foreground/50 truncate font-semibold leading-normal mt-0.5">{cafe?.name ?? "—"}</p>
+              <p className="text-[13px] font-medium text-sidebar-foreground truncate leading-tight">{name}</p>
+              <p className="text-[11px] text-sidebar-foreground/50 truncate leading-tight mt-0.5">{cafe?.name ?? "No cafe"}</p>
             </div>
-            <button onClick={onLogout} className="p-2 rounded-xl text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-swift" aria-label="Sign out">
-              <LogOut className="w-3.5 h-3.5" />
+            <button onClick={onLogout} className="p-1.5 rounded-md text-sidebar-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-swift" aria-label="Sign out">
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -210,26 +243,42 @@ export function OwnerLayout({
       {open && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden backdrop-blur-sm transition-opacity duration-200" onClick={() => setOpen(false)} />}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/60">
+        <header className="sticky top-0 z-20 bg-background/85 backdrop-blur-md border-b border-border/70">
           <div className="flex items-center gap-4 px-4 sm:px-8 py-3.5">
             <Button variant="ghost" size="icon" className="lg:hidden shrink-0" onClick={() => setOpen(!open)}>
               {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
 
-            {/* Page title area */}
+            {/* Breadcrumb + page title */}
             <div className="flex-1 min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground tracking-tight truncate">{title}</h1>
-              {subtitle && <p className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <span className="truncate max-w-[120px]">{cafe?.name ?? "CafeBoost"}</span>
+                <span className="text-muted-foreground/40">/</span>
+                <span className="truncate">{title}</span>
+              </div>
+              {subtitle ? (
+                <p className="text-sm text-muted-foreground mt-0.5 truncate">{subtitle}</p>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-0.5 truncate hidden sm:block">
+                  {(() => {
+                    const h = new Date().getHours();
+                    if (h < 5) return `Working late, ${firstName}?`;
+                    if (h < 12) return `Good morning, ${firstName}`;
+                    if (h < 17) return `Good afternoon, ${firstName}`;
+                    return `Good evening, ${firstName}`;
+                  })()}
+                </p>
+              )}
             </div>
 
-            {/* Quick search input mimicking Linear */}
+            {/* Command palette trigger */}
             <button
               onClick={() => setOpenPalette(true)}
-              className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-border/80 bg-muted/30 hover:bg-muted/60 transition-swift text-left text-xs text-muted-foreground w-40 lg:w-48 select-none"
+              className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary/60 transition-swift text-left text-xs text-muted-foreground w-44 select-none"
             >
               <Search className="w-3.5 h-3.5" />
-              <span className="flex-1 text-[11px]">Search...</span>
-              <kbd className="inline-flex h-4 items-center gap-0.5 rounded border border-border/80 bg-background px-1 font-mono text-[9px] font-medium text-muted-foreground shrink-0 shadow-soft">
+              <span className="flex-1 text-[11px]">Search…</span>
+              <kbd className="inline-flex h-5 items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground shrink-0">
                 <span>⌘</span>
                 <span>K</span>
               </kbd>
@@ -245,7 +294,9 @@ export function OwnerLayout({
 
         <main className="p-4 sm:p-8 max-w-7xl w-full mx-auto flex-1">
           <div key={location.pathname} className="animate-page-enter">
-            {children}
+            {/* Layout-level boundary: a crash in a page's content degrades
+                only this area — the sidebar/header shell stays usable. */}
+            <ErrorBoundary variant="inline">{children}</ErrorBoundary>
           </div>
         </main>
       </div>

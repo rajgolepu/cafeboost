@@ -40,10 +40,10 @@ const TABS: { key: "live" | "completed" | "cancelled"; label: string; statuses?:
 ];
 
 function pillClass(status: Status) {
-  if (status === "completed") return "bg-success/15 text-success";
-  if (status === "cancelled") return "bg-destructive/15 text-destructive";
-  if (status === "ready") return "bg-accent text-accent-foreground";
-  return "bg-accent-soft text-accent-foreground";
+  if (status === "completed") return "bg-success/10 text-success border-success/20";
+  if (status === "cancelled") return "bg-destructive/10 text-destructive border-destructive/20";
+  if (status === "ready") return "bg-accent/10 text-accent border-accent/20";
+  return "bg-secondary text-muted-foreground border-border";
 }
 
 export default function OwnerOrders() {
@@ -147,7 +147,17 @@ export default function OwnerOrders() {
          const { data: edgeData, error: edgeErr } = await supabase.functions.invoke("razorpay-refund", {
            body: { order_id: orderId }
          });
-         if (edgeErr) throw edgeErr;
+         if (edgeErr) {
+           // Non-2xx from the edge function (e.g. 409 claim guard): the
+           // parsed body carries the real reason, e.g. a concurrent refund
+           // already reserved the balance — never retry on those.
+           let msg = edgeErr.message;
+           try {
+             const body = await (edgeErr as { context?: Response }).context?.json();
+             if (body && typeof body.error === "string") msg = body.error;
+           } catch { /* network-level error, keep generic message */ }
+           throw new Error(msg);
+         }
          if (edgeData?.error) throw new Error(edgeData.error);
       }
 
@@ -188,11 +198,11 @@ export default function OwnerOrders() {
   if (cafeLoading || (ordersLoading && !orders.length)) return <OwnerLayout title="Orders"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></OwnerLayout>;
 
   return (
-    <OwnerLayout title="Orders">
-      <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-xl border border-border/50 mb-6 w-fit">
+    <OwnerLayout title="Orders" subtitle="Live board and order history">
+      <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/50 mb-6 w-fit">
         {TABS.map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${tab === t.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-            {t.label} <span className="ml-1 opacity-50 text-[10px]">({counts[t.key as keyof typeof counts]})</span>
+          <button key={t.key} onClick={() => setTab(t.key)} className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${tab === t.key ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"}`}>
+            {t.label} <span className={`ml-1 text-[11px] font-mono-numbers ${tab === t.key ? "text-muted-foreground" : "opacity-60"}`}>({counts[t.key as keyof typeof counts]})</span>
           </button>
         ))}
       </div>
@@ -209,7 +219,7 @@ export default function OwnerOrders() {
 
       <div className="space-y-3">
         {filteredOrders.length === 0 ? (
-          <Card className="p-10 text-center"><ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">{search.trim() ? "No matching orders" : `No ${tab} orders`}</p>{search.trim() && <p className="text-sm text-muted-foreground mt-1">Try a different search term</p>}</Card>
+          <Card className="p-10 text-center"><ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="text-lg font-semibold">{search.trim() ? "No matching orders" : `No ${tab} orders`}</p>{search.trim() && <p className="text-sm text-muted-foreground mt-1">Try a different search term</p>}</Card>
         ) : (
           filteredOrders.map((o: Record<string, unknown>) => {
             const next = FLOW.find(f => f.from.includes(o.status));
@@ -218,40 +228,40 @@ export default function OwnerOrders() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-bold text-accent">#{o.id.slice(0, 6).toUpperCase()}</p>
-                      <p className="text-sm font-semibold truncate">{o.customer_name}</p>
+                      <p className="text-sm font-semibold font-mono-numbers text-accent">#{o.id.slice(0, 6).toUpperCase()}</p>
+                      <p className="text-sm font-medium truncate">{o.customer_name}</p>
                       {o.table_no ? (
-                        <span className="text-[10px] font-bold uppercase bg-accent/15 text-accent px-2 py-0.5 rounded-full">Dine-in · T{o.table_no}</span>
+                        <span className="text-[11px] font-semibold bg-accent/10 text-accent px-2 py-0.5 rounded-md">Dine-in · T{o.table_no}</span>
                       ) : (
-                        <span className="text-[10px] font-bold uppercase bg-muted text-muted-foreground px-2 py-0.5 rounded-full">Takeaway</span>
+                        <span className="text-[11px] font-semibold bg-muted text-muted-foreground px-2 py-0.5 rounded-md">Takeaway</span>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{new Date(o.created_at).toLocaleString()} {o.assignee_name && <span className="text-accent font-medium">→ {o.assignee_name}</span>}</p>
-                    {o.notes && <p className="text-xs text-muted-foreground mt-1 bg-muted/30 p-1 rounded italic">"{o.notes}"</p>}
+                    {o.notes && <p className="text-xs text-muted-foreground mt-1 bg-muted/50 p-1.5 rounded italic">"{o.notes}"</p>}
                   </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <p className="text-sm font-semibold font-mono-numbers">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>
                     <div className="flex flex-col items-end gap-1">
-                      <p className="text-sm font-bold">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>
-                      <div className="flex flex-col items-end gap-1">
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
-                          o.payment_status === 'paid' ? "bg-success/15 text-success" : (o.status === 'cancelled' ? "bg-muted text-muted-foreground" : "bg-amber-500 text-white animate-pulse shadow-lg")
+                        <span className={`text-[11px] font-semibold tracking-wide px-2 py-1 rounded-md ${
+                          o.payment_status === 'paid' ? "bg-success/10 text-success" : (o.status === 'cancelled' ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warning")
                         }`}>
                           {o.payment_status === 'paid' ? 'PAID' : (o.status === 'cancelled' ? 'UNPAID' : (o.payment_method === 'cash' ? 'COLLECT CASH' : 'PAYMENT PENDING'))}
                         </span>
                         {o.payment_status === 'paid' && (
-                          <span className="text-xs text-muted-foreground italic">
-                            {o.collector_name ? `Collected by ${o.collector_name}` : (o.payment_method === 'cash' ? 'Cash Collection' : 'Online Payment')}
+                          <span className="text-[11px] text-muted-foreground">
+                            {o.collector_name ? `Collected by ${o.collector_name}` : (o.payment_method === 'cash' ? 'Cash' : 'Online')}
                           </span>
                         )}
-                        <span className={`text-xs font-bold uppercase px-2 py-1 rounded-full ${pillClass(o.status as Status)}`}>{o.status}</span>
+                        <span className={`text-[11px] font-semibold px-2 py-1 rounded-md border ${pillClass(o.status as Status)}`}>{o.status}</span>
                       </div>
                     </div>
                 </div>
 
-                <div className="mt-3 space-y-1">
+                <div className="mt-3 pt-3 border-t border-border/60 space-y-1">
                   {((o.order_items as OrderItem[] | undefined) ?? []).map((l) => (
-                    <div key={l.id} className="flex justify-between text-[10px] text-muted-foreground">
+                    <div key={l.id} className="flex justify-between text-xs text-muted-foreground">
                       <span>{l.quantity}× {l.name}</span>
-                      <span>{fmtMoney(Number(l.price) * l.quantity, cafe?.currency)}</span>
+                      <span className="font-mono-numbers">{fmtMoney(Number(l.price) * l.quantity, cafe?.currency)}</span>
                     </div>
                   ))}
                 </div>
@@ -261,28 +271,28 @@ export default function OwnerOrders() {
                   <div className="mt-4 p-3 bg-destructive/5 border border-destructive/10 rounded-lg">
                     {o.refund_workflow_status === 'requested' ? (
                       <div className="space-y-3">
-                        <div className="flex items-center gap-2 text-amber-600 animate-pulse">
+                        <div className="flex items-center gap-2 text-warning animate-pulse">
                           <AlertCircle className="w-4 h-4" />
-                          <span className="text-xs font-bold uppercase">Customer Requested Refund</span>
+                          <span className="text-xs font-semibold">Customer requested refund</span>
                         </div>
                         <div className="flex gap-2">
                           <Button variant="hero" size="sm" className="flex-1" onClick={() => handleRefund(o, "Approve Refund")}>Approve Refund</Button>
-                          <Button variant="outline" size="sm" className="flex-1 border-destructive/20 text-destructive" onClick={() => denyRefund(o.id)}>Reject Request</Button>
+                          <Button variant="outline" size="sm" className="flex-1 border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => denyRefund(o.id)}>Reject Request</Button>
                         </div>
                       </div>
                     ) : o.refund_workflow_status === 'rejected' ? (
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-muted-foreground opacity-60">
                           <X className="w-4 h-4" />
-                          <span className="text-xs font-bold uppercase">Refund Request Rejected</span>
+                          <span className="text-xs font-semibold">Refund request rejected</span>
                         </div>
-                        <p className="text-[10px] text-muted-foreground italic mb-2">Reason: "{o.refund_rejection_reason}"</p>
-                        <Button variant="outline" size="sm" className="w-full text-[10px]" onClick={() => handleRefund(o, "Override rejection and Refund anyway")}>Override & Refund Anyway</Button>
+                        <p className="text-xs text-muted-foreground italic mb-2">Reason: "{o.refund_rejection_reason}"</p>
+                        <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => handleRefund(o, "Override rejection and Refund anyway")}>Override & Refund Anyway</Button>
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <p className="text-[10px] text-muted-foreground mb-2 italic text-center">No refund request initiated by customer yet.</p>
-                        <Button variant="outline" size="sm" className="w-full gap-2 border-destructive/20 text-destructive hover:bg-destructive hover:text-white" onClick={() => handleRefund(o, "Manually Process Refund")}>
+                        <p className="text-xs text-muted-foreground mb-2 italic text-center">No refund request initiated by customer yet.</p>
+                        <Button variant="outline" size="sm" className="w-full gap-2 border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => handleRefund(o, "Manually Process Refund")}>
                           <AlertCircle className="w-3.5 h-3.5" /> Record Manual Refund
                         </Button>
                       </div>
@@ -291,8 +301,8 @@ export default function OwnerOrders() {
                 )}
 
                 {o.refunded_at && (
-                  <div className="mt-3 p-2 bg-destructive/10 rounded flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-destructive uppercase">Refunded</span>
+                  <div className="mt-3 p-2.5 bg-destructive/5 border border-destructive/15 rounded-lg flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-destructive uppercase">Refunded</span>
                     <span className="text-xs text-muted-foreground italic">by {o.refunded_by_name || 'Staff'} on {new Date(o.refunded_at).toLocaleDateString()}</span>
                   </div>
                 )}
@@ -314,10 +324,10 @@ export default function OwnerOrders() {
                     />
                   )}
                   {o.cancellation_requested && o.status !== 'cancelled' && (
-                    <div className="flex-1 flex gap-2 items-center bg-amber-500/10 p-2 rounded border border-amber-500/20">
-                      <span className="text-[10px] font-bold text-amber-600 uppercase flex-1">Cancellation Requested</span>
-                      <Button variant="hero" size="sm" className="h-7 text-[10px]" onClick={() => cancelOrder(o.id)}>Approve</Button>
-                      <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => denyCancellation(o.id)}>Deny</Button>
+                    <div className="flex-1 flex gap-2 items-center bg-warning/10 p-2 rounded-lg border border-warning/20">
+                      <span className="text-[11px] font-semibold text-warning flex-1">Cancellation requested</span>
+                      <Button variant="hero" size="sm" className="h-7 text-[11px]" onClick={() => cancelOrder(o.id)}>Approve</Button>
+                      <Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => denyCancellation(o.id)}>Deny</Button>
                     </div>
                   )}
                   {next && !o.cancellation_requested && (

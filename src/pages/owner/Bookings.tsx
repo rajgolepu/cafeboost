@@ -42,7 +42,7 @@ function statusPill(s: Status) {
   if (s === "confirmed" || s === "checked_in") return "bg-success/15 text-success";
   if (s === "cancelled" || s === "no_show") return "bg-destructive/15 text-destructive";
   if (s === "completed") return "bg-muted text-muted-foreground";
-  return "bg-amber-500/15 text-amber-700";
+  return "bg-amber-500/15 text-warning";
 }
 
 function startMs(b: Booking): number {
@@ -232,26 +232,26 @@ export default function OwnerBookings() {
       {/* Stats footer */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <SurfaceCard elevation="raised" className="p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Today</p>
-          <p className="font-display text-2xl font-bold mt-0.5">{todayCount}</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Today</p>
+          <p className="text-2xl font-bold mt-0.5">{todayCount}</p>
         </SurfaceCard>
         <SurfaceCard elevation="raised" className="p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Waitlist</p>
-          <p className="font-display text-2xl font-bold mt-0.5 flex items-center gap-1.5">
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Waitlist</p>
+          <p className="text-2xl font-bold mt-0.5 flex items-center gap-1.5">
             {waitlistCount > 0 ? <Hourglass className="w-5 h-5 text-accent" /> : null}
             {waitlistCount}
           </p>
         </SurfaceCard>
         <SurfaceCard elevation="raised" className="p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">No-show rate</p>
-          <p className="font-display text-2xl font-bold mt-0.5 flex items-center gap-1.5">
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">No-show rate</p>
+          <p className="text-2xl font-bold mt-0.5 flex items-center gap-1.5">
             {stats.noShowRate.toFixed(0)}%
-            {stats.noShowRate > 15 && <AlertTriangle className="w-4 h-4 text-amber-500" />}
+            {stats.noShowRate > 15 && <AlertTriangle className="w-4 h-4 text-warning" />}
           </p>
         </SurfaceCard>
         <SurfaceCard elevation="raised" className="p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Avg party · peak</p>
-          <p className="font-display text-lg font-bold mt-0.5">{stats.avgParty.toFixed(1)} · <span className="text-sm font-normal">{stats.peakPeriod}</span></p>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Avg party · peak</p>
+          <p className="text-lg font-bold mt-0.5">{stats.avgParty.toFixed(1)} · <span className="text-sm font-normal">{stats.peakPeriod}</span></p>
         </SurfaceCard>
       </div>
 
@@ -266,7 +266,7 @@ export default function OwnerBookings() {
               }`}>
               {t.label}
               {badge > 0 && (
-                <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 bg-accent/15 text-accent">{badge}</span>
+                <span className="text-[11px] font-bold rounded-full px-1.5 py-0.5 bg-accent/15 text-accent">{badge}</span>
               )}
             </button>
           );
@@ -277,14 +277,14 @@ export default function OwnerBookings() {
         <Input placeholder="Search by name, phone, date, table, or occasion..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
       {tables.length === 0 && tab !== "past" && tab !== "all" && (
-        <Card className="p-5 mb-4 border-amber-500/30 bg-amber-500/5">
+        <Card className="p-5 mb-4 border-warning/30 bg-warning/5">
           <p className="text-sm">⚠️ You don't have any tables set up yet. <a href="/#/owner/tables" className="underline font-semibold">Add tables</a> so customers can pick a spot when they book.</p>
         </Card>
       )}
       {visible.length === 0 ? (
         <Card className="p-10 text-center">
           <CalendarCheck className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">{search.trim() ? "No matching bookings" : `No ${tab} bookings`}</p>
+          <p className="text-xl font-bold">{search.trim() ? "No matching bookings" : `No ${tab} bookings`}</p>
           {tab === "today" && <p className="text-sm text-muted-foreground mt-1">When customers book for today, they'll appear here in real time.</p>}
         </Card>
       ) : tab === "today" ? (
@@ -329,25 +329,25 @@ function BookingRow({ b, tables, assignOpenFor, setAssignOpenFor, doAssignTable,
   const isHighNoShowRisk = (b.no_show_count ?? 0) >= 1;
 
   return (
-    <Card className={`p-4 ${isWaitlisted ? "border-l-4 border-l-amber-500" : b.status === "no_show" ? "border-l-4 border-l-destructive" : ""}`}>
+    <Card className={`p-4 ${isWaitlisted ? "border-l-4 border-l-warning" : b.status === "no_show" ? "border-l-4 border-l-destructive" : ""}`}>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm font-bold">{b.customer_name}</p>
-            <span className="font-mono text-[10px] tracking-wider text-muted-foreground">#{code}</span>
-            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusPill(b.status)}`}>{b.status.replace("_", " ")}</span>
+            <span className="font-mono text-[11px] tracking-wider text-muted-foreground">#{code}</span>
+            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${statusPill(b.status)}`}>{b.status.replace("_", " ")}</span>
             {isWaitlisted && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 inline-flex items-center gap-0.5">
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-warning inline-flex items-center gap-0.5">
                 <Hourglass className="w-2.5 h-2.5" /> #{b.waitlist_position ?? "?"}
               </span>
             )}
             {isHighNoShowRisk && b.status !== "no_show" && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 inline-flex items-center gap-0.5" title={`${b.no_show_count} previous no-show(s)`}>
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 inline-flex items-center gap-0.5" title={`${b.no_show_count} previous no-show(s)`}>
                 <AlertTriangle className="w-2.5 h-2.5" /> No-show risk ({b.no_show_count})
               </span>
             )}
             {OccIcon && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 inline-flex items-center gap-0.5">
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 inline-flex items-center gap-0.5">
                 <OccIcon className="w-2.5 h-2.5" /> {b.occasion?.replace(/_/g, ' ')}
               </span>
             )}
@@ -361,7 +361,7 @@ function BookingRow({ b, tables, assignOpenFor, setAssignOpenFor, doAssignTable,
           {b.requests && b.requests.length > 0 && (
             <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1 flex-wrap">
               <Sparkles className="w-3 h-3" />
-              {b.requests.map(r => <span key={r} className="px-1.5 py-0.5 rounded-full bg-muted text-[10px]">{r.replace(/_/g, ' ')}</span>)}
+              {b.requests.map(r => <span key={r} className="px-1.5 py-0.5 rounded-full bg-muted text-[11px]">{r.replace(/_/g, ' ')}</span>)}
             </p>
           )}
           {b.notes && <p className="text-xs text-muted-foreground mt-1">📝 {b.notes}</p>}
@@ -408,8 +408,8 @@ function BookingRow({ b, tables, assignOpenFor, setAssignOpenFor, doAssignTable,
                   <span className="text-muted-foreground">·</span>
                   <Users className="w-3 h-3 text-muted-foreground" />{t.capacity}
                   {t.status === "occupied" && <span className="text-blue-600">· occupied</span>}
-                  {t.status === "reserved" && <span className="text-amber-600">· reserved</span>}
-                  {t.status === "cleaning" && <span className="text-orange-600">· cleaning</span>}
+                  {t.status === "reserved" && <span className="text-warning">· reserved</span>}
+                  {t.status === "cleaning" && <span className="text-accent">· cleaning</span>}
                   {t.status === "out_of_service" && <span className="text-zinc-500">· OOS</span>}
                 </button>
               ))}

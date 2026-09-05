@@ -175,7 +175,7 @@ export function PaymentDialog({
         {paid ? (
           <div className="text-center py-8">
             <CheckCircle2 className="w-14 h-14 text-success mx-auto mb-2" />
-            <p className="font-display text-xl font-bold">Payment received</p>
+            <p className="text-xl font-bold">Payment received</p>
           </div>
         ) : cashToken ? (
           <div className="text-center py-6 space-y-4">
@@ -183,7 +183,7 @@ export function PaymentDialog({
               <Banknote className="w-10 h-10 text-accent" />
             </div>
             <div>
-              <p className="font-display text-2xl font-bold">Token: #{orderId.slice(0, 6).toUpperCase()}</p>
+              <p className="text-2xl font-bold">Token: #{orderId.slice(0, 6).toUpperCase()}</p>
               <p className="text-sm text-muted-foreground mt-2 px-4 italic font-medium">
                 "You can pay to the <b>runners</b> or at the <b>counter</b>."
               </p>
@@ -218,7 +218,7 @@ export function PaymentDialog({
             {runnerMode ? (
               <div className="space-y-4">
                 <div className="rounded-xl bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold font-display">{fmtMoney(amount)}</p>
+                  <p className="text-3xl font-bold">{fmtMoney(amount)}</p>
                   <p className="text-xs text-muted-foreground mt-1">Amount to collect from {customerName ?? "customer"}</p>
                 </div>
 

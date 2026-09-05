@@ -132,7 +132,7 @@ export default function CustomerLanding() {
           <StaggerList speed="hero" className="lg:col-span-5 text-left relative z-10">
             <StaggerItem>
               <motion.div
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-black uppercase tracking-wider mb-6 border border-accent/10 backdrop-blur-sm"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-bold uppercase tracking-wider mb-6 border border-accent/10 backdrop-blur-sm"
                 whileHover={{ scale: 1.04 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
               >
@@ -153,14 +153,14 @@ export default function CustomerLanding() {
                   the line rhythm precisely. The middle "next favorite" line uses a simple span
                   (no TextReveal) because the gradient+clip-text combination is fragile when GSAP
                   splits the text into per-word spans. */}
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.05] flex flex-col items-start">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.05] flex flex-col items-start">
                 <TextReveal triggerOnView={false} delay={0.1} y={40} as="span" className="block">
                   Find your
                 </TextReveal>
                 <span
                   className="block relative"
                   style={{
-                    background: "linear-gradient(90deg, #f97316 0%, #f59e0b 100%)",
+                    background: "linear-gradient(90deg, hsl(16 82% 46%) 0%, hsl(28 80% 50%) 100%)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                     backgroundClip: "text",
@@ -262,8 +262,13 @@ export default function CustomerLanding() {
             />
 
             {/* iPhone — no TiltCard wrapper (was heavy useSpring mouse-track).
-                Replaced with a tiny CSS transform on hover via parent. */}
-            <HeroPhoneMockup cafeName={cafes[0]?.name} />
+                Replaced with a tiny CSS transform on hover via parent.
+                z-10 (below the float cards' z-20): the mockup root is its own
+                stacking context, so its inner notch/status-bar layers (z-30/40)
+                can never paint over the floating cards. */}
+            <div className="relative z-10">
+              <HeroPhoneMockup cafeName={cafes[0]?.name} />
+            </div>
 
             {/* Floating rewards card — desktop only. Card 1: bottom-left
                 corner. Uses POSITIVE left offsets (left-4 sm:left-6) to
@@ -272,7 +277,7 @@ export default function CustomerLanding() {
                 push cards away from the iPhone into empty column space).
                 LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
             <div
-              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-20 float-card-1"
+              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-30 float-card-1"
             >
               <SurfaceCard
                 glow
@@ -284,8 +289,8 @@ export default function CustomerLanding() {
                     <Gift className="w-4 h-4 text-success" />
                   </div>
                   <div className="text-left">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Free drink unlocked</p>
-                    <p className="font-display font-black text-sm text-foreground mt-0.5">Ananya S. (Gold)</p>
+                    <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Free drink unlocked</p>
+                    <p className="font-bold text-sm text-foreground mt-0.5">Ananya S. (Gold)</p>
                   </div>
                 </div>
               </SurfaceCard>
@@ -305,7 +310,7 @@ export default function CustomerLanding() {
                 need positive offsets to overlap its right edge.
                 LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
             <div
-              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-20 float-card-2"
+              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-30 float-card-2"
             >
               <SurfaceCard
                 glow
@@ -314,9 +319,9 @@ export default function CustomerLanding() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">In your cart</p>
-                    <p className="font-display font-black text-sm text-foreground mt-0.5 truncate">Iced Latte · Oat Milk</p>
-                    <p className="text-[10px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
+                    <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">In your cart</p>
+                    <p className="font-bold text-sm text-foreground mt-0.5 truncate">Iced Latte · Oat Milk</p>
+                    <p className="text-[11px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
                   </div>
                   <div className="shrink-0 w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
                     <ShoppingBag className="w-4 h-4 text-accent" />
@@ -341,8 +346,8 @@ export default function CustomerLanding() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-black text-accent uppercase tracking-widest">App Benefits</p>
-              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">App Benefits</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                 Everything coffee lovers want
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -363,7 +368,7 @@ export default function CustomerLanding() {
                       <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
                         <p.icon className="w-6 h-6" />
                       </div>
-                      <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{p.title}</h3>
+                      <h3 className="mt-6 text-xl font-bold tracking-tight">{p.title}</h3>
                       <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
                     </div>
                   </SurfaceCard>
@@ -382,8 +387,8 @@ export default function CustomerLanding() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-black text-accent uppercase tracking-widest">Simple flow</p>
-              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">Simple flow</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                 Three taps to coffee
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -397,7 +402,7 @@ export default function CustomerLanding() {
                 <div className="text-center group">
                   <div className="relative inline-block">
                     <motion.div
-                      className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-display font-black grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
+                      className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-bold grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
                       whileHover={{ scale: 1.1, rotate: 6 }}
                       transition={{ type: "spring", stiffness: 300, damping: 20 }}
                     >
@@ -405,7 +410,7 @@ export default function CustomerLanding() {
                     </motion.div>
                     <div className="absolute -inset-2 bg-accent/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   </div>
-                  <h3 className="mt-6 font-display text-xl font-extrabold tracking-tight">{s.title}</h3>
+                  <h3 className="mt-6 text-xl font-bold tracking-tight">{s.title}</h3>
                   <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
                 </div>
               </FadeInOnView>
@@ -433,12 +438,12 @@ export default function CustomerLanding() {
           <RevealOnScroll>
             <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
               <div>
-                <p className="text-xs font-black text-accent uppercase tracking-widest">Featured spots</p>
-                <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">Featured spots</p>
+                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                   Cafes near you
                 </h2>
               </div>
-              <Link to="/discover" className="text-xs font-black uppercase tracking-wider text-accent hover:underline">
+              <Link to="/discover" className="text-xs font-bold uppercase tracking-wider text-accent hover:underline">
                 View all cafes →
               </Link>
             </div>
@@ -453,23 +458,23 @@ export default function CustomerLanding() {
                     className="p-6 text-left h-full group hover:border-accent/30 hover:-translate-y-1 transition-all duration-300"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent/20 to-amber-500/20 border border-accent/15 grid place-items-center text-accent text-xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/25 border border-accent/15 grid place-items-center text-accent text-xl group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
                         ☕
                       </div>
                       <div>
-                        <h3 className="font-display text-lg font-extrabold text-foreground">{c.name}</h3>
+                        <h3 className="text-lg font-bold text-foreground">{c.name}</h3>
                         <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 font-medium">
                           <MapPin className="w-3 h-3 text-accent" /> {c.address || "Local Cafe"}
                         </p>
                       </div>
                     </div>
                     <div className="mt-5 flex items-center justify-between">
-                      <span className="text-[9px] font-black bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
+                      <span className="text-[11px] font-bold bg-accent-soft text-accent px-2 py-0.5 rounded uppercase tracking-wider">
                         Open
                       </span>
                       <Link
                         to={`/app/menu?cafe=${c.slug}`}
-                        className="text-xs font-black uppercase tracking-wider text-accent group-hover:underline"
+                        className="text-xs font-bold uppercase tracking-wider text-accent group-hover:underline"
                       >
                         View menu →
                       </Link>
@@ -498,8 +503,8 @@ export default function CustomerLanding() {
         <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
-            <p className="text-xs font-black text-accent uppercase tracking-widest">By the numbers</p>
-            <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+            <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
+            <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
               Built for coffee cities
             </h2>
             <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -523,7 +528,7 @@ export default function CustomerLanding() {
               return (
                 <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
-                    <p className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+                    <p className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tighter text-foreground">
                       <AnimatedCounter
                         value={s.value}
                         duration={2}
@@ -547,8 +552,8 @@ export default function CustomerLanding() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-black text-accent uppercase tracking-widest">Customer love</p>
-              <h2 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">Customer love</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                 Loved by regulars
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
@@ -560,7 +565,7 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          {/* Mirrors Landing.tsx testimonials — gap-6 + text-sm italic quote + font-extrabold name */}
+          {/* Mirrors Landing.tsx testimonials — gap-6 + text-sm italic quote + font-bold name */}
           <div className="grid md:grid-cols-3 gap-6 mt-14">
             {testimonials.map((t, i) => (
               <FadeInOnView key={t.name} delay={i * 0.1} y={24}>
@@ -579,7 +584,7 @@ export default function CustomerLanding() {
                     </p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-border/60">
-                    <p className="font-extrabold text-sm text-foreground">{t.name}</p>
+                    <p className="font-bold text-sm text-foreground">{t.name}</p>
                     <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t.role}</p>
                   </div>
                 </SurfaceCard>
@@ -596,7 +601,7 @@ export default function CustomerLanding() {
           in dark. Matches the /for-cafes pre-footer style. */}
       <section className="relative py-20 md:py-24 bg-muted/40 border-t border-border/40 overflow-hidden">
         <div className="relative max-w-2xl mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-display text-3xl md:text-5xl font-black tracking-tight text-foreground">
+          <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-foreground">
             Run a cafe? Get more regulars.
           </h2>
           <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
@@ -606,7 +611,7 @@ export default function CustomerLanding() {
             <MagneticButton
               strength={0.25}
               data-cursor="Owner info"
-              className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-extrabold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
+              className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-bold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
             >
               CafeBoost for Cafes
               <ArrowRight className="w-4 h-4" />
@@ -710,15 +715,15 @@ function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
 
             {/* === SECTION 1: Welcome — avatar + greeting (matches Home.tsx L116-129) === */}
             <div className="px-0.5 pt-1 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-extrabold text-[12px] shrink-0 shadow-soft">
+              <div className="w-10 h-10 rounded-full bg-gradient-accent grid place-items-center text-accent-foreground font-bold text-[12px] shrink-0 shadow-soft">
                 A
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[8px] font-bold text-accent uppercase tracking-wider leading-none">Good afternoon</p>
-                <h4 className="text-[13px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate">
+                <p className="text-[11px] font-bold text-accent uppercase tracking-wider leading-none">Good afternoon</p>
+                <h4 className="text-[13px] font-bold tracking-tight text-foreground leading-tight mt-0.5 truncate">
                   Ananya <span className="inline-block">☕</span>
                 </h4>
-                <p className="text-[8px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
+                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5 leading-snug truncate">
                   Ready for a fresh cup of coffee?
                 </p>
               </div>
@@ -740,7 +745,7 @@ function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
                     <t.icon className="w-3.5 h-3.5 text-accent" />
                   </div>
                   <div>
-                    <p className="text-[9px] font-extrabold text-foreground leading-tight">{t.label}</p>
+                    <p className="text-[11px] font-bold text-foreground leading-tight">{t.label}</p>
                     <p className="text-[7px] text-muted-foreground font-semibold mt-px leading-tight">{t.sub}</p>
                   </div>
                 </div>
@@ -754,7 +759,7 @@ function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
                 <p className="text-[8.5px] font-bold text-foreground flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5 text-accent" /> Popular at {cafeName ?? "your cafe"}
                 </p>
-                <p className="text-[7px] text-accent font-extrabold">See Menu</p>
+                <p className="text-[7px] text-accent font-bold">See Menu</p>
               </div>
               <div className="rounded-xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
                 {[
@@ -763,17 +768,17 @@ function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
                   { name: "Almond Croissant", price: "240", emoji: "🥐", cat: "Bakery" },
                 ].map((m) => (
                   <div key={m.name} className="flex items-center gap-1.5 px-2 py-1.5">
-                    <div className="w-6 h-6 shrink-0 rounded-md bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-[10px]">
+                    <div className="w-6 h-6 shrink-0 rounded-md bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-[11px]">
                       {m.emoji}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[8px] font-extrabold text-foreground truncate leading-tight">{m.name}</p>
+                      <p className="text-[11px] font-bold text-foreground truncate leading-tight">{m.name}</p>
                       <p className="text-[5px] text-muted-foreground font-semibold uppercase tracking-wider leading-tight mt-px">
                         {m.cat}
                       </p>
                     </div>
-                    <span className="font-mono-numbers text-[7.5px] font-black text-foreground shrink-0">₹{m.price}</span>
-                    <span className="text-[5px] font-black uppercase tracking-wider border border-border/80 rounded px-1 py-px text-foreground shrink-0">Add</span>
+                    <span className="font-mono-numbers text-[7.5px] font-bold text-foreground shrink-0">₹{m.price}</span>
+                    <span className="text-[5px] font-bold uppercase tracking-wider border border-border/80 rounded px-1 py-px text-foreground shrink-0">Add</span>
                   </div>
                 ))}
               </div>

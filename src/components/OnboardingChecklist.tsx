@@ -142,7 +142,7 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-foreground bg-accent-soft px-2 py-0.5 rounded-full mb-2">
             <Sparkles className="w-3 h-3" /> Setup
           </div>
-          <h2 className="font-display text-xl font-bold">Get your cafe live in a few minutes</h2>
+          <h2 className="text-xl font-bold">Get your cafe live in a few minutes</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Customers can't place orders until you complete the required steps.
           </p>

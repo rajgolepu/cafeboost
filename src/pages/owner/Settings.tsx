@@ -259,15 +259,15 @@ export default function OwnerSettings() {
       <TabsContent value="kds">
       <Card className="p-6 space-y-5">
         <div>
-          <h2 className="font-display text-xl font-bold flex items-center gap-2"><Monitor className="w-5 h-5" /> Kitchen Display (KDS)</h2>
+          <h2 className="text-xl font-bold flex items-center gap-2"><Monitor className="w-5 h-5" /> Kitchen Display (KDS)</h2>
           <p className="text-sm text-muted-foreground mt-1">Pair a tablet inside the kitchen. Once paired, it stays signed in and shows live tickets without a user login.</p>
         </div>
 
         {!form.kds_enabled && (
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-sm flex items-start gap-2">
-            <Monitor className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <div className="rounded-lg bg-warning/10 border border-warning/30 px-4 py-3 text-sm flex items-start gap-2">
+            <Monitor className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
             <div>
-              <p className="font-semibold text-amber-700 dark:text-amber-300">KDS is currently disabled</p>
+              <p className="font-semibold text-warning dark:text-amber-300">KDS is currently disabled</p>
               <p className="text-muted-foreground">Kitchen tablets cannot pair or display orders. Enable KDS above to use this feature.</p>
             </div>
           </div>
@@ -335,7 +335,7 @@ export default function OwnerSettings() {
       <TabsContent value="notifications">
       <Card className="p-6 space-y-3">
         <div>
-          <h2 className="font-display text-xl font-bold">Push notifications on this device</h2>
+          <h2 className="text-xl font-bold">Push notifications on this device</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Get a browser/desktop notification the moment a new order or booking comes in. You'll need to enable notifications on each device you sign into.
           </p>

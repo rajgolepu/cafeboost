@@ -41,8 +41,12 @@ export default function StaffJoin() {
   useEffect(() => { if (invite) setCode(invite); }, [invite]);
   const joinWithCode = useCallback(async () => {
     if (!code.trim()) throw new Error("Open a staff invite link or paste a valid invite code.");
-    const { error: joinError } = await supabase.rpc("join_staff_with_code", { _code: code.trim(), _full_name: fullName.trim() || null });
-    if (joinError) throw joinError;
+    const { data, error: joinError } = await supabase.rpc("join_staff_with_code", { _code: code.trim(), _full_name: fullName.trim() || null });
+    // User-input failures come back in-band as {"error": ...} (the server
+    // logs the attempt that way); transport errors set `error`.
+    const inBand = (data as { error?: string } | null)?.error;
+    const msg = inBand ?? joinError?.message;
+    if (msg) throw new Error(msg);
     await refreshProfile();
     toast.success("Staff access activated");
     // Don't navigate here — let the useEffect below handle it after roles propagate
@@ -105,7 +109,7 @@ export default function StaffJoin() {
       <div className="flex-1 flex items-center justify-center p-6">
         <Card className="w-full max-w-md p-8 shadow-elegant">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-soft text-accent-foreground text-xs font-semibold mb-3"><UserRoundCog className="w-3 h-3" /> Staff Portal</div>
-          <h1 className="font-display text-3xl font-bold">{mode === "signin" ? "Sign in as staff" : "Join your cafe team"}</h1>
+          <h1 className="text-3xl font-bold">{mode === "signin" ? "Sign in as staff" : "Join your cafe team"}</h1>
           <p className="mt-2 text-muted-foreground text-sm">Use the invite link shared by the cafe owner.</p>
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             {mode === "signup" && <div className="space-y-2"><Label htmlFor="staff-name">Full name</Label><Input id="staff-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={80} /></div>}

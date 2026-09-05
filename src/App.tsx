@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { RequireRole } from "@/components/RequireRole";
 import { RequireStaff } from "@/components/RequireStaff";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ConnectivityBanner } from "@/components/ConnectivityBanner";
 import { AuthProvider } from "@/hooks/useAuth";
 import { GuestSessionGuard } from "@/components/GuestSessionGuard";
 import { CartProvider } from "@/lib/cartContext";
@@ -85,6 +86,7 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Sonner position="top-right" richColors closeButton />
+        <ConnectivityBanner />
         <HashRouter>
           <AuthProvider>
             <GuestSessionGuard />

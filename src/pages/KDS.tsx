@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { ChefHat, CheckCircle2, Clock, Flame, Loader2, LogOut, RefreshCw, Tablet, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,8 +56,13 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
         _identifier: pairingId,
       });
     setBusy(false);
-    const paired = data as { token: string } | null;
-    if (error || !paired?.token) { toast.error(error?.message ?? "Pairing failed"); return; }
+    const paired = data as { token?: string; error?: string } | null;
+    // User-input failures come back in-band as {"error": ...} (so the
+    // server-side attempt log commits); real transport errors set `error`.
+    if (error || !paired?.token) {
+      toast.error(paired?.error ?? error?.message ?? "Pairing failed");
+      return;
+    }
     onPaired(paired.token, label);
   };
 
@@ -70,7 +75,7 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
             <Tablet className="w-3 h-3" /> KDS
           </span>
         </div>
-        <h1 className="font-display text-3xl font-bold">Pair this kitchen display</h1>
+        <h1 className="text-3xl font-bold">Pair this kitchen display</h1>
         <p className="mt-2 text-sm text-muted-foreground">Owner generates a one-time pairing code from <strong>Settings → Kitchen Display</strong>. After pairing, this tablet stays connected.</p>
 
         <div className="mt-6 flex gap-1 rounded-lg bg-muted p-1">
@@ -187,17 +192,23 @@ export default function KDSPage() {
 
   const presets = board?.cafe.eta_presets ?? [5, 10, 15, 20, 30];
 
-  const renderOrder = (o: KdsOrder) => {
-    const ageRef = o.preparing_at ?? o.accepted_at ?? o.created_at;
-    const minutes = ageMin(ageRef);
-    const hot = minutes >= 8;
+  // Memoized ticket: the board polls every 5s, so without this every
+  // existing ticket re-rendered on each poll. Props are compared
+  // per-ticket; unchanged tickets skip re-render (2026-09 audit fix).
+  const TicketCard = memo(function TicketCard({
+    o, hot, minutes, busy, showEtaControls, onEta, onEtaSet, onAct,
+  }: {
+    o: KdsOrder; hot: boolean; minutes: number; busy: boolean; showEtaControls: boolean;
+    onEta: (id: string | null) => void; onEtaSet: (preset: number, id: string) => void;
+    onAct: (id: string, action: "accept" | "prepare" | "ready" | "set_eta", etaMinutes?: number) => void;
+  }) {
     return (
-      <Card key={o.id} className={`p-4 space-y-3 ${hot && o.status !== "ready" ? "border-destructive bg-destructive/5" : ""}`}>
+      <Card className={`p-4 space-y-3 ${hot && o.status !== "ready" ? "border-destructive bg-destructive/5" : ""}`}>
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <p className="font-display text-lg font-bold leading-tight">#{o.id.slice(0, 6).toUpperCase()}</p>
+            <p className="text-lg font-bold leading-tight">#{o.id.slice(0, 6).toUpperCase()}</p>
             <p className="text-xs text-muted-foreground">{o.customer_name}</p>
-            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${o.table_no ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+            <span className={`text-[11px] font-bold uppercase px-1.5 py-0.5 rounded ${o.table_no ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
               {o.table_no ? `Dine-in · T${o.table_no}` : "Takeaway"}
             </span>
           </div>
@@ -205,7 +216,7 @@ export default function KDSPage() {
             <Clock className="w-3 h-3" />
             <span className={hot ? "font-bold text-destructive" : "font-semibold"}>{minutes}m</span>
             {o.payment_status === "paid" && <span className="ml-2 text-xs bg-success/15 text-success px-2 py-1 rounded font-bold">PAID</span>}
-            {o.payment_status === "pending" && <span className="ml-2 text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">UNPAID</span>}
+            {o.payment_status === "pending" && <span className="ml-2 text-xs bg-warning/15 text-warning px-2 py-1 rounded font-bold">UNPAID</span>}
           </div>
         </div>
         <div className="space-y-1 pt-2 border-t border-border">
@@ -215,51 +226,70 @@ export default function KDSPage() {
             </div>
           ))}
         </div>
-        {o.notes && <p className="text-xs italic bg-muted/50 px-2 py-1.5 rounded">📝 {o.notes}</p>}
+        {o.notes && <p className="text-xs italic bg-muted/50 px-2 py-1.5 rounded">{o.notes}</p>}
         {o.wait_eta_minutes != null && (
           <p className="text-xs text-accent-foreground bg-accent-soft inline-flex items-center gap-1 px-2 py-1 rounded font-semibold">
             <Timer className="w-3 h-3" /> ETA {o.wait_eta_minutes}m
           </p>
         )}
 
-        {showEta === o.id ? (
+        {showEtaControls ? (
           <div className="flex gap-1.5 flex-wrap">
             {presets.map((p) => (
-              <Button key={p} size="sm" variant="outline" onClick={() => act(o.id, "set_eta", p)} disabled={busyId === o.id}>{p}m</Button>
+              <Button key={p} size="sm" variant="outline" onClick={() => onEtaSet(p, o.id)} disabled={busy}>{p}m</Button>
             ))}
-            <Button size="sm" variant="ghost" onClick={() => setShowEta(null)}>Cancel</Button>
+            <Button size="sm" variant="ghost" onClick={() => onEta(null)}>Cancel</Button>
           </div>
         ) : (
           <div className="flex gap-2 flex-wrap">
-            <Button size="sm" variant="outline" onClick={() => setShowEta(o.id)} disabled={busyId === o.id}><Timer className="w-3 h-3 mr-1" /> ETA</Button>
+            <Button size="sm" variant="outline" onClick={() => onEta(o.id)} disabled={busy}><Timer className="w-3 h-3 mr-1" /> ETA</Button>
             {o.status === "placed" && (
-              <Button size="sm" variant="hero" onClick={() => act(o.id, "accept")} disabled={busyId === o.id}>
-                {busyId === o.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><CheckCircle2 className="w-3 h-3 mr-1" /> Accept</>}
+              <Button size="sm" variant="hero" onClick={() => onAct(o.id, "accept")} disabled={busy}>
+                {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <><CheckCircle2 className="w-3 h-3 mr-1" /> Accept</>}
               </Button>
             )}
             {o.status === "accepted" && (
-              <Button size="sm" variant="hero" onClick={() => act(o.id, "prepare")} disabled={busyId === o.id}>
-                {busyId === o.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Flame className="w-3 h-3 mr-1" /> Start prep</>}
+              <Button size="sm" variant="hero" onClick={() => onAct(o.id, "prepare")} disabled={busy}>
+                {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Flame className="w-3 h-3 mr-1" /> Start prep</>}
               </Button>
             )}
             {o.status === "preparing" && (
-              <Button size="sm" variant="hero" onClick={() => act(o.id, "ready")} disabled={busyId === o.id}>
-                {busyId === o.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><CheckCircle2 className="w-3 h-3 mr-1" /> Ready for runner</>}
+              <Button size="sm" variant="hero" onClick={() => onAct(o.id, "ready")} disabled={busy}>
+                {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <><CheckCircle2 className="w-3 h-3 mr-1" /> Ready for runner</>}
               </Button>
             )}
           </div>
         )}
       </Card>
     );
+  });
+
+  const renderOrder = (o: KdsOrder) => {
+    const ageRef = o.preparing_at ?? o.accepted_at ?? o.created_at;
+    const minutes = ageMin(ageRef);
+    const hot = minutes >= 8;
+    return (
+      <TicketCard
+        key={o.id}
+        o={o}
+        hot={hot}
+        minutes={minutes}
+        busy={busyId === o.id}
+        showEtaControls={showEta === o.id}
+        onEta={setShowEta}
+        onEtaSet={(p, id) => act(id, "set_eta", p)}
+        onAct={act}
+      />
+    );
   };
 
   const Column = ({ title, list, icon: Icon, accent }: { title: string; list: KdsOrder[]; icon: typeof ChefHat; accent: string }) => (
     <div className="flex-1 min-w-[280px] flex flex-col">
       <div className="flex items-center justify-between mb-3 px-1">
-        <h2 className="font-display text-lg font-bold flex items-center gap-2">
+        <h2 className="text-lg font-bold flex items-center gap-2">
           <Icon className={`w-4 h-4 ${accent}`} /> {title}
         </h2>
-        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-muted">{list.length}</span>
+        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted">{list.length}</span>
       </div>
       <div className="space-y-3">
         {list.length === 0 ? (
@@ -276,7 +306,7 @@ export default function KDSPage() {
           <Logo />
           <div className="flex-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Kitchen Display</p>
-            <h1 className="font-display text-xl font-bold">{board?.cafe.name}</h1>
+            <h1 className="text-xl font-bold">{board?.cafe.name}</h1>
           </div>
           <span className="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground"><Tablet className="w-3 h-3" /> {board?.device.label ?? "Device"}</span>
           <Button variant="ghost" size="sm" onClick={() => invalidate()}><RefreshCw className="w-4 h-4" /></Button>
@@ -286,7 +316,7 @@ export default function KDSPage() {
       <main className="p-4">
         <div className="flex gap-4 overflow-x-auto pb-4">
           <Column title="New tickets" list={[...groups.placed, ...groups.accepted]} icon={ChefHat} accent="text-blue-500" />
-          <Column title="Cooking" list={groups.preparing} icon={Flame} accent="text-orange-500" />
+          <Column title="Cooking" list={groups.preparing} icon={Flame} accent="text-accent" />
           <Column title="Ready for runner" list={groups.ready} icon={CheckCircle2} accent="text-green-500" />
         </div>
       </main>

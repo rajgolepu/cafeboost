@@ -154,7 +154,7 @@ export default function CustomerMenu() {
         {items.length === 0 ? (
           <SurfaceCard className="p-10 text-center border-dashed">
             <UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-            <p className="font-display text-lg font-bold">No Menu Items Yet</p>
+            <p className="text-lg font-bold">No Menu Items Yet</p>
             <p className="text-xs text-muted-foreground mt-1">This cafe hasn't populated their digital menu.</p>
           </SurfaceCard>
         ) : (
@@ -181,21 +181,21 @@ export default function CustomerMenu() {
                     {/* Name + category + price (price moves up next to name) */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <p className="text-sm font-extrabold text-foreground truncate leading-tight">{item.name}</p>
+                        <p className="text-sm font-bold text-foreground truncate leading-tight">{item.name}</p>
                         {!item.available && (
-                          <span className="text-[8px] font-black uppercase tracking-wider bg-destructive/15 text-destructive border border-destructive/10 px-1.5 py-0.5 rounded-full shrink-0">
+                          <span className="text-[11px] font-bold uppercase tracking-wider bg-destructive/15 text-destructive border border-destructive/10 px-1.5 py-0.5 rounded-full shrink-0">
                             Sold Out
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5 truncate">
+                      <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mt-0.5 truncate">
                         {item.category}{item.description ? ` · ${item.description}` : ""}
                       </p>
                     </div>
 
                     {/* Price + Add button — tight group, right-aligned */}
                     <div className="flex flex-col items-end gap-1 shrink-0 pl-2">
-                      <span className="font-mono-numbers text-sm font-black text-foreground">
+                      <span className="font-mono-numbers text-sm font-bold text-foreground">
                         {currencySymbol(cafe?.currency)}{Number(item.price).toFixed(0)}
                       </span>
 
@@ -209,7 +209,7 @@ export default function CustomerMenu() {
                           >
                             −
                           </button>
-                          <span className="text-xs font-extrabold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
+                          <span className="text-xs font-bold px-1 min-w-[16px] text-center font-mono-numbers">{inCart.qty}</span>
                           <button
                             type="button"
                             aria-label="Increase"
@@ -226,7 +226,7 @@ export default function CustomerMenu() {
                           variant="outline"
                           onClick={() => handleAdd(item)}
                           disabled={!item.available}
-                          className="h-8 px-3 text-[10px] font-black rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
+                          className="h-8 px-3 text-[11px] font-bold rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"
                         >
                           Add
                         </Button>

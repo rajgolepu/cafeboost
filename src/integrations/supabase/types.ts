@@ -261,28 +261,31 @@ export type Database = {
       cafe_invoice_sequences: {
         Row: {
           cafe_id: string
+          fy: string
           last_seq: number
         }
         Insert: {
           cafe_id: string
+          fy: string
           last_seq?: number
         }
         Update: {
           cafe_id?: string
+          fy?: string
           last_seq?: number
         }
         Relationships: [
           {
             foreignKeyName: "cafe_invoice_sequences_cafe_id_fkey"
             columns: ["cafe_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "cafes"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cafe_invoice_sequences_cafe_id_fkey"
             columns: ["cafe_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "cafes_safe"
             referencedColumns: ["id"]
           },
@@ -987,6 +990,7 @@ export type Database = {
           cafe_id: string
           created_at: string
           device_token: string
+          expires_at: string | null
           id: string
           label: string | null
           last_seen_at: string | null
@@ -997,6 +1001,7 @@ export type Database = {
           cafe_id: string
           created_at?: string
           device_token: string
+          expires_at?: string | null
           id?: string
           label?: string | null
           last_seen_at?: string | null
@@ -1007,6 +1012,7 @@ export type Database = {
           cafe_id?: string
           created_at?: string
           device_token?: string
+          expires_at?: string | null
           id?: string
           label?: string | null
           last_seen_at?: string | null
@@ -2543,6 +2549,17 @@ export type Database = {
           },
         ]
       }
+      platform_stats_cache: {
+        Row: {
+          completedOrders: number | null
+          distinctCities: number | null
+          liveCafes: number | null
+          menuItems: number | null
+          totalOrders: number | null
+          totalUsers: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       _get_push_auth: { Args: never; Returns: string }
@@ -2884,6 +2901,10 @@ export type Database = {
         Args: { _cafe_id: string; _date: string; _time: string }
         Returns: Json
       }
+      claim_refund_amount: {
+        Args: { _amount?: number; _order_id: string }
+        Returns: Json
+      }
       clock_in: { Args: never; Returns: Json }
       clock_out: { Args: { _notes?: string }; Returns: Json }
       close_cash_drawer: {
@@ -2965,6 +2986,15 @@ export type Database = {
       }
       end_break: { Args: never; Returns: Json }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
+      generate_staff_invite: {
+        Args: {
+          _cafe_id: string
+          _label?: string
+          _max_uses?: number
+          _role?: string
+        }
+        Returns: Json
+      }
       get_available_slots_for_cafe: {
         Args: { _booking_date: string; _cafe_id: string; _persons: number }
         Returns: {
@@ -3071,27 +3101,16 @@ export type Database = {
           trial_started_at: string
         }[]
       }
-      get_order_timer_status:
-        | {
-            Args: { _order_id: string }
-            Returns: {
-              elapsed_seconds: number
-              expected_seconds: number
-              is_paused: boolean
-              is_running: boolean
-              should_alert: boolean
-            }[]
-          }
-        | {
-            Args: { _cafe_id: string; _order_id: string }
-            Returns: {
-              elapsed_seconds: number
-              expected_seconds: number
-              is_paused: boolean
-              is_running: boolean
-              should_alert: boolean
-            }[]
-          }
+      get_order_timer_status: {
+        Args: { _cafe_id: string; _order_id: string }
+        Returns: {
+          elapsed_seconds: number
+          expected_seconds: number
+          is_paused: boolean
+          is_running: boolean
+          should_alert: boolean
+        }[]
+      }
       get_owner_analytics: {
         Args: { _cafe_id: string; _end: string; _start: string }
         Returns: Json
@@ -3316,6 +3335,7 @@ export type Database = {
           trial_ends_at: string
         }[]
       }
+      list_kds_devices: { Args: { _cafe_id: string }; Returns: Json }
       log_security_event: {
         Args: {
           p_details?: Json
@@ -3435,7 +3455,12 @@ export type Database = {
       }
       redeem_reward: { Args: { _reward_id: string }; Returns: Json }
       refresh_cafe_analytics: { Args: never; Returns: undefined }
+      release_refund_claim: {
+        Args: { _amount: number; _order_id: string }
+        Returns: undefined
+      }
       resume_order_timer: { Args: { _order_id: string }; Returns: undefined }
+      revoke_kds_device: { Args: { _device_id: string }; Returns: Json }
       role_on_shift_count: {
         Args: {
           _cafe_id: string
@@ -3461,6 +3486,7 @@ export type Database = {
         Args: { _expected_minutes?: number; _order_id: string }
         Returns: undefined
       }
+      sweep_subscription_lifecycle: { Args: never; Returns: number }
       update_table_status: {
         Args: {
           _booking_id?: string
@@ -3497,6 +3523,7 @@ export type Database = {
         | "reward_redeemed"
         | "order_update"
         | "info"
+        | "billing"
       order_priority: "low" | "normal" | "high" | "vip"
       order_source: "qr" | "app" | "walk_in" | "table"
       order_status:
@@ -3682,6 +3709,7 @@ export const Constants = {
         "reward_redeemed",
         "order_update",
         "info",
+        "billing",
       ],
       order_priority: ["low", "normal", "high", "vip"],
       order_source: ["qr", "app", "walk_in", "table"],

@@ -226,17 +226,32 @@ export default function OwnerAuth() {
     <div className="min-h-screen grid lg:grid-cols-2 bg-background">
       <div className="hidden lg:flex flex-col justify-between p-12 bg-gradient-primary text-primary-foreground relative overflow-hidden">
         <Logo variant="light" />
-        <div className="relative z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-xs font-semibold mb-4">
-            <Store className="w-3.5 h-3.5" /> For Cafe Owners
+        <div className="relative z-10 max-w-md">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-medium mb-6">
+            <Store className="w-3.5 h-3.5" /> For cafe owners
           </div>
-          <h2 className="font-display text-4xl font-bold leading-tight">
-            "Our regulars feel seen, and our weekday sales are up 32%."
+          <h2 className="text-3xl font-bold leading-snug tracking-tight">
+            Run your cafe on one platform.
           </h2>
-          <p className="mt-6 text-primary-foreground/80">— Sofia Alvarez, Aurora Coffee</p>
+          <ul className="mt-8 space-y-4">
+            {[
+              "QR ordering, bookings, and loyalty in one dashboard",
+              "Kitchen display and staff tools included",
+              "GST invoices and payment reconciliation out of the box",
+            ].map((line) => (
+              <li key={line} className="flex items-start gap-3 text-sm text-primary-foreground/80">
+                <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-sidebar-primary shrink-0" />
+                {line}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-10 pt-6 border-t border-white/10 text-sm text-primary-foreground/60">
+            "Our regulars feel seen, and our weekday sales are up 32%."
+            <span className="block mt-1 text-primary-foreground/40">— Sofia Alvarez, Aurora Coffee</span>
+          </div>
         </div>
-        <div className="text-sm text-primary-foreground/60">© 2026 CafeBoost</div>
-        <div className="absolute -right-32 -bottom-32 w-96 h-96 rounded-full bg-accent/20 blur-3xl" />
+        <div className="text-sm text-primary-foreground/50">© 2026 CafeBoost</div>
+        <div className="absolute -right-32 -bottom-32 w-96 h-96 rounded-full bg-accent/15 blur-3xl" />
       </div>
 
       <div className="flex flex-col p-6 sm:p-12">
@@ -251,7 +266,7 @@ export default function OwnerAuth() {
           <Card className="w-full max-w-md p-8 shadow-soft">
             {mode === "forgot" ? (
               <>
-                <h1 className="font-display text-3xl font-bold">Reset password</h1>
+                <h1 className="text-2xl font-bold tracking-tight">Reset password</h1>
                 <p className="mt-2 text-muted-foreground text-sm">We'll email you a reset link.</p>
                 {forgotSent ? (
                   <div className="mt-6 text-center">
@@ -281,10 +296,10 @@ export default function OwnerAuth() {
               </>
             ) : mode === "signup" ? (
               <>
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-soft text-accent-foreground text-xs font-semibold mb-3">
-                  <Store className="w-3 h-3" /> Owner Portal
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-soft text-accent text-xs font-medium mb-3">
+                  <Store className="w-3 h-3" /> Owner portal
                 </div>
-                <h1 className="font-display text-3xl font-bold">
+                <h1 className="text-2xl font-bold tracking-tight">
                   {signupStep === 1 ? "Start your free trial" : "Set up your cafe"}
                 </h1>
                 <p className="mt-2 text-muted-foreground text-sm">
@@ -373,10 +388,10 @@ export default function OwnerAuth() {
               </>
             ) : (
               <>
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-soft text-accent-foreground text-xs font-semibold mb-3">
-                  <Store className="w-3 h-3" /> Owner Portal
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-soft text-accent text-xs font-medium mb-3">
+                  <Store className="w-3 h-3" /> Owner portal
                 </div>
-                <h1 className="font-display text-3xl font-bold">Sign in to your cafe</h1>
+                <h1 className="text-2xl font-bold tracking-tight">Sign in to your cafe</h1>
                 <p className="mt-2 text-muted-foreground text-sm">Manage bookings, orders, loyalty & menu.</p>
 
                 <form onSubmit={onSubmit} className="mt-6 space-y-4">

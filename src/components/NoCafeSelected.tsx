@@ -44,7 +44,7 @@ export function NoCafeSelected({ message = "Pick a cafe to start ordering, booki
           <Coffee className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight">Find your cafe ☕</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Find your cafe ☕</h1>
           <p className="text-sm text-muted-foreground font-medium mt-0.5">{message}</p>
         </div>
       </div>

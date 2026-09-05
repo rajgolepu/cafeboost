@@ -1,89 +1,91 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* CafeBoost design system — warm, editorial, café-inspired.
-   All colors MUST be HSL. Tokens map to tailwind config below. */
+/* CafeBoost design system — production SaaS.
+   One type family (Inter), a warm neutral scale, a single restrained
+   brand accent, flat surfaces with 1px borders and subtle shadows.
+   All colors MUST be HSL. Tokens map to the tailwind config below. */
 
 @layer base {
   :root {
-    /* Modern warm-neutral palette with vibrant orange accent */
-    --background: 0 0% 99%;
-    --foreground: 220 14% 10%;
+    /* Warm neutral scale with a refined burnt-orange brand accent */
+    --background: 30 12% 98%;
+    --foreground: 24 9% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 14% 10%;
+    --card-foreground: 24 9% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 14% 10%;
+    --popover-foreground: 24 9% 12%;
 
-    --primary: 220 14% 10%;
-    --primary-foreground: 0 0% 99%;
-    --primary-glow: 220 10% 24%;
+    --primary: 24 9% 12%;
+    --primary-foreground: 30 20% 98%;
+    --primary-glow: 24 9% 24%;
 
-    --secondary: 220 8% 96%;
-    --secondary-foreground: 220 14% 10%;
+    --secondary: 30 10% 94%;
+    --secondary-foreground: 24 9% 12%;
 
-    --muted: 220 8% 95%;
-    --muted-foreground: 220 8% 46%;
+    --muted: 30 10% 94%;
+    --muted-foreground: 24 5% 42%;
 
-    --accent: 24 95% 53%;
+    --accent: 16 82% 46%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 24 90% 95%;
+    --accent-soft: 18 60% 95%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 68% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 56% 40%;
+    --success: 152 55% 34%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 36 88% 46%;
     --warning-foreground: 0 0% 100%;
 
-    --border: 220 8% 92%;
-    --input: 220 8% 92%;
-    --ring: 24 95% 53%;
+    --border: 26 9% 88%;
+    --input: 26 9% 88%;
+    --ring: 16 82% 46%;
 
-    --radius: 0.75rem;
+    --radius: 0.625rem;
 
-    --sidebar-background: 220 14% 10%;
-    --sidebar-foreground: 220 8% 92%;
-    --sidebar-primary: 24 95% 53%;
+    --sidebar-background: 24 10% 10%;
+    --sidebar-foreground: 26 8% 88%;
+    --sidebar-primary: 18 84% 58%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 10% 18%;
-    --sidebar-accent-foreground: 220 8% 92%;
-    --sidebar-border: 220 10% 20%;
-    --sidebar-ring: 24 95% 53%;
+    --sidebar-accent: 24 8% 16%;
+    --sidebar-accent-foreground: 26 8% 92%;
+    --sidebar-border: 24 8% 18%;
+    --sidebar-ring: 18 84% 58%;
   }
 
   .dark {
-    /* Warm, bistro-inspired premium dark charcoal palette */
-    --background: 30 8% 7%;
-    --foreground: 30 5% 90%;
-    --card: 30 7% 10%;
-    --card-foreground: 30 5% 90%;
-    --popover: 30 7% 10%;
-    --popover-foreground: 30 5% 90%;
-    --primary: 24 95% 53%;
+    /* Warm charcoal dark palette */
+    --background: 24 7% 8%;
+    --foreground: 26 8% 92%;
+    --card: 24 7% 11%;
+    --card-foreground: 26 8% 92%;
+    --popover: 24 7% 11%;
+    --popover-foreground: 26 8% 92%;
+    --primary: 18 84% 56%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 30 6% 14%;
-    --secondary-foreground: 30 5% 90%;
-    --muted: 30 6% 13%;
-    --muted-foreground: 30 4% 56%;
-    --accent: 24 95% 53%;
+    --secondary: 24 6% 14%;
+    --secondary-foreground: 26 8% 92%;
+    --muted: 24 6% 13%;
+    --muted-foreground: 26 5% 58%;
+    --accent: 18 84% 56%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 24 40% 15%;
-    --destructive: 0 62% 50%;
+    --accent-soft: 16 40% 16%;
+    --destructive: 0 60% 52%;
     --destructive-foreground: 0 0% 100%;
-    --success: 152 46% 44%;
+    --success: 152 50% 42%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 80% 50%;
+    --warning: 38 85% 52%;
     --warning-foreground: 0 0% 100%;
-    --border: 30 6% 15%;
-    --input: 30 6% 15%;
-    --ring: 24 95% 53%;
+    --border: 24 6% 16%;
+    --input: 24 6% 16%;
+    --ring: 18 84% 56%;
   }
 }
 
@@ -92,18 +94,26 @@
   html { scroll-behavior: smooth; }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'cv11', 'ss01';
   }
+  /* One family, one voice — headings differ by weight & size, not typeface */
   h1, h2, h3, h4 {
-    font-family: 'Fraunces', Georgia, serif;
-    letter-spacing: -0.025em;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: hsl(var(--accent-soft));
+    color: hsl(var(--accent));
   }
 }
 
 @layer utilities {
-  .font-display { font-family: 'Fraunces', Georgia, serif; }
-  .font-mono-numbers { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; letter-spacing: -0.03em; }
+  .font-display { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0.02em; }
+  .font-mono-numbers { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
   /* Spatial Elevation System */
   .bg-layer { z-index: 0; }
@@ -111,73 +121,67 @@
   .overlay-layer { z-index: 10; }
   .transient-layer { z-index: 50; }
 
-  /* Grid Patterns */
+  /* Grid Patterns — used sparingly for section backgrounds */
   .bg-grid-warm {
     background-size: 24px 24px;
-    background-image: 
-      linear-gradient(to right, hsl(var(--border) / 0.3) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--border) / 0.3) 1px, transparent 1px);
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.35) 1px, transparent 1px);
   }
-  
+
   .bg-dot-pattern {
     background-size: 16px 16px;
     background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
   }
 
-  .bg-gradient-hero {
-    background: linear-gradient(135deg, hsl(0 0% 99%) 0%, hsl(24 40% 97%) 100%);
-  }
-  .dark .bg-gradient-hero {
-    background: linear-gradient(135deg, hsl(30 8% 7%) 0%, hsl(30 7% 9%) 100%);
-  }
+  /* Flat, quiet surfaces — gradients only where the brand panel needs depth */
+  .bg-gradient-hero { background: hsl(var(--background)); }
+  .dark .bg-gradient-hero { background: hsl(var(--background)); }
   .bg-gradient-primary {
-    background: linear-gradient(135deg, hsl(30 8% 7%) 0%, hsl(30 7% 12%) 100%);
+    background: linear-gradient(180deg, hsl(var(--primary)) 0%, hsl(24 10% 16%) 100%);
   }
-  .bg-gradient-accent {
-    background: linear-gradient(135deg, hsl(24 95% 53%) 0%, hsl(16 90% 48%) 100%);
-  }
-  .bg-gradient-card {
-    background: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(24 20% 98%) 100%);
-  }
-  .dark .bg-gradient-card {
-    background: linear-gradient(180deg, hsl(30 7% 10%) 0%, hsl(30 8% 8%) 100%);
-  }
-  
-  .shadow-elegant { 
-    box-shadow: 0 12px 30px -10px hsl(30 8% 5% / 0.08), 0 4px 12px -2px hsl(30 8% 5% / 0.04); 
-  }
-  .dark .shadow-elegant {
-    box-shadow: 0 16px 36px -12px hsl(0 0% 0% / 0.4), 0 4px 12px -2px hsl(0 0% 0% / 0.2);
-  }
-  
-  .shadow-soft { 
-    box-shadow: 0 2px 8px -2px hsl(30 8% 5% / 0.04), 0 1px 2px hsl(30 8% 5% / 0.02); 
+  .bg-gradient-accent { background: hsl(var(--accent)); }
+  .bg-gradient-card { background: hsl(var(--card)); }
+  .dark .bg-gradient-card { background: hsl(var(--card)); }
+
+  /* Elevation: two quiet tiers + a focus ring. No glows. */
+  .shadow-soft {
+    box-shadow: 0 1px 2px 0 hsl(24 9% 12% / 0.05);
   }
   .dark .shadow-soft {
-    box-shadow: 0 4px 12px -4px hsl(0 0% 0% / 0.3), 0 1px 3px hsl(0 0% 0% / 0.15);
+    box-shadow: 0 1px 3px 0 hsl(0 0% 0% / 0.3);
   }
 
-  .shadow-glow { box-shadow: 0 8px 32px -4px hsl(24 95% 53% / 0.25); }
+  .shadow-elegant {
+    box-shadow: 0 4px 16px -4px hsl(24 9% 12% / 0.08), 0 1px 2px 0 hsl(24 9% 12% / 0.04);
+  }
+  .dark .shadow-elegant {
+    box-shadow: 0 8px 24px -6px hsl(0 0% 0% / 0.45), 0 2px 6px -2px hsl(0 0% 0% / 0.3);
+  }
 
-  /* Selective Glassmorphism to preserve layout performance */
+  .shadow-glow {
+    box-shadow: 0 0 0 1px hsl(var(--accent) / 0.28), 0 1px 4px 0 hsl(var(--accent) / 0.12);
+  }
+
+  /* Frosted surfaces — header/dock only */
   .glass {
-    background: hsl(0 0% 100% / 0.75);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: hsl(0 0% 100% / 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
   .dark .glass {
-    background: hsl(30 7% 10% / 0.75);
+    background: hsl(24 7% 10% / 0.82);
   }
 
-  /* Motion Curves (Benchmarked against Linear) */
+  /* Motion curves — quick, quiet, no bounce */
   .transition-spring {
-    transition: all 180ms cubic-bezier(0.175, 0.885, 0.32, 1.1);
+    transition: all 180ms cubic-bezier(0.2, 0, 0, 1);
   }
   .transition-swift {
-    transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: all 140ms cubic-bezier(0.2, 0, 0, 1);
   }
   .transition-smooth {
-    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
   }
 }
 
@@ -262,19 +266,18 @@
   .float-card-1, .float-card-2 { animation: none !important; }
 }
 
-/* ── LAG-FIX: CSS-only floating card animations (replaces framer-motion
-   infinite loops that were causing scroll lag). GPU-accelerated. */
+/* ── CSS-only floating card animations (GPU-accelerated) ── */
 @keyframes float-card-1 {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
   50%      { transform: translate3d(0, -6px, 0) rotate(-1deg); }
 }
 @keyframes float-card-2 {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(2deg); }
   50%      { transform: translate3d(0, 4px, 0) rotate(1deg); }
 }
 @keyframes float-icon-pulse {
   0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.08); }
+  50%      { transform: scale(1.06); }
 }
 @keyframes scroll-bounce-anim {
   0%, 100% { transform: translate3d(-50%, 0, 0); }
@@ -290,6 +293,15 @@
   will-change: transform;
   transform: translate3d(0, 0, 0);
 }
+.float-card-1:hover,
+.float-card-2:hover {
+  animation-play-state: paused;
+}
+.float-card-1:hover > *,
+.float-card-2:hover > * {
+  transform: translateY(-2px) scale(1.01);
+  border-color: hsl(var(--accent) / 0.4);
+}
 .float-icon-pulse {
   animation: float-icon-pulse 2s ease-in-out infinite;
   will-change: transform;
@@ -303,9 +315,7 @@
   .scroll-bounce { animation: none !important; }
 }
 
-/* ── LAG FIX: GPU-friendly marquee fade (replaces expensive mask-image) ──
-   Pseudo-element gradient overlay is composited on the GPU and is
-   ~10x cheaper than CSS mask-image, especially on mobile. */
+/* ── GPU-friendly marquee fade (pseudo-element gradient overlay) ── */
 .marquee-fade {
   position: relative;
 }
@@ -328,15 +338,11 @@
   background: linear-gradient(to left, hsl(var(--muted) / 0.95), transparent);
 }
 
-/* ── LAG FIX (mobile): reduce heavy filters on low-power devices ──
-   The iPhone hero glow `blur-3xl` is expensive. On mobile it stays
-   static (no animation) and uses a smaller blur. The floating cards
-   drop the heavy `backdrop-blur-2xl` on mobile for a flat translucent
-   surface — keeps the iOS feel without GPU thrash. */
+/* ── Mobile: trim expensive filters on low-power devices ── */
 @media (max-width: 768px) {
   .hero-iphone-glow {
     filter: blur(24px) !important;
-    opacity: 0.15 !important;
+    opacity: 0.12 !important;
   }
   .float-card-1, .float-card-2 {
     backdrop-filter: none !important;

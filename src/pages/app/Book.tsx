@@ -424,7 +424,7 @@ export default function CustomerBook() {
           <div className="w-16 h-16 rounded-full bg-success/15 grid place-items-center mx-auto mb-4">
             <CalendarCheck className="w-9 h-9 text-success" />
           </div>
-          <p className="font-display text-2xl font-bold">You're all set ☕</p>
+          <p className="text-2xl font-bold">You're all set ☕</p>
           <p className="text-sm text-muted-foreground mt-2">
             {date} at {time} · {persons} {persons === 1 ? "person" : "people"}
             {done.tableNo ? ` · Table ${done.tableNo}` : ""}
@@ -432,9 +432,9 @@ export default function CustomerBook() {
           </p>
 
           <div className="mt-5 mx-auto max-w-xs rounded-2xl border-2 border-dashed border-accent/40 bg-accent/5 p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Show this code on arrival</p>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Show this code on arrival</p>
             <div className="flex items-center justify-center gap-2 mt-1.5">
-              <p className="font-display text-3xl font-bold tracking-widest text-accent">{done.code}</p>
+              <p className="text-3xl font-bold tracking-widest text-accent">{done.code}</p>
               <button type="button" onClick={() => { void navigator.clipboard.writeText(done.code).then(() => { setCodeCopied(true); setTimeout(() => setCodeCopied(false), 1500); }); }}
                 className="w-8 h-8 grid place-items-center rounded-md hover:bg-accent/10 text-muted-foreground" aria-label="Copy code">
                 {codeCopied ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
@@ -486,13 +486,13 @@ export default function CustomerBook() {
           <div className="w-16 h-16 rounded-full bg-accent/15 grid place-items-center mx-auto mb-4">
             <Clock className="w-9 h-9 text-accent" />
           </div>
-          <p className="font-display text-2xl font-bold">You're #{waitlist.pos} in line</p>
+          <p className="text-2xl font-bold">You're #{waitlist.pos} in line</p>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
             We'll text you within ~{waitlist.estimated} min if a table opens up at {time} on {date}. No need to wait around.
           </p>
           <div className="mt-5 mx-auto max-w-xs rounded-2xl border border-border bg-muted/30 p-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Waitlist code</p>
-            <p className="font-display text-2xl font-bold tracking-widest mt-1">{waitlist.bookingId.slice(-6).toUpperCase()}</p>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Waitlist code</p>
+            <p className="text-2xl font-bold tracking-widest mt-1">{waitlist.bookingId.slice(-6).toUpperCase()}</p>
           </div>
           <div className="flex gap-2 justify-center mt-6">
             <Button variant="outline" onClick={async () => {
@@ -618,13 +618,13 @@ export default function CustomerBook() {
                                   : "bg-muted text-muted-foreground hover:bg-muted/80"
                               }`}>
                               <span className="font-bold">{s.time_slot}</span>
-                              <div className="flex items-center gap-1 mt-0.5 text-[9px] font-medium">
-                                {s.is_popular && !full && <Star className={`w-2.5 h-2.5 ${isSel ? "fill-current" : "text-amber-500 fill-current"}`} />}
+                              <div className="flex items-center gap-1 mt-0.5 text-[11px] font-medium">
+                                {s.is_popular && !full && <Star className={`w-2.5 h-2.5 ${isSel ? "fill-current" : "text-warning fill-current"}`} />}
                                 {s.is_quiet_hour && !full && <VolumeX className={`w-2.5 h-2.5 ${isSel ? "" : "text-blue-500"}`} />}
                                 {scarce && !isSel && <span className="text-rose-500">·{s.available_tables} left</span>}
                               </div>
                               {s.is_popular && !full && (
-                                <span className={`absolute -top-1.5 -right-1 text-[8px] font-bold px-1 rounded-full ${isSel ? "bg-white text-accent" : "bg-amber-500 text-white"}`}>
+                                <span className={`absolute -top-1.5 -right-1 text-[11px] font-bold px-1 rounded-full ${isSel ? "bg-white text-accent" : "bg-amber-500 text-white"}`}>
                                   HOT
                                 </span>
                               )}
@@ -639,7 +639,7 @@ export default function CustomerBook() {
             )}
             {selectedSlot && (
               <p className="text-xs text-muted-foreground mt-2">
-                {selectedSlot.is_popular && <span className="text-amber-600 font-medium">🔥 Popular time · </span>}
+                {selectedSlot.is_popular && <span className="text-warning font-medium">🔥 Popular time · </span>}
                 {selectedSlot.is_quiet_hour && <span className="text-blue-600 font-medium">🤫 Quiet hour · </span>}
                 {selectedSlot.available_tables} of {selectedSlot.total_tables} tables free
                 {selectedSlot.remaining_seats ? ` · ${selectedSlot.remaining_seats} seats total` : ""}
@@ -693,13 +693,13 @@ export default function CustomerBook() {
                               : "border-border bg-card hover:border-accent/40 hover:bg-accent/5"
                           }`}>
                           {isBestFit && !isSel && (
-                            <span className="absolute -top-1.5 -right-1.5 text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-success text-white inline-flex items-center gap-0.5">
+                            <span className="absolute -top-1.5 -right-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-success text-white inline-flex items-center gap-0.5">
                               <Sparkles className="w-2 h-2" /> BEST FIT
                             </span>
                           )}
                           <div className="flex items-center justify-between">
                             <p className="font-bold text-sm">Table {t.table_number}</p>
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{t.seats} seats</span>
+                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{t.seats} seats</span>
                           </div>
                           {(t.table_name || t.location_description) && (
                             <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
@@ -709,7 +709,7 @@ export default function CustomerBook() {
                           {tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {tags.slice(0, 2).map(tag => (
-                                <span key={tag} className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-accent/10 text-accent">{tag}</span>
+                                <span key={tag} className="text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-accent/10 text-accent">{tag}</span>
                               ))}
                             </div>
                           )}
@@ -794,7 +794,7 @@ export default function CustomerBook() {
           )}
           {slotFull && time && !cafeClosedToday && (
             <div className="space-y-2">
-              <div className="flex items-start gap-2 text-sm text-amber-700 bg-amber-500/10 rounded-lg px-3 py-2">
+              <div className="flex items-start gap-2 text-sm text-warning bg-warning/10 rounded-lg px-3 py-2">
                 <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>This slot is fully booked. Pick another time, or join the waitlist.</span>
               </div>

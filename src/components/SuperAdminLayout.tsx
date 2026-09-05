@@ -18,13 +18,28 @@ import { ThemeToggle } from "./ThemeToggle";
  *
  * No public signup flow. Intentional.
  */
-const nav = [
-  { to: "/admin",                label: "Dashboard",     icon: LayoutDashboard, end: true },
-  { to: "/admin/cafes",          label: "Cafes",         icon: Building2 },
-  { to: "/admin/subscriptions",  label: "Subscriptions", icon: CreditCard },
-  { to: "/admin/plans",          label: "Plans",         icon: Package },
-  { to: "/admin/billing",        label: "Billing events", icon: Receipt },
-  { to: "/admin/settings",       label: "Platform",      icon: Settings },
+const navGroups: { label: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean }[] }[] = [
+  {
+    label: "Platform",
+    items: [
+      { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/admin/cafes", label: "Cafes", icon: Building2 },
+    ],
+  },
+  {
+    label: "Revenue",
+    items: [
+      { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
+      { to: "/admin/plans", label: "Plans", icon: Package },
+      { to: "/admin/billing", label: "Billing events", icon: Receipt },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { to: "/admin/settings", label: "Platform", icon: Settings },
+    ],
+  },
 ];
 
 export function SuperAdminLayout({
@@ -47,42 +62,51 @@ export function SuperAdminLayout({
           open ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
-        <div className="h-16 px-6 flex items-center justify-between border-b border-sidebar-border">
+        <div className="h-16 px-6 flex items-center justify-between border-b border-sidebar-border/60">
           <Link to="/admin" onClick={() => setOpen(false)}><Logo variant="light" /></Link>
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full">
             <Shield className="w-3 h-3" /> Admin
           </span>
         </div>
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {nav.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-smooth ${
-                  isActive
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-soft"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                }`
-              }
-            >
-              <Icon className="w-5 h-5" />
-              {label}
-            </NavLink>
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <div className="px-3 pb-2 text-[11px] font-semibold text-sidebar-foreground/40 uppercase tracking-wider">
+                {group.label}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-smooth ${
+                        isActive
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                      }`
+                    }
+                  >
+                    <Icon className="w-4 h-4 opacity-90" />
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="p-4 border-t border-sidebar-border">
-          <div className="flex items-center gap-3 px-2 py-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-accent flex items-center justify-center font-semibold text-accent-foreground">
+        <div className="p-3 border-t border-sidebar-border/60">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <div className="w-9 h-9 rounded-lg bg-sidebar-accent flex items-center justify-center font-semibold text-sidebar-primary text-xs shrink-0">
               {initials}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate">{name}</p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">Super admin</p>
+              <p className="text-[13px] font-medium text-sidebar-foreground truncate leading-tight">{name}</p>
+              <p className="text-[11px] text-sidebar-foreground/50 truncate leading-tight mt-0.5">Platform admin</p>
             </div>
-            <button onClick={onLogout} className="p-2 rounded-lg hover:bg-sidebar-accent transition-smooth" aria-label="Sign out">
+            <button onClick={onLogout} className="p-1.5 rounded-md text-sidebar-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-smooth" aria-label="Sign out">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
@@ -91,24 +115,29 @@ export function SuperAdminLayout({
 
       {open && <div className="fixed inset-0 bg-black/40 z-30 lg:hidden" onClick={() => setOpen(false)} />}
 
-      <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border">
-          <div className="flex items-center gap-4 px-4 sm:px-8 py-4">
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 bg-background/85 backdrop-blur-md border-b border-border/70">
+          <div className="flex items-center gap-4 px-4 sm:px-8 py-3.5">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(!open)}>
               {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                <Shield className="w-3.5 h-3.5" /> CafeBoost Platform
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <Shield className="w-3 h-3" /> CafeBoost Platform
+                <span className="text-muted-foreground/40">/</span>
+                <span className="truncate">{title}</span>
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">{title}</h1>
-              {subtitle && <p className="text-sm text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
+              {subtitle ? (
+                <p className="text-sm text-muted-foreground mt-0.5 truncate">{subtitle}</p>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-0.5 truncate hidden sm:block">Platform operations console</p>
+              )}
             </div>
             <ThemeToggle />
             {action}
           </div>
         </header>
-        <main className="p-4 sm:p-8 max-w-7xl">
+        <main className="p-4 sm:p-8 max-w-7xl w-full mx-auto flex-1">
           <div key={location.pathname} className="animate-page-enter">
             {children}
           </div>

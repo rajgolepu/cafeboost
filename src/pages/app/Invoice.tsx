@@ -50,7 +50,7 @@ export default function CustomerInvoice() {
       <div className="min-h-screen grid place-items-center text-center px-4">
         <div>
           <Clock className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Invoice not available yet</p>
+          <p className="text-xl font-bold">Invoice not available yet</p>
           <p className="text-sm text-muted-foreground mt-2">
             Your invoice will be available here once payment is confirmed.
           </p>
@@ -85,7 +85,7 @@ export default function CustomerInvoice() {
         <Card className="p-8 print:shadow-none print:border-0">
           <header className="flex items-start justify-between gap-4 pb-6 border-b border-border">
             <div>
-              <h1 className="font-display text-2xl font-bold">{cafe?.name ?? "Cafe"}</h1>
+              <h1 className="text-2xl font-bold">{cafe?.name ?? "Cafe"}</h1>
               {cafe?.address && <p className="text-xs text-muted-foreground mt-1">{cafe.address}{cafe.city ? `, ${cafe.city}` : ""}</p>}
               {cafe?.phone && <p className="text-xs text-muted-foreground">📞 {cafe.phone}</p>}
               {cafe?.gstin && <p className="text-xs text-muted-foreground">GSTIN: {cafe.gstin}</p>}

@@ -165,10 +165,10 @@ export default function OwnerMenu() {
         </div>
       </Card>
       {filteredItems.length === 0 ? (
-        <Card className="p-10 text-center"><UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">{search.trim() ? "No matching items" : "No menu items"}</p></Card>
+        <Card className="p-10 text-center"><UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="text-xl font-bold">{search.trim() ? "No matching items" : "No menu items"}</p></Card>
       ) : cats.map(cat => (
         <div key={cat} className="mb-6">
-          <h3 className="font-display text-lg font-bold mb-3">{cat}</h3>
+          <h3 className="text-lg font-bold mb-3">{cat}</h3>
           <div className="space-y-2">{filteredItems.filter(i => i.category === cat).map(i => (
             <Card key={i.id} className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium text-sm truncate">{i.name}</p>{i.description && <p className="text-xs text-muted-foreground truncate">{i.description}</p>}</div>

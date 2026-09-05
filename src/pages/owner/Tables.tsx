@@ -33,8 +33,8 @@ const STATUS_LABEL: Record<TableStatus, string> = {
 const STATUS_STYLE: Record<TableStatus, string> = {
   available: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   occupied: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
-  reserved: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
-  cleaning: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30",
+  reserved: "bg-amber-500/15 text-warning dark:text-amber-300 border-amber-500/30",
+  cleaning: "bg-accent/10 text-accent border-accent/20",
   out_of_service: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30",
 };
 
@@ -166,7 +166,7 @@ export default function OwnerTables() {
         {(Object.keys(STATUS_LABEL) as TableStatus[]).map((k) => (
           <Card key={k} className={`p-3 border ${STATUS_STYLE[k]}`}>
             <p className="text-[11px] uppercase tracking-wide font-semibold opacity-80">{STATUS_LABEL[k]}</p>
-            <p className="text-2xl font-bold font-display tabular-nums">{summary[k]}</p>
+            <p className="text-2xl font-bold tabular-nums">{summary[k]}</p>
           </Card>
         ))}
       </div>
@@ -174,7 +174,7 @@ export default function OwnerTables() {
       {tables.length === 0 ? (
         <Card className="p-12 text-center">
           <Utensils className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No tables yet</p>
+          <p className="text-xl font-bold">No tables yet</p>
           <p className="text-sm text-muted-foreground mt-1">Add your first table so customers can start booking.</p>
           <Button className="mt-4" onClick={() => setCreating(true)}>
             <Plus className="w-4 h-4 mr-1.5" /> Add table
@@ -187,7 +187,7 @@ export default function OwnerTables() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-display font-bold text-lg">
+                    <h3 className="font-bold text-lg">
                       {t.table_name ? `${t.table_number} · ${t.table_name}` : `Table ${t.table_number}`}
                     </h3>
                     <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${STATUS_STYLE[t.status]}`}>
@@ -271,7 +271,7 @@ function TableEditDialog({ initial, onClose, onSave, saving }: {
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/40 backdrop-blur-sm p-0 sm:p-4" onClick={onClose}>
       <div className="bg-card w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-border">
-          <h3 className="font-display font-bold text-lg">{initial ? "Edit table" : "Add table"}</h3>
+          <h3 className="font-bold text-lg">{initial ? "Edit table" : "Add table"}</h3>
           <button type="button" onClick={onClose} className="w-8 h-8 grid place-items-center rounded-md hover:bg-muted">
             <X className="w-4 h-4" />
           </button>

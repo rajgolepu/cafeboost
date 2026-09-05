@@ -67,7 +67,7 @@ export default function CustomerRewards() {
 <PageHeader title="Rewards" />
         <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">
           <Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Sign in to view rewards</p>
+          <p className="text-xl font-bold">Sign in to view rewards</p>
           <p className="text-sm text-muted-foreground mt-2 mb-6">Earn points and redeem free items.</p>
           <Button onClick={() => navigate("/auth?mode=signin&returnTo=/app/rewards")}>Sign in</Button>
         </div>
@@ -79,7 +79,7 @@ export default function CustomerRewards() {
     <>
 <PageHeader title="Rewards" subtitle={`You have ${points} points`} />
       {rewards.length === 0 ? (
-        <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No rewards available</p></Card>
+        <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="text-xl font-bold">No rewards available</p></Card>
       ) : (
         <div className="space-y-3">{rewards.map(r => {
           const eligible = points >= r.required_points;
@@ -104,7 +104,7 @@ export default function CustomerRewards() {
         <div className="mt-8">
           <div className="flex items-center gap-2 mb-3">
             <History className="w-4 h-4 text-muted-foreground" />
-            <h2 className="font-display text-lg font-bold">Redemption history</h2>
+            <h2 className="text-lg font-bold">Redemption history</h2>
           </div>
           <div className="space-y-2">
             {history.map((h) => {
@@ -165,7 +165,7 @@ export default function CustomerRewards() {
                 <p>Show this code at the counter to claim your <strong>{success?.title}</strong>.</p>
                 <div className="rounded-lg bg-accent-soft p-4 text-center">
                   <p className="text-xs text-muted-foreground uppercase tracking-wider">Reference</p>
-                  <p className="font-display text-3xl font-bold tracking-widest mt-1">{success?.code}</p>
+                  <p className="text-3xl font-bold tracking-widest mt-1">{success?.code}</p>
                 </div>
               </div>
             </AlertDialogDescription>

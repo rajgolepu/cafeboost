@@ -108,7 +108,7 @@ export default function StaffDashboard() {
       <StaffLayout title="Orders" subtitle="Not assigned to any cafe">
         <Card className="p-10 text-center">
           <AlertCircle className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Not assigned to a cafe</p>
+          <p className="text-xl font-bold">Not assigned to a cafe</p>
           <p className="text-sm text-muted-foreground mt-2">
             Your account is not linked to any cafe as staff. Ask the cafe owner to send you a staff invite code.
           </p>
@@ -135,7 +135,7 @@ export default function StaffDashboard() {
         <div className="min-w-0">
             <p className="text-sm font-bold text-accent">#{o.id.slice(0, 6).toUpperCase()}</p>
             <p className="text-sm font-semibold truncate">{o.customer_name}</p>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">via {o.source}</span>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">via {o.source}</span>
             {o.table_no && <span className="text-xs bg-muted px-2 py-1 rounded-full">Table {o.table_no}</span>}
             <EtaBadge minutes={o.wait_eta_minutes} etaUpdatedAt={o.eta_updated_at} status={o.status} />
           </div>
@@ -143,10 +143,10 @@ export default function StaffDashboard() {
           {o.notes && <p className="text-xs text-muted-foreground mt-1 font-medium bg-muted/50 p-1.5 rounded border border-border/50">📝 {o.notes}</p>}
         <div className="flex flex-col items-end gap-1">
           <p className="text-sm font-bold">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>
-          <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
+          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
             o.payment_status === 'paid'
               ? "bg-success/15 text-success"
-              : (o.status === 'cancelled' ? "bg-muted text-muted-foreground" : "bg-amber-500 text-white animate-pulse shadow-lg")
+              : (o.status === 'cancelled' ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warning")
           }`}>
             {o.payment_status === 'paid' ? 'PAID' : (o.status === 'cancelled' ? 'UNPAID' : (o.payment_method === 'cash' ? 'COLLECT CASH' : 'PAYMENT PENDING'))}
           </span>
@@ -225,7 +225,7 @@ export default function StaffDashboard() {
       {visible.length === 0 ? (
         <Card className="p-10 text-center">
           <ShoppingBag className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">All caught up</p>
+          <p className="text-xl font-bold">All caught up</p>
           <p className="text-sm text-muted-foreground mt-2">
             {role === "chef" ? "New tickets appear here once the runner sends them in." : "New orders, ready dishes & payments appear here in real time."}
           </p>

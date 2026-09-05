@@ -20,7 +20,7 @@ export default function AdminSubscriptions() {
   return (
     <SuperAdminLayout title="Subscriptions" subtitle="Filter cafes by subscription status">
       <Card className="p-5 mb-4">
-        <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2">
+        <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
           <CreditCard className="w-4 h-4 text-accent" /> Manage subscriptions
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -33,7 +33,7 @@ export default function AdminSubscriptions() {
             <Card className="p-5 hover:shadow-soft transition-smooth h-full">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-display text-base font-bold">{l.label}</p>
+                  <p className="text-base font-bold">{l.label}</p>
                   <p className="text-xs text-muted-foreground mt-1">{l.desc}</p>
                 </div>
                 <ArrowRight className="w-4 h-4 text-muted-foreground" />

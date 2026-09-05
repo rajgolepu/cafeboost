@@ -1,5 +1,15 @@
 // Owner-initiated refund. Verifies caller is cafe owner, calls Razorpay
 // refund API, then updates the order via SECURITY DEFINER RPC.
+//
+// 2026-09 audit fix (P0.3 refund TOCTOU double-spend): the old flow read
+// refunded_amount, checked the cap, and called Razorpay with no lock — two
+// concurrent requests both passed the check and both paid out. The new flow:
+//   1. claim_refund_amount RPC takes the order row lock and RESERVES the
+//      amount atomically (a concurrent claim of the same balance fails).
+//   2. Only then do we call Razorpay. On any Razorpay failure we call
+//      release_refund_claim to give the reservation back.
+//   3. record_payment_refund finalises (attaches refund id, flips status on
+//      full refund) without re-adding the already-reserved amount.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isUuid } from "../_shared/http.ts";
 
@@ -28,15 +38,14 @@ Deno.serve(async (req) => {
     if (!isUuid(order_id)) return json({ error: "order_id required" }, 400, req.headers.get("origin"));
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: order } = await admin
-      .from("orders").select("id, cafe_id, total_amount, refunded_amount, razorpay_payment_id, payment_status").eq("id", order_id).single();
-    if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
 
-    // Verify caller is owner or staff with refund permission
+    // Explicit authorisation (the claim RPC below runs under service_role,
+    // so it cannot see the caller's JWT — we check tenancy here ourselves).
+    const { data: order } = await admin
+      .from("orders").select("id, cafe_id, razorpay_payment_id, payment_status").eq("id", order_id).single();
+    if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
     const { data: cafe } = await admin.from("cafes").select("owner_user_id").eq("id", order.cafe_id).single();
-    const isOwner = cafe?.owner_user_id === user.id;
-    if (!isOwner) {
-      // Check if caller is staff with refund/manager role
+    if (cafe?.owner_user_id !== user.id) {
       const { data: staff } = await admin
         .from("cafe_staff")
         .select("role")
@@ -44,46 +53,46 @@ Deno.serve(async (req) => {
         .eq("user_id", user.id)
         .eq("status", "active")
         .maybeSingle();
-      const allowedRoles = ["manager", "owner"];
-      if (!staff || !allowedRoles.includes(staff.role)) {
+      if (!staff || !["manager", "owner"].includes(staff.role)) {
         return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
       }
     }
 
-    if (!order.razorpay_payment_id) return json({ error: "No Razorpay payment to refund" }, 400, req.headers.get("origin"));
-    if (order.payment_status === "refunded") return json({ error: "Already refunded" }, 409, req.headers.get("origin"));
+    // Authorisation + cap check + reservation in one atomic step. The RPC
+    // takes FOR UPDATE and bumps refunded_amount, so a concurrent refund
+    // of the same balance fails instead of double-spending at Razorpay.
+    const { data: claim, error: claimError } = await admin
+      .rpc("claim_refund_amount", { _order_id: order_id, _amount: amount ?? null });
+    if (claimError || !claim) {
+      const msg = claimError?.message ?? "Could not claim refund";
+      const status = /exceed order total|Nothing left/i.test(msg) ? 400
+        : /Already refunded/i.test(msg) ? 409
+        : /Not authorized|Not signed in/i.test(msg) ? 403
+        : 500;
+      return json({ error: msg }, status, req.headers.get("origin"));
+    }
 
-    // Refund amount: defaults to the remaining un-refunded balance. Reject
-    // non-numeric / zero / negative amounts — NaN used to fall through and
-    // trigger a full refund at Razorpay.
-    const totalInr = Number(order.total_amount);
-    const alreadyRefundedInr = Number(order.refunded_amount ?? 0);
-    let requestedAmount: number;
-    if (amount === undefined || amount === null) {
-      requestedAmount = totalInr - alreadyRefundedInr;
-    } else {
-      if (typeof amount !== "number" || !Number.isFinite(amount)) {
-        return json({ error: "amount must be a number" }, 400, req.headers.get("origin"));
-      }
-      requestedAmount = amount;
+    const refundAmount = Math.round(Number(claim.claim_amount) * 100);
+    if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+      await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount });
+      return json({ error: "Invalid claim amount" }, 400, req.headers.get("origin"));
     }
-    if (requestedAmount <= 0) return json({ error: "Nothing left to refund on this order" }, 400, req.headers.get("origin"));
-    // Cumulative cap: this refund plus all prior refunds must not exceed the total.
-    if (alreadyRefundedInr + requestedAmount > totalInr + 0.01) {
-      return json({ error: `Refund total ₹${(alreadyRefundedInr + requestedAmount).toFixed(2)} would exceed order total ₹${totalInr}` }, 400, req.headers.get("origin"));
-    }
-    const refundAmount = Math.round(requestedAmount * 100);
     const auth = btoa(`${KEY_ID}:${KEY_SECRET}`);
-    const r = await fetch(`https://api.razorpay.com/v1/payments/${order.razorpay_payment_id}/refund`, {
+    const r = await fetch(`https://api.razorpay.com/v1/payments/${claim.payment_id}/refund`, {
       method: "POST",
       headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order.id } }),
+      body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order_id } }),
     });
     const j = await r.json();
-    if (!r.ok) return json({ error: j?.error?.description || "Refund failed" }, r.status, req.headers.get("origin"));
+    if (!r.ok) {
+      // Give the reservation back so the owner can retry.
+      await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount })
+        .catch((e: unknown) => console.error("release_refund_claim failed:", e));
+      return json({ error: j?.error?.description || "Refund failed" }, r.status, req.headers.get("origin"));
+    }
 
-    await admin.rpc("record_payment_refund", { _order_id: order.id, _refund_id: j.id, _amount: refundAmount / 100 });
-    return json({ ok: true, refund_id: j.id }, 200, req.headers.get("origin"));
+    await admin.rpc("record_payment_refund", { _order_id: order_id, _refund_id: j.id, _amount: claim.claim_amount });
+    return json({ ok: true, refund_id: j.id, refunded_amount: Number(claim.claim_amount) }, 200, req.headers.get("origin"));
   } catch (e) {
     console.error("razorpay-refund error:", e);
     return json({ error: "Internal server error" }, 500, req.headers.get("origin"));

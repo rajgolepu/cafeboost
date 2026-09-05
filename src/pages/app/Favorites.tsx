@@ -98,7 +98,7 @@ export default function CustomerFavorites() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Heart className="w-5 h-5 text-rose-500" />
-              <h2 className="font-display text-xl font-bold">My Favorites</h2>
+              <h2 className="text-xl font-bold">My Favorites</h2>
             </div>
             <Button variant="outline" size="sm" onClick={() => setAddFavoriteDialog(true)}>
               <Plus className="w-4 h-4 mr-2" />
@@ -109,7 +109,7 @@ export default function CustomerFavorites() {
           {favorites.length === 0 ? (
             <Card className="p-8 text-center border-dashed">
               <Heart className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-              <p className="font-display text-lg font-bold">No favorites yet</p>
+              <p className="text-lg font-bold">No favorites yet</p>
               <p className="text-sm text-muted-foreground mt-2">
                 Add items you love from the menu by clicking the heart icon
               </p>

@@ -41,7 +41,7 @@ export default function StaffMe() {
       <StaffLayout title="My stats" subtitle="Not assigned to any cafe">
         <Card className="p-10 text-center">
           <AlertCircle className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Not assigned to a cafe</p>
+          <p className="text-xl font-bold">Not assigned to a cafe</p>
           <p className="text-sm text-muted-foreground mt-2">
             Your account is not linked to any cafe. Contact the cafe owner for a staff invite.
           </p>
@@ -72,16 +72,16 @@ export default function StaffMe() {
         {cards.map(({ label, value, icon: Icon }) => (
           <Card key={label} className="p-5">
             <Icon className="w-5 h-5 text-muted-foreground mb-2" />
-            <p className="text-3xl font-display font-bold">{value}</p>
+            <p className="text-3xl font-bold">{value}</p>
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
           </Card>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-4">
-        <Card className="p-5"><Clock className="w-5 h-5 text-muted-foreground mb-2" /><p className="text-3xl font-display font-bold">{fmtHrs(stats.hours_worked)}</p><p className="text-xs text-muted-foreground mt-1">Hours worked</p></Card>
-        <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMoney(stats.revenue_touched, cafe?.currency)}</p><p className="text-xs text-muted-foreground mt-1">Revenue touched</p></Card>
-        <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMin(stats.avg_prep_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg prep time</p></Card>
-        <Card className="p-5"><p className="text-3xl font-display font-bold">{fmtMin(stats.avg_serve_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg serve time</p></Card>
+        <Card className="p-5"><Clock className="w-5 h-5 text-muted-foreground mb-2" /><p className="text-3xl font-bold">{fmtHrs(stats.hours_worked)}</p><p className="text-xs text-muted-foreground mt-1">Hours worked</p></Card>
+        <Card className="p-5"><p className="text-3xl font-bold">{fmtMoney(stats.revenue_touched, cafe?.currency)}</p><p className="text-xs text-muted-foreground mt-1">Revenue touched</p></Card>
+        <Card className="p-5"><p className="text-3xl font-bold">{fmtMin(stats.avg_prep_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg prep time</p></Card>
+        <Card className="p-5"><p className="text-3xl font-bold">{fmtMin(stats.avg_serve_seconds)}</p><p className="text-xs text-muted-foreground mt-1">Avg serve time</p></Card>
       </div>
     </StaffLayout>
   );

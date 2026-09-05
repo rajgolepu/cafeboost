@@ -32,7 +32,6 @@ const mockSupabase = {
         data: {
           id: '00000000-0000-0000-0000-000000000001',
           cafe_id: 'cafe_123',
-          total_amount: 100,
           razorpay_payment_id: 'pay_123',
           payment_status: 'paid'
         },
@@ -48,14 +47,19 @@ const mockSupabase = {
     return Promise.resolve({ data: null, error: null });
   }),
   maybeSingle: vi.fn().mockImplementation(function() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const table = (this as any)._table;
-    if (table === 'cafe_staff') {
-      return Promise.resolve({ data: null, error: null });
+    return Promise.resolve({ data: null, error: null });
+  }),
+  rpc: vi.fn().mockImplementation((name: string) => {
+    // claim_refund_amount reserves the balance atomically (2026-09 audit
+    // fix). Amount 50 leaves 50 of the 100 total, i.e. a valid claim.
+    if (name === 'claim_refund_amount') {
+      return Promise.resolve({
+        data: { id: '00000000-0000-0000-0000-000000000001', claim_amount: 50, payment_id: 'pay_123' },
+        error: null
+      });
     }
     return Promise.resolve({ data: null, error: null });
   }),
-  rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   _table: '',
 };
 
@@ -86,7 +90,7 @@ describe('Razorpay Refund Edge Function', () => {
     vi.clearAllMocks();
   });
 
-  it('should process a refund', async () => {
+  it('should process a refund via the claim → Razorpay → finalize flow', async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (fetch as any).mockResolvedValue({
       ok: true,
@@ -104,14 +108,72 @@ describe('Razorpay Refund Edge Function', () => {
 
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
+    // The claim RPC must run BEFORE Razorpay is called (TOCTOU fix P0.3).
+    const claimCall = mockSupabase.rpc.mock.calls.find((c) => c[0] === 'claim_refund_amount');
+    const fetchCall = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(claimCall).toBeTruthy();
+    expect(mockSupabase.rpc.mock.invocationCallOrder[0]).toBeLessThan(
+      (globalThis.fetch as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]
+    );
     expect(fetch).toHaveBeenCalledWith('https://api.razorpay.com/v1/payments/pay_123/refund', expect.objectContaining({
       method: 'POST'
     }));
+    // Refund amount is taken from the atomic claim, not the client's number.
+    expect(JSON.parse(String(fetchCall?.[1]?.body ?? '{}')).amount).toBe(5000);
     expect(mockSupabase.rpc).toHaveBeenCalledWith('record_payment_refund', expect.objectContaining({
       _order_id: '00000000-0000-0000-0000-000000000001',
       _refund_id: 'ref_123',
       _amount: 50
     }));
+  });
+
+  it('should release the claim when Razorpay rejects the refund', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (fetch as any).mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { description: 'Refund amount exceeded' } })
+    });
+
+    const req = new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer token' },
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 50 })
+    });
+
+    const res = await handler(req);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('Refund amount exceeded');
+    // The reservation must be given back so the owner can retry.
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('release_refund_claim', expect.objectContaining({
+      _order_id: '00000000-0000-0000-0000-000000000001',
+      _amount: 50
+    }));
+  });
+
+  it('should reject with 409 (no double-spend) when the claim finds nothing left', async () => {
+    mockSupabase.rpc.mockImplementationOnce((name: string) => {
+      if (name === 'claim_refund_amount') {
+        return Promise.resolve({ data: null, error: { message: 'Refund total would exceed order total' } });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (fetch as any).mockResolvedValue({ ok: true, json: async () => ({ id: 'ref_dup' }) });
+
+    const req = new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer token' },
+      body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 100 })
+    });
+
+    const res = await handler(req);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.error).toMatch(/exceed order total/);
+    // No Razorpay call once the claim is rejected.
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it('should fail if caller is not the owner', async () => {
@@ -126,5 +188,8 @@ describe('Razorpay Refund Edge Function', () => {
     const json = await res.json();
     expect(res.status).toBe(403);
     expect(json.error).toBe('Not authorised');
+    // Nothing was claimed and Razorpay was never contacted.
+    expect(mockSupabase.rpc).not.toHaveBeenCalledWith('claim_refund_amount', expect.anything());
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

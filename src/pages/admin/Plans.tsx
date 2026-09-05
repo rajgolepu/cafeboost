@@ -96,7 +96,7 @@ export default function AdminPlans() {
         <Card className="p-10 text-center"><Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" /></Card>
       ) : editing ? (
         <Card className="p-6 max-w-2xl">
-          <h2 className="font-display text-lg font-bold mb-4">{editing.id ? "Edit plan" : "New plan"}</h2>
+          <h2 className="text-lg font-bold mb-4">{editing.id ? "Edit plan" : "New plan"}</h2>
           <div className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -163,7 +163,7 @@ export default function AdminPlans() {
       ) : plans.length === 0 ? (
         <Card className="p-10 text-center">
           <Package className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No plans yet</p>
+          <p className="text-xl font-bold">No plans yet</p>
           <Button variant="hero" className="mt-4" onClick={() => setEditing(newPlan())}><Plus className="w-4 h-4 mr-1" /> Create first plan</Button>
         </Card>
       ) : (
@@ -172,13 +172,13 @@ export default function AdminPlans() {
             <Card key={p.id} className={`p-5 ${!p.is_active ? "opacity-60" : ""}`}>
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">{p.code}</p>
-                  <h3 className="font-display text-2xl font-bold">{p.name}</h3>
-                  {!p.is_active && <span className="text-[10px] text-destructive font-bold uppercase">Hidden</span>}
+                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">{p.code}</p>
+                  <h3 className="text-2xl font-bold">{p.name}</h3>
+                  {!p.is_active && <span className="text-[11px] text-destructive font-bold uppercase">Hidden</span>}
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => setEditing(p)}><Pencil className="w-4 h-4" /></Button>
               </div>
-              <p className="text-3xl font-display font-bold">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
+              <p className="text-3xl font-bold">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
               {/* BUG-ADM-7 FIX: surface the yearly price — it's the bigger revenue lever for SaaS and was hidden in the DB. */}
               {p.price_yearly_inr != null && (
                 <p className="text-xs text-muted-foreground mt-1 font-semibold">

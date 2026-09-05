@@ -52,7 +52,7 @@ export default function ResetPassword() {
     <div className="min-h-screen grid place-items-center bg-gradient-hero p-4">
       <Card className="w-full max-w-md p-8 shadow-soft">
         <Logo />
-        <h1 className="mt-6 font-display text-3xl font-bold">Set a new password</h1>
+        <h1 className="mt-6 text-3xl font-bold">Set a new password</h1>
         <p className="mt-2 text-sm text-muted-foreground">Pick something memorable but strong.</p>
 
         {!ready ? (

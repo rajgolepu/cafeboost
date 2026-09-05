@@ -134,7 +134,7 @@ export default function Auth() {
         <Card className="w-full max-w-md p-8 shadow-elegant">
           {mode === "forgot" ? (
             <>
-              <h1 className="font-display text-3xl font-bold">Reset password</h1>
+              <h1 className="text-2xl font-bold tracking-tight">Reset password</h1>
               <p className="mt-2 text-muted-foreground text-sm">We'll email you a reset link.</p>
               {forgotSent ? (
                 <div className="mt-6 text-center">
@@ -163,7 +163,7 @@ export default function Auth() {
             </>
           ) : (
             <>
-              <h1 className="font-display text-3xl font-bold">
+              <h1 className="text-3xl font-bold">
                 {mode === "signin" ? "Welcome back" : "Join CafeBoost"}
               </h1>
               <p className="mt-2 text-muted-foreground text-sm">
@@ -217,7 +217,7 @@ export default function Auth() {
                         <button
                           type="button"
                           onClick={() => { setMode("forgot"); setError(null); }}
-                          className="text-accent font-bold hover:underline"
+                          className="text-accent font-semibold hover:underline"
                         >
                           Reset it
                         </button>
@@ -226,7 +226,7 @@ export default function Auth() {
                         <button
                           type="button"
                           onClick={() => { setMode("signup"); setError(null); }}
-                          className="text-accent font-bold hover:underline"
+                          className="text-accent font-semibold hover:underline"
                         >
                           Create an account
                         </button>

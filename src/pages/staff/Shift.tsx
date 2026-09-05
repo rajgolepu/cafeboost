@@ -124,7 +124,7 @@ export default function StaffShift() {
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <div className="flex items-center gap-2 text-sm text-muted-foreground"><Timer className="w-4 h-4" /> Status</div>
-            <p className="font-display text-3xl font-bold mt-1">
+            <p className="text-3xl font-bold mt-1">
               {onBreak ? "On break" : onShift ? "On shift" : "Off duty"}
             </p>
             {onShift && <p className="text-sm text-muted-foreground mt-1">Clocked in {fmtDur(elapsed)} ago{onBreak ? ` · break ${fmtDur(breakElapsed)}` : ""}</p>}

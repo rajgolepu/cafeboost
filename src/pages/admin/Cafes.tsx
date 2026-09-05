@@ -39,7 +39,7 @@ const fmtINR = (n: number | string) =>
 const statusVariant: Record<string, string> = {
   trialing: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
   active: "bg-success/15 text-success",
-  past_due: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  past_due: "bg-amber-500/15 text-warning dark:text-amber-300",
   cancelled: "bg-destructive/15 text-destructive",
   paused: "bg-muted text-muted-foreground",
 };
@@ -160,7 +160,7 @@ export default function AdminCafes() {
       ) : rows.length === 0 ? (
         <Card className="p-10 text-center">
           <Building2 className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No cafes found</p>
+          <p className="text-xl font-bold">No cafes found</p>
           <p className="text-sm text-muted-foreground mt-2">Try a different search or filter.</p>
         </Card>
       ) : (
@@ -201,7 +201,7 @@ export default function AdminCafes() {
                       {r.plan_code && <span className="text-xs text-muted-foreground capitalize">{r.plan_code}</span>}
                     </div>
                     {r.subscription_status === "trialing" && r.trial_ends_at && (
-                      <p className="text-[10px] text-muted-foreground mt-1">trial ends {new Date(r.trial_ends_at).toLocaleDateString()}</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">trial ends {new Date(r.trial_ends_at).toLocaleDateString()}</p>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">{r.total_orders}</td>

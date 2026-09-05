@@ -176,10 +176,10 @@ export default function OwnerLoyalty() {
           </Card>
 
           {rewards.length === 0 ? (
-            <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="font-display text-xl font-bold">No rewards yet</p></Card>
+            <Card className="p-10 text-center"><Gift className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" /><p className="text-xl font-bold">No rewards yet</p></Card>
           ) : (
             <div className="space-y-3">
-              <h3 className="font-display text-lg font-bold">Available Rewards</h3>
+              <h3 className="text-lg font-bold">Available Rewards</h3>
               {rewards.map(r => (
                 <Card key={r.id} className="p-4 flex items-center justify-between">
                   <div><p className="font-medium text-sm">{r.title}</p>{r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}<p className="text-xs text-accent-foreground/70 mt-1">{r.required_points} points</p></div>
@@ -199,7 +199,7 @@ export default function OwnerLoyalty() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Members</p>
-                  <p className="font-display text-2xl font-bold">{members.length}</p>
+                  <p className="text-2xl font-bold">{members.length}</p>
                 </div>
               </div>
             </Card>
@@ -210,7 +210,7 @@ export default function OwnerLoyalty() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Points</p>
-                  <p className="font-display text-2xl font-bold">{totalPoints}</p>
+                  <p className="text-2xl font-bold">{totalPoints}</p>
                 </div>
               </div>
             </Card>
@@ -221,14 +221,14 @@ export default function OwnerLoyalty() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Visits</p>
-                  <p className="font-display text-2xl font-bold">{avgVisits}</p>
+                  <p className="text-2xl font-bold">{avgVisits}</p>
                 </div>
               </div>
             </Card>
           </div>
 
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold">Loyalty Members</h3>
+            <h3 className="text-lg font-bold">Loyalty Members</h3>
             <Button variant="outline" size="sm" onClick={refreshMembers} className="gap-2">
               <Filter className="w-4 h-4" /> Refresh
             </Button>
@@ -237,7 +237,7 @@ export default function OwnerLoyalty() {
           {members.length === 0 ? (
             <Card className="p-10 text-center">
               <Users className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-              <p className="font-display text-xl font-bold">No loyalty members yet</p>
+              <p className="text-xl font-bold">No loyalty members yet</p>
               <p className="text-sm text-muted-foreground mt-2">Customers will appear here after their first order</p>
             </Card>
           ) : (
@@ -303,7 +303,7 @@ export default function OwnerLoyalty() {
         </TabsContent>
 
         <TabsContent value="redemptions" className="space-y-6">
-          <h3 className="font-display text-lg font-bold">Redemptions</h3>
+          <h3 className="text-lg font-bold">Redemptions</h3>
           {pending.length === 0 && past.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">No redemptions yet.</Card>
           ) : (

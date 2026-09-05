@@ -16,7 +16,7 @@ export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
     <div className="flex items-end justify-between gap-3 mb-6">
       <div className="min-w-0">
         {title && (
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             {title}
           </h1>
         )}

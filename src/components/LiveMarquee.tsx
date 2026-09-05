@@ -33,7 +33,7 @@ export function LiveMarquee({ speed = 30 }: LiveMarqueeProps) {
             <Coffee className="w-3.5 h-3.5 text-accent" />
             {c.name}
             {c.city && (
-              <span className="text-[10px] font-medium text-muted-foreground">
+              <span className="text-[11px] font-medium text-muted-foreground">
                 · {c.city}
               </span>
             )}

@@ -7,6 +7,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { prefetchers, type PrefetchKey } from "@/lib/prefetchers";
 import { PageSkeleton } from "./PageSkeleton";
 import { SmoothLink } from "@/hooks/useSmoothNavigate";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Suspense } from "react";
 import type { MouseEvent, TouchEvent } from "react";
 
@@ -57,7 +58,7 @@ export function CustomerLayout() {
               <button
                 type="button"
                 onClick={switchCafe}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full hover:bg-accent/10 transition-swift active:scale-95 min-w-0 max-w-[120px] sm:max-w-[200px]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent-soft px-3 py-1.5 rounded-full hover:bg-accent/15 transition-swift active:scale-95 min-w-0 max-w-[120px] sm:max-w-[200px]"
                 title="Switch cafe"
               >
                 <Coffee className="w-3.5 h-3.5 shrink-0" />
@@ -65,13 +66,13 @@ export function CustomerLayout() {
                 <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
               </button>
             ) : (
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full min-w-0 max-w-[120px] sm:max-w-[200px]" title="Current cafe">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent-soft px-3 py-1.5 rounded-full min-w-0 max-w-[120px] sm:max-w-[200px]" title="Current cafe">
                 <Coffee className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate min-w-0">{cafe?.name ?? "Pick a cafe"}</span>
               </div>
             )}
             {cafe?.table && (
-              <span className="text-[10px] font-bold bg-foreground text-background px-2.5 py-1 rounded-full shadow-soft shrink-0 hidden xs:inline-block sm:inline-block" title="Ordering for table">
+              <span className="text-[11px] font-semibold bg-foreground text-background px-2.5 py-1 rounded-full shadow-soft shrink-0 hidden xs:inline-block sm:inline-block" title="Ordering for table">
                 Table {cafe.table}
               </span>
             )}
@@ -81,7 +82,7 @@ export function CustomerLayout() {
             <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-1 sm:gap-1.5">
-                <span className="text-xs font-bold text-muted-foreground hidden sm:inline px-1">
+                <span className="text-xs font-medium text-muted-foreground hidden sm:inline px-1">
                   {profile?.full_name?.split(" ")[0] ?? "Hello"}
                 </span>
                 <button
@@ -97,7 +98,7 @@ export function CustomerLayout() {
               <button
                 onClick={() => navigate("/auth?mode=signin")}
                 data-cursor="Sign in"
-                className="h-8 px-3 text-xs font-bold rounded-xl border border-border/80 hover:bg-muted/40 active:scale-95 transition-transform"
+                className="h-8 px-3.5 text-xs font-semibold rounded-xl border border-border bg-card hover:bg-secondary active:scale-95 transition-colors"
               >
                 Sign in
               </button>
@@ -118,9 +119,14 @@ export function CustomerLayout() {
           skeleton rarely shows. */}
       <main className="pt-16 pb-32 min-h-[100dvh]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
-          <Suspense fallback={<PageSkeleton variant="list" rows={4} />}>
-            <Outlet />
-          </Suspense>
+          {/* Layout-level boundary: a crash in one customer page degrades
+              only this content area — header, bottom nav, and floating cart
+              stay mounted and usable. */}
+          <ErrorBoundary variant="inline">
+            <Suspense fallback={<PageSkeleton variant="list" rows={4} />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
 
@@ -159,10 +165,10 @@ export function CustomerLayout() {
                 {...prefetchHandlers(prefetchKey)}
                 data-cursor={label}
                 className={() =>
-                  `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-bold tracking-wide rounded-xl transition-all duration-200 ${
+                  `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold tracking-wide rounded-xl transition-all duration-200 ${
                     isActive
-                      ? "text-accent bg-accent-soft/40"
-                      : "text-muted-foreground/80 hover:text-foreground hover:bg-muted/30"
+                      ? "text-accent bg-accent-soft/50"
+                      : "text-muted-foreground/80 hover:text-foreground hover:bg-muted/40"
                   }`
                 }
               >

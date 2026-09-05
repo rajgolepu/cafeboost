@@ -65,22 +65,22 @@ function StaffRow({ s }: { s: StaffEntry }) {
     <div className="flex items-center justify-between py-3 border-b border-border/40 last:border-0">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/10 flex items-center justify-center shrink-0">
-            <span className="text-xs font-extrabold text-accent">{s.staff_name.charAt(0).toUpperCase()}</span>
+          <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/10 flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold text-accent">{s.staff_name.charAt(0).toUpperCase()}</span>
           </div>
           <div className="min-w-0">
-            <p className="font-bold text-sm text-foreground truncate">{s.staff_name}</p>
-            <p className="text-[10px] text-muted-foreground font-medium">{s.role} · {s.orders_handled} orders</p>
+            <p className="font-semibold text-sm text-foreground truncate">{s.staff_name}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{s.role} · {s.orders_handled} orders</p>
           </div>
         </div>
       </div>
       <div className="flex items-center gap-4 shrink-0 ml-4">
-        <div className="w-20 h-1.5 bg-muted/60 rounded-full overflow-hidden hidden sm:block">
+        <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
           <div className="h-full bg-accent rounded-full transition-all duration-700" style={{ width: `${barW}%` }} />
         </div>
         <div className="text-right min-w-[56px]">
-          <p className="font-bold text-sm">{s.avg_prep_minutes > 0 ? `${s.avg_prep_minutes.toFixed(1)}m` : '—'}</p>
-          <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">avg prep</p>
+          <p className="font-semibold text-sm">{s.avg_prep_minutes > 0 ? `${s.avg_prep_minutes.toFixed(1)}m` : '—'}</p>
+          <p className="text-[11px] text-muted-foreground">avg prep</p>
         </div>
       </div>
     </div>
@@ -89,17 +89,17 @@ function StaffRow({ s }: { s: StaffEntry }) {
 
 // Top item row with rank badge
 function TopItemRow({ t, rank }: { t: TopItem; rank: number }) {
-  const colors = ['bg-amber-500/10 text-amber-500 border-amber-500/20', 'bg-slate-400/10 text-slate-400 border-slate-400/20', 'bg-orange-400/10 text-orange-400 border-orange-400/20', 'bg-muted text-muted-foreground border-muted', 'bg-muted text-muted-foreground border-muted'];
+  const colors = ['bg-accent/10 text-accent border-accent/15', 'bg-muted text-foreground border-border', 'bg-muted text-foreground border-border', 'bg-muted text-muted-foreground border-border', 'bg-muted text-muted-foreground border-border'];
   return (
     <div className="flex items-center justify-between py-3 border-b border-border/40 last:border-0">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <span className={`text-[10px] font-extrabold w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${colors[rank - 1] ?? 'bg-muted text-muted-foreground'}`}>
+        <span className={`text-[11px] font-semibold w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${colors[rank - 1] ?? 'bg-muted text-muted-foreground border-border'}`}>
           {rank}
         </span>
-        <span className="font-bold text-sm text-foreground truncate">{t.name}</span>
+        <span className="font-medium text-sm text-foreground truncate">{t.name}</span>
       </div>
       <div className="text-right shrink-0 ml-3">
-        <span className="text-xs font-bold text-muted-foreground">{t.qty} sold</span>
+        <span className="text-xs text-muted-foreground font-medium">{t.qty} sold</span>
       </div>
     </div>
   );
@@ -220,16 +220,16 @@ export default function Dashboard() {
 
       {/* Period selector */}
       <div className="flex items-center justify-between gap-2 mb-6">
-        <div className="flex items-center gap-1.5 bg-muted/40 p-1.5 rounded-2xl border border-border/40">
+        <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/50">
           {(["7d", "30d", "90d"] as Range[]).map(r => (
             <button
               key={r}
               type="button"
               onClick={() => setRange(r)}
-              className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-swift ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-swift ${
                 range === r
-                  ? "bg-background text-foreground shadow-soft border border-border/40"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                  ? "bg-card text-foreground shadow-soft"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {r === "7d" ? "7 Days" : r === "30d" ? "30 Days" : "90 Days"}
@@ -239,7 +239,7 @@ export default function Dashboard() {
         <Button
           variant="outline"
           size="sm"
-          className="h-9 text-xs gap-1.5 font-bold rounded-xl"
+          className="h-9 text-xs gap-1.5 font-medium rounded-lg"
           onClick={handleRefresh}
           disabled={refreshing}
         >
@@ -291,17 +291,17 @@ export default function Dashboard() {
         <BentoItem colSpan={2}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display text-base font-bold flex items-center gap-2 text-foreground">
+                <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold flex items-center gap-2 text-foreground">
                   <BarChart3 className="w-4 h-4 text-accent" /> Revenue &amp; Orders Trend
                 </h2>
-                <div className="flex items-center gap-4 text-[10px] font-bold text-muted-foreground tracking-wider uppercase">
+                <div className="flex items-center gap-4 text-[11px] font-medium text-muted-foreground">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-accent inline-block" />
                     Revenue
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-orange-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground inline-block" />
                     Orders
                   </span>
                 </div>
@@ -310,7 +310,7 @@ export default function Dashboard() {
               {chartData.length === 0 ? (
                 <div className="py-20 text-center">
                   <BarChart3 className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-muted-foreground">No orders in this period yet.</p>
+                  <p className="text-sm font-medium text-muted-foreground">No orders in this period yet.</p>
                 </div>
               ) : (
                 <div className="h-64 mt-2">
@@ -328,7 +328,7 @@ export default function Dashboard() {
                       <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 9, fontWeight: 600 }} stroke={MUTED} tickLine={false} axisLine={false} />
                       <Tooltip content={<RevTooltip />} />
                       <Area yAxisId="revenue" type="monotone" dataKey="revenue" stroke={ACCENT} fill="url(#revG)" strokeWidth={2} dot={false} />
-                      <Line yAxisId="orders" type="monotone" dataKey="orders" stroke="#f97316" strokeWidth={2} dot={{ r: 2.5, fill: '#f97316' }} activeDot={{ r: 4 }} strokeLinecap="round" />
+                      <Line yAxisId="orders" type="monotone" dataKey="orders" stroke={MUTED} strokeWidth={2} dot={{ r: 2.5, fill: MUTED }} activeDot={{ r: 4 }} strokeLinecap="round" />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </div>
@@ -341,26 +341,26 @@ export default function Dashboard() {
         <BentoItem colSpan={1}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground mb-4">Quick Health Metrics</h2>
+              <h2 className="text-sm font-semibold text-foreground mb-4">Quick Health Metrics</h2>
               <div className="space-y-4.5">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-muted-foreground">Avg prep time</span>
-                    <span className="text-xs font-black">{avgPrep > 0 ? `${avgPrep.toFixed(1)}m` : '—'}</span>
+                    <span className="text-xs font-medium text-muted-foreground">Avg prep time</span>
+                    <span className="text-xs font-semibold">{avgPrep > 0 ? `${avgPrep.toFixed(1)}m` : '—'}</span>
                   </div>
                   <Progress value={avgPrep > 0 ? Math.min(100, (avgPrep / 20) * 100) : 0} className="h-1.5" />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-muted-foreground">Cancellation rate</span>
-                    <span className="text-xs font-black text-destructive">{cancelRate > 0 ? `${cancelRate}%` : '—'}</span>
+                    <span className="text-xs font-medium text-muted-foreground">Cancellation rate</span>
+                    <span className="text-xs font-semibold text-destructive">{cancelRate > 0 ? `${cancelRate}%` : '—'}</span>
                   </div>
                   <Progress value={cancelRate} className="h-1.5 [&>div]:bg-destructive" />
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-muted-foreground">Customer LTV</span>
-                    <span className="text-xs font-black">{ltv > 0 ? fmtCurrency(ltv, currency) : '—'}</span>
+                    <span className="text-xs font-medium text-muted-foreground">Customer LTV</span>
+                    <span className="text-xs font-semibold">{ltv > 0 ? fmtCurrency(ltv, currency) : '—'}</span>
                   </div>
                   <Progress value={ltv > 0 ? Math.min(100, (ltv / 2500) * 100) : 0} className="h-1.5" />
                 </div>
@@ -368,15 +368,15 @@ export default function Dashboard() {
             </div>
 
             <div className="mt-6 pt-4 border-t border-border/40 grid grid-cols-2 gap-3">
-              <div className="bg-accent-soft/30 rounded-xl p-3 text-center border border-accent/5">
-                <p className="text-[9px] text-muted-foreground font-black uppercase tracking-wider">Orders / Day</p>
-                <p className="text-lg font-bold font-display mt-1 text-foreground">
+              <div className="bg-secondary/60 rounded-lg p-3 text-center">
+                <p className="text-[11px] text-muted-foreground font-medium">Orders / Day</p>
+                <p className="text-lg font-bold font-mono-numbers mt-1 text-foreground">
                   {chartData.length > 0 ? ((k.orders ?? 0) / chartData.length).toFixed(1) : '—'}
                 </p>
               </div>
-              <div className="bg-accent-soft/30 rounded-xl p-3 text-center border border-accent/5">
-                <p className="text-[9px] text-muted-foreground font-black uppercase tracking-wider">Rev / Day</p>
-                <p className="text-lg font-bold font-display mt-1 text-foreground">
+              <div className="bg-secondary/60 rounded-lg p-3 text-center">
+                <p className="text-[11px] text-muted-foreground font-medium">Rev / Day</p>
+                <p className="text-lg font-bold font-mono-numbers mt-1 text-foreground">
                   {chartData.length > 0 ? fmtCurrency((k.revenue ?? 0) / chartData.length, currency) : '—'}
                 </p>
               </div>
@@ -388,13 +388,13 @@ export default function Dashboard() {
         <BentoItem colSpan={1}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground mb-4 flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
                 <Clock className="w-4 h-4 text-accent" /> Hourly Load
               </h2>
               {peakHours.length === 0 ? (
                 <div className="py-14 text-center">
                   <Clock className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-muted-foreground">No hourly data available.</p>
+                  <p className="text-sm font-medium text-muted-foreground">No hourly data available.</p>
                 </div>
               ) : (
                 <div className="h-44 mt-2">
@@ -424,13 +424,13 @@ export default function Dashboard() {
         <BentoItem colSpan={1}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground mb-4 flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-accent" /> Weekly Distribution
               </h2>
               {dowData.length === 0 ? (
                 <div className="py-14 text-center">
                   <Calendar className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-muted-foreground">No weekly pattern yet.</p>
+                  <p className="text-sm font-medium text-muted-foreground">No weekly pattern yet.</p>
                 </div>
               ) : (
                 <div className="h-44 mt-2">
@@ -460,13 +460,13 @@ export default function Dashboard() {
         <BentoItem colSpan={1}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground mb-3 flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
                 <Award className="w-4 h-4 text-accent" /> Hero Menu Items
               </h2>
               {topItems.length === 0 ? (
                 <div className="py-14 text-center">
                   <Coffee className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-muted-foreground">No menu sales yet.</p>
+                  <p className="text-sm font-medium text-muted-foreground">No menu sales yet.</p>
                 </div>
               ) : (
                 <div className="divide-y divide-border/40 mt-1">
@@ -482,11 +482,11 @@ export default function Dashboard() {
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-display text-base font-bold flex items-center gap-2 text-foreground">
+                <h2 className="text-sm font-semibold flex items-center gap-2 text-foreground">
                   <ChefHat className="w-4 h-4 text-accent" /> Staff Speed &amp; Operations
                 </h2>
                 {staffPerf.length > 0 && (
-                  <span className="text-[10px] font-black text-muted-foreground bg-muted/60 border border-border/40 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  <span className="text-[11px] font-medium text-muted-foreground bg-muted/60 border border-border/40 px-2 py-0.5 rounded-full">
                     {staffPerf.length} active
                   </span>
                 )}
@@ -494,7 +494,7 @@ export default function Dashboard() {
               {staffPerf.length === 0 ? (
                 <div className="py-16 text-center">
                   <ChefHat className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-muted-foreground">No runner/kitchen speed records found.</p>
+                  <p className="text-sm font-medium text-muted-foreground">No runner/kitchen speed records found.</p>
                 </div>
               ) : (
                 <div className="divide-y divide-border/40">
@@ -504,7 +504,7 @@ export default function Dashboard() {
             </div>
             <div className="mt-4 pt-3 border-t border-border/40">
               <Link to="/owner/staff" className="block w-full">
-                <Button variant="outline" className="w-full justify-center text-xs h-9 rounded-xl font-bold border-border/60 hover:bg-muted/40 transition-swift">
+                <Button variant="outline" className="w-full justify-center text-xs h-9 rounded-lg font-medium border-border/70 hover:bg-secondary/60 transition-swift">
                   Open Staff Directory
                 </Button>
               </Link>
@@ -516,28 +516,28 @@ export default function Dashboard() {
         <BentoItem colSpan={1}>
           <SurfaceCard className="p-5 h-full flex flex-col justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-foreground mb-4">Command Center</h2>
+              <h2 className="text-sm font-semibold text-foreground mb-4">Shortcuts</h2>
               <div className="grid grid-cols-1 gap-2">
                 <Link to="/owner/orders">
-                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-xl font-bold border-border/60 hover:bg-accent-soft/30 hover:text-accent hover:border-accent/20 transition-swift px-4">
+                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-lg font-medium border-border/70 hover:bg-secondary/60 transition-swift px-4">
                     <span>Manage Orders</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>
                 <Link to="/owner/menu">
-                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-xl font-bold border-border/60 hover:bg-accent-soft/30 hover:text-accent hover:border-accent/20 transition-swift px-4">
+                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-lg font-medium border-border/70 hover:bg-secondary/60 transition-swift px-4">
                     <span>Edit Menu Items</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>
                 <Link to="/owner/qr">
-                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-xl font-bold border-border/60 hover:bg-accent-soft/30 hover:text-accent hover:border-accent/20 transition-swift px-4">
+                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-lg font-medium border-border/70 hover:bg-secondary/60 transition-swift px-4">
                     <span>Generate QR Codes</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>
                 <Link to="/owner/loyalty">
-                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-xl font-bold border-border/60 hover:bg-accent-soft/30 hover:text-accent hover:border-accent/20 transition-swift px-4">
+                  <Button variant="outline" className="w-full justify-between text-xs h-10 rounded-lg font-medium border-border/70 hover:bg-secondary/60 transition-swift px-4">
                     <span>Configure Rewards</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>

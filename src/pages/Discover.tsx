@@ -57,7 +57,7 @@ export default function Discover() {
         </div>
       </header>
       <div className="max-w-3xl mx-auto px-4 py-10">
-        <h1 className="font-display text-3xl font-bold">Find your cafe ☕</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Find your cafe</h1>
         <p className="mt-1 text-muted-foreground">Pick a cafe to view its menu, book a table, or check rewards.</p>
         <div className="mt-6 flex gap-2">
           <div className="relative flex-1">
@@ -75,13 +75,13 @@ export default function Discover() {
         )}
         <StaggerList speed="default" className="mt-6 space-y-3">
           {loading ? <div className="grid place-items-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
-            : filtered.length === 0 ? <Card className="p-10 text-center"><Coffee className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" /><p className="font-display text-xl font-bold">No cafes found</p><p className="text-sm text-muted-foreground mt-1">Try another search.</p></Card>
+            : filtered.length === 0 ? <Card className="p-10 text-center"><Coffee className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" /><p className="text-lg font-semibold">No cafes found</p><p className="text-sm text-muted-foreground mt-1">Try another search.</p></Card>
             : filtered.map(c => (
               <StaggerItem key={c.id}>
                 <HoverLift>
                   <Card className="p-5 flex items-center justify-between hover:shadow-soft hover:border-accent/40 transition-smooth cursor-pointer" onClick={() => pick(c)}>
                     <div className="min-w-0">
-                      <p className="font-display font-bold text-lg truncate">{c.name}</p>
+                      <p className="font-semibold text-base truncate">{c.name}</p>
                       {c.city && <p className="text-xs text-muted-foreground">{c.city}</p>}
                       {c.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}
                     </div>

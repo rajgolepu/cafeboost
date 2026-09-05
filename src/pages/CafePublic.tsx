@@ -99,7 +99,7 @@ export default function CafePublic() {
       <div className="min-h-screen grid place-items-center bg-gradient-hero p-4">
         <Card className="p-10 text-center max-w-md">
           <Logo />
-          <p className="mt-6 font-display text-2xl font-bold">{error}</p>
+          <p className="mt-6 text-2xl font-bold">{error}</p>
           <p className="text-sm text-muted-foreground mt-2">Check the QR code or link and try again.</p>
           <Button variant="outline" className="mt-6" onClick={() => navigate("/discover")}>Browse cafes</Button>
         </Card>
@@ -121,8 +121,8 @@ export default function CafePublic() {
         <Logo />
         <Card className="mt-8 p-8 text-center shadow-elegant">
           <div className="w-20 h-20 rounded-2xl bg-accent-soft grid place-items-center text-3xl mx-auto mb-4">☕</div>
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Welcome to</p>
-          <h1 className="font-display text-3xl font-bold mt-1">{cafeData.name}</h1>
+          <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Welcome to</p>
+          <h1 className="text-3xl font-bold mt-1">{cafeData.name}</h1>
           <p className="text-sm text-muted-foreground mt-2">What would you like to do?</p>
 
           <div className="mt-6 space-y-3">
@@ -219,7 +219,7 @@ export function CafeLanding() {
       <div className="min-h-screen grid place-items-center bg-gradient-hero p-4">
         <Card className="p-10 text-center max-w-md">
           <Logo />
-          <p className="mt-6 font-display text-2xl font-bold">{error}</p>
+          <p className="mt-6 text-2xl font-bold">{error}</p>
           <Button variant="outline" className="mt-6" onClick={() => navigate("/discover")}>Browse cafes</Button>
         </Card>
       </div>
@@ -240,8 +240,8 @@ export function CafeLanding() {
         <Logo />
         <Card className="mt-8 p-8 text-center shadow-elegant">
           <div className="w-20 h-20 rounded-2xl bg-accent-soft grid place-items-center text-3xl mx-auto mb-4">☕</div>
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Welcome to</p>
-          <h1 className="font-display text-3xl font-bold mt-1">{cafe.name}</h1>
+          <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Welcome to</p>
+          <h1 className="text-3xl font-bold mt-1">{cafe.name}</h1>
           <p className="text-sm text-muted-foreground mt-2">What would you like to do?</p>
 
           <div className="mt-6 space-y-3">

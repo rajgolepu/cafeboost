@@ -6,11 +6,21 @@ import { AlertTriangle } from "lucide-react";
 
 type State = { hasError: boolean; error?: Error };
 
+type Props = { children: ReactNode; variant?: "page" | "inline" };
+
 /**
- * Top-level boundary that catches render errors anywhere in the route tree
- * and shows a friendly recovery card instead of a white screen.
+ * Error boundary that catches render errors and shows a friendly recovery
+ * card instead of a white screen.
+ *
+ * - variant="page" (default): full-screen recovery card, used as the
+ *   app-wide last-resort boundary in App.tsx. Resets via a page reload.
+ * - variant="inline": compact card rendered in place of the failed content,
+ *   used INSIDE layouts (owner/staff/customer) so a crash in one page
+ *   degrades only that page — the shell (nav, cart, header) stays usable.
+ *   Reset clears the error state and re-renders the children without a
+ *   reload, so a transient failure can recover in place.
  */
-export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
+export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false };
 
   static getDerivedStateFromError(error: Error): State {
@@ -23,17 +33,41 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   reset = () => {
-    this.setState({ hasError: false, error: undefined });
-    window.location.reload();
+    if (this.props.variant === "inline") {
+      this.setState({ hasError: false, error: undefined });
+    } else {
+      this.setState({ hasError: false, error: undefined });
+      window.location.reload();
+    }
   };
 
   render() {
     if (this.state.hasError) {
+      if (this.props.variant === "inline") {
+        return (
+          <Card className="p-6 text-center">
+            <AlertTriangle className="w-8 h-8 text-destructive mx-auto mb-3" />
+            <h2 className="text-lg font-bold">This section hit a snag</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              The rest of the app is still working. Try this page again.
+            </p>
+            {import.meta.env.VITE_ENVIRONMENT !== "production" && this.state.error && (
+              <pre className="mt-3 text-left text-xs bg-muted/60 border border-border rounded-lg p-3 overflow-auto max-h-40 whitespace-pre-wrap">
+                {this.state.error.name}: {this.state.error.message}
+              </pre>
+            )}
+            <Button variant="outline" className="mt-4" onClick={this.reset}>
+              Try again
+            </Button>
+          </Card>
+        );
+      }
+
       return (
         <div className="min-h-screen grid place-items-center bg-gradient-hero p-4">
           <Card className="max-w-md w-full p-8 text-center">
             <AlertTriangle className="w-10 h-10 text-destructive mx-auto mb-4" />
-            <h1 className="font-display text-2xl font-bold">Something went wrong</h1>
+            <h1 className="text-2xl font-bold">Something went wrong</h1>
             <p className="text-sm text-muted-foreground mt-2">
               An unexpected error broke this page. Reload to try again.
             </p>

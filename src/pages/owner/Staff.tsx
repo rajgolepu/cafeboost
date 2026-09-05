@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "@/hooks/useAuth";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/currency";
@@ -25,8 +24,9 @@ type Performance = {
 type ShiftEntry = { id: string; user_id: string; name: string; role: string; clock_in_at: string; clock_out_at: string | null; total_break_seconds: number };
 type PerformancePayload = { staff?: Performance[] };
 
-const makeCode = () => `RUN-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-const makeInviteToken = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/-/g, "");
+// 2026-09 audit fix: invite codes are generated server-side by
+// generate_staff_invite (10 chars of DB CSPRNG entropy). The old client-side
+// Math.random() codes were ~31 bits and brute-forceable.
 const fmtMin = (s: number) => s ? `${Math.round(s / 60)}m` : "—";
 const fmtDur = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h > 0 ? `${h}h ${m}m` : `${m}m`; };
 
@@ -43,7 +43,6 @@ function groupByDate(entries: ShiftEntry[]) {
 
 export default function OwnerStaff() {
   const { cafe, loading: cafeLoading } = useOwnerCafe();
-  const { user } = useAuth();
   const [codes, setCodes] = useState<StaffCode[]>([]);
   const [perf, setPerf] = useState<Performance[]>([]);
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
@@ -79,12 +78,15 @@ export default function OwnerStaff() {
   }, [qrFor, qrCanvas, inviteUrl]);
 
   const createCode = async () => {
-    if (!cafe || !user) return;
-    const { error } = await supabase.from("cafe_staff_codes").insert({
-      cafe_id: cafe.id, code: makeCode(), token: makeInviteToken(), role: "runner",
-      max_uses: Number(maxUses) || null, created_by: user.id,
+    if (!cafe) return;
+    const { data, error } = await supabase.rpc("generate_staff_invite", {
+      _cafe_id: cafe.id,
+      _role: "runner",
+      _max_uses: Number(maxUses) || null,
+      _label: null,
     });
-    if (error) toast.error(error.message); else { toast.success("Invite link created"); await load(); }
+    if (error || !data) toast.error(error?.message ?? "Could not create invite");
+    else { toast.success("Invite link created"); await load(); }
   };
   const copyInvite = async (row: StaffCode) => { await navigator.clipboard.writeText(inviteUrl(row.token, row.code)); toast.success("Link copied"); };
   const toggleCode = async (row: StaffCode) => { const { error } = await supabase.from("cafe_staff_codes").update({ active: !row.active }).eq("id", row.id); if (error) toast.error(error.message); else await load(); };
@@ -129,10 +131,10 @@ export default function OwnerStaff() {
     }>
       {/* KPI strip */}
       <div className="grid sm:grid-cols-4 gap-3 mb-6">
-        <Card className="p-4"><Users className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{perf.length}</p><p className="text-xs text-muted-foreground">Active staff</p></Card>
-        <Card className="p-4"><TrendingUp className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{totals.orders}</p><p className="text-xs text-muted-foreground">Order actions</p></Card>
-        <Card className="p-4"><Award className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{fmtMoney(totals.revenue, cafe?.currency)}</p><p className="text-xs text-muted-foreground">Revenue handled</p></Card>
-        <Card className="p-4"><Clock className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-display font-bold">{totals.hours.toFixed(1)}h</p><p className="text-xs text-muted-foreground">Total hours worked</p></Card>
+        <Card className="p-4"><Users className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-bold">{perf.length}</p><p className="text-xs text-muted-foreground">Active staff</p></Card>
+        <Card className="p-4"><TrendingUp className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-bold">{totals.orders}</p><p className="text-xs text-muted-foreground">Order actions</p></Card>
+        <Card className="p-4"><Award className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-bold">{fmtMoney(totals.revenue, cafe?.currency)}</p><p className="text-xs text-muted-foreground">Revenue handled</p></Card>
+        <Card className="p-4"><Clock className="w-4 h-4 text-muted-foreground mb-1" /><p className="text-2xl font-bold">{totals.hours.toFixed(1)}h</p><p className="text-xs text-muted-foreground">Total hours worked</p></Card>
       </div>
 
       <div className="grid lg:grid-cols-[360px_1fr] gap-6">
@@ -140,7 +142,7 @@ export default function OwnerStaff() {
         <div className="space-y-4">
           <Card className="p-5 space-y-4">
             <div>
-              <h2 className="font-display text-xl font-bold">Invite a runner</h2>
+              <h2 className="text-xl font-bold">Invite a runner</h2>
               <p className="text-sm text-muted-foreground mt-1">Runners take orders, mark them ready/served, and collect cash or UPI payments. Kitchen staff use a paired KDS device instead — set that up in Settings.</p>
             </div>
             <div className="space-y-2"><Label>Max uses</Label><Input value={maxUses} onChange={(e) => setMaxUses(e.target.value)} inputMode="numeric" /></div>
@@ -148,12 +150,12 @@ export default function OwnerStaff() {
           </Card>
 
           <Card className="p-5">
-            <h3 className="font-display text-lg font-bold mb-3">Active invites</h3>
+            <h3 className="text-lg font-bold mb-3">Active invites</h3>
             {codes.length === 0 ? <p className="text-sm text-muted-foreground">No invites yet.</p> : (
               <div className="space-y-2">
                 {codes.map((c) => (
                   <div key={c.id} className="rounded-lg border border-border p-3 space-y-2">
-                    <p className="font-mono text-[10px] break-all">{inviteUrl(c.token, c.code)}</p>
+                    <p className="font-mono text-[11px] break-all">{inviteUrl(c.token, c.code)}</p>
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="capitalize text-muted-foreground">runner · {c.used_count}/{c.max_uses ?? "∞"} · {c.active ? "active" : "off"}</span>
                       <div className="flex gap-1">
@@ -173,7 +175,7 @@ export default function OwnerStaff() {
         {/* Performance + shifts */}
         <div className="space-y-6">
           <Card className="p-5">
-            <h2 className="font-display text-xl font-bold mb-4 flex items-center gap-2"><TrendingUp className="w-5 h-5" /> Team performance · last {days}d</h2>
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><TrendingUp className="w-5 h-5" /> Team performance · last {days}d</h2>
             {perf.length === 0 ? <p className="text-sm text-muted-foreground">No team members yet. Share an invite link to get started.</p> : (
               <div className="space-y-3">
                 {perf.map((p, idx) => {
@@ -183,10 +185,10 @@ export default function OwnerStaff() {
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            {idx === 0 && total > 0 && <Award className="w-4 h-4 text-amber-500" />}
+                            {idx === 0 && total > 0 && <Award className="w-4 h-4 text-warning" />}
                             <p className="font-semibold">{p.name}</p>
-                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground capitalize">{p.role}</span>
-                            {p.on_shift && <span className="text-[10px] bg-success/15 text-success px-2 py-0.5 rounded-full font-semibold">ON SHIFT</span>}
+                            <span className="text-[11px] uppercase tracking-wider text-muted-foreground capitalize">{p.role}</span>
+                            {p.on_shift && <span className="text-[11px] bg-success/15 text-success px-2 py-0.5 rounded-full font-semibold">ON SHIFT</span>}
                           </div>
                           {p.email && <p className="text-xs text-muted-foreground mt-0.5">{p.email}</p>}
                         </div>
@@ -194,10 +196,10 @@ export default function OwnerStaff() {
                         <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteStaffPermanently(p.user_id, p.name)}>Delete</Button>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
-                        <div><p className="text-xl font-display font-bold">{total}</p><p className="text-[10px] uppercase text-muted-foreground">actions</p></div>
-                        <div><p className="text-xl font-display font-bold">{fmtMoney(p.revenue_touched || 0, cafe?.currency)}</p><p className="text-[10px] uppercase text-muted-foreground">revenue</p></div>
-                        <div><p className="text-xl font-display font-bold">{Number(p.hours_worked || 0).toFixed(1)}h</p><p className="text-[10px] uppercase text-muted-foreground">worked</p></div>
-                        <div><p className="text-xl font-display font-bold">{fmtMin(p.avg_prep_seconds || p.avg_serve_seconds)}</p><p className="text-[10px] uppercase text-muted-foreground">avg time</p></div>
+                        <div><p className="text-xl font-bold">{total}</p><p className="text-[11px] uppercase text-muted-foreground">actions</p></div>
+                        <div><p className="text-xl font-bold">{fmtMoney(p.revenue_touched || 0, cafe?.currency)}</p><p className="text-[11px] uppercase text-muted-foreground">revenue</p></div>
+                        <div><p className="text-xl font-bold">{Number(p.hours_worked || 0).toFixed(1)}h</p><p className="text-[11px] uppercase text-muted-foreground">worked</p></div>
+                        <div><p className="text-xl font-bold">{fmtMin(p.avg_prep_seconds || p.avg_serve_seconds)}</p><p className="text-[11px] uppercase text-muted-foreground">avg time</p></div>
                       </div>
                       <div className="grid grid-cols-4 gap-2 mt-3 text-[11px] text-muted-foreground">
                         <span>✓ Accepted: <b className="text-foreground">{p.orders_accepted}</b></span>
@@ -214,7 +216,7 @@ export default function OwnerStaff() {
 
           {/* Shift history grouped by date */}
           <Card className="p-5">
-            <h2 className="font-display text-xl font-bold mb-4 flex items-center gap-2"><Timer className="w-5 h-5" /> Recent shifts</h2>
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><Timer className="w-5 h-5" /> Recent shifts</h2>
             {shifts.length === 0 ? <p className="text-sm text-muted-foreground">No shift activity yet.</p> : (
               <div className="space-y-5 max-h-96 overflow-y-auto pr-1">
                 {Object.entries(shiftGroups).map(([dateStr, dayShifts]) => (
@@ -230,7 +232,7 @@ export default function OwnerStaff() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
                                 <p className="text-sm font-semibold truncate">{s.name}</p>
-                                {end === null && <span className="text-[10px] bg-success/15 text-success px-2 py-0.5 rounded-full font-semibold shrink-0">ON SHIFT</span>}
+                                {end === null && <span className="text-[11px] bg-success/15 text-success px-2 py-0.5 rounded-full font-semibold shrink-0">ON SHIFT</span>}
                               </div>
                               <p className="text-xs text-muted-foreground">
                                 {start.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}

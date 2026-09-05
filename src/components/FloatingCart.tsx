@@ -208,22 +208,22 @@ export function FloatingCart() {
           >
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br bg-accent grid place-items-center shadow-glow">
                   <ShoppingBag className="w-4 h-4 text-accent-foreground" />
                 </div>
-                <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-foreground text-background text-[10px] font-black grid place-items-center border-2 border-card">
+                <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-foreground text-background text-[11px] font-bold grid place-items-center border-2 border-card">
                   {count}
                 </span>
               </div>
               <div className="flex flex-col items-start">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">View cart</span>
-                <span className="text-sm font-display font-extrabold text-foreground tabular-nums">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">View cart</span>
+                <span className="text-sm font-bold text-foreground tabular-nums">
                   {currencySymbol(cafe?.currency)}{total.toFixed(2)}
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent text-accent-foreground">
-              <span className="text-[11px] font-black uppercase tracking-wider">Open</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider">Open</span>
               <ChevronUp className="w-3.5 h-3.5" />
             </div>
           </button>
@@ -258,11 +258,11 @@ export function FloatingCart() {
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 shrink-0 relative z-10">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent to-amber-500 grid place-items-center shadow-glow">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br bg-accent grid place-items-center shadow-glow">
                   <ShoppingBag className="w-5 h-5 text-accent-foreground" />
                 </div>
                 <div>
-                  <p className="text-sm font-display font-extrabold text-foreground tracking-tight">{cafe?.name || "Your Cart"}</p>
+                  <p className="text-sm font-bold text-foreground tracking-tight">{cafe?.name || "Your Cart"}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
                     {count} {count === 1 ? "item" : "items"} · {currencySymbol(cafe?.currency)}{total.toFixed(2)}
                   </p>
@@ -294,7 +294,7 @@ export function FloatingCart() {
                   <div className="w-16 h-16 rounded-2xl bg-muted/60 grid place-items-center mx-auto mb-3">
                     <ShoppingBag className="w-7 h-7 text-muted-foreground/50" />
                   </div>
-                  <p className="text-sm font-display font-bold text-foreground">Your cart is empty</p>
+                  <p className="text-sm font-bold text-foreground">Your cart is empty</p>
                   <p className="text-xs text-muted-foreground mt-1">Add some coffee or snacks to get started</p>
                 </div>
               ) : (
@@ -315,7 +315,7 @@ export function FloatingCart() {
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="text-sm font-black w-6 text-center tabular-nums">{c.qty}</span>
+                        <span className="text-sm font-bold w-6 text-center tabular-nums">{c.qty}</span>
                         <button
                           onClick={() => inc(c.id)}
                           className="w-8 h-8 rounded-full bg-accent text-accent-foreground hover:bg-accent/90 active:scale-90 grid place-items-center transition-all shadow-sm"
@@ -324,7 +324,7 @@ export function FloatingCart() {
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="text-sm font-black min-w-[60px] text-right tabular-nums text-foreground ml-2">
+                      <span className="text-sm font-bold min-w-[60px] text-right tabular-nums text-foreground ml-2">
                         {currencySymbol(cafe?.currency)}{(Number(c.price) * c.qty).toFixed(2)}
                       </span>
                       <button
@@ -353,8 +353,8 @@ export function FloatingCart() {
                   </span>
                 )}
                 <div className="ml-auto text-right">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Total</p>
-                  <p className="text-base font-display font-black text-foreground tabular-nums">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total</p>
+                  <p className="text-base font-bold text-foreground tabular-nums">
                     {currencySymbol(cafe?.currency)}{total.toFixed(2)}
                   </p>
                 </div>
@@ -373,7 +373,7 @@ export function FloatingCart() {
                   <Button
                     variant="default"
                     size="sm"
-                    className="flex-[1.5] h-11 text-xs font-black rounded-xl bg-gradient-to-r from-accent to-amber-500 text-accent-foreground hover:from-accent/90 hover:to-amber-500/90 shadow-glow active:scale-[0.98] transition-all"
+                    className="flex-[1.5] h-11 text-xs font-bold rounded-xl bg-gradient-to-r bg-accent text-accent-foreground hover:from-accent/90 hover:to-amber-500/90 shadow-glow active:scale-[0.98] transition-all"
                     onClick={user ? handleCheckout : () => { setExpanded(false); navigate("/auth?mode=signin&returnTo=/app"); }}
                     disabled={placing}
                   >

@@ -44,16 +44,56 @@ jobs:
       - name: Run tests
         run: npm run test
 
-      - name: Upload coverage
-        if: false  # Enable once vitest coverage is configured
-        uses: codecov/codecov-action@v4
+  # 2026-09 audit fix (P0.6): the highest-value tests (RLS / tenancy /
+  # booking / loyalty — the core of a multi-tenant SaaS) silently skipped
+  # because CI never provisioned a database, reporting as "passed" without
+  # asserting anything. This job boots the full local Supabase stack via the
+  # CLI (same stack the migrations target) and runs the suite against it.
+  test-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          files: ./coverage/coverage.json
-          fail_ci_if_error: false
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start local Supabase (Postgres + auth schema + roles)
+        run: |
+          # Integration tests connect to postgres://postgres:postgres@127.0.0.1:54322,
+          # the CLI's universal local default (not a secret).
+          npx supabase start --ignore-health-check
+          npx supabase status
+
+      - name: Run test suite against the live DB
+        run: |
+          set -o pipefail
+          npm run test -- --reporter=verbose 2>&1 | tee /tmp/test.log
+
+      - name: Fail if DB tests silently skipped
+        if: always()
+        run: |
+          # The integration suites log this line when no DB is reachable.
+          # In this job the DB IS the point — a skip here means the job is
+          # lying, so fail loudly instead of green.
+          if grep -q "no local Supabase DB" /tmp/test.log; then
+            echo "::error::Integration tests skipped — Supabase DB not reachable in CI"
+            exit 1
+          fi
+
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
 
   build:
     runs-on: ubuntu-latest
-    needs: [lint-and-typecheck, test]
+    needs: [lint-and-typecheck, test, test-db]
     steps:
       - uses: actions/checkout@v4
 
@@ -85,3 +125,34 @@ jobs:
           name: dist
           path: dist/
           retention-days: 7
+
+  # 2026-09 audit fix (P1.4): Playwright never ran in CI. The smoke spec
+  # asserts the SPA shell renders (title + auth route) — it needs no Supabase
+  # credentials, and playwright.config.ts boots its own dev server.
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    needs: [build]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run smoke e2e
+        run: npx playwright test src/test/e2e/smoke.spec.ts --reporter=line
+        env:
+          CI: true
+          # Placeholder vars keep the dev server boot happy; the smoke
+          # spec only asserts the shell renders.
+          VITE_SUPABASE_URL: https://placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: placeholder

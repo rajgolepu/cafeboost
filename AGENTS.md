@@ -44,7 +44,7 @@ gating is **enforced in the database**, not just the UI.
 
 ```
 src/
-  pages/            # 42 route pages, grouped by audience
+  pages/            # ~50 route pages, grouped by audience
     app/            # customer-facing PWA
     owner/          # cafe owner dashboard
     staff/          # staff/runner KDS + shift views
@@ -59,7 +59,7 @@ src/
   integrations/supabase/  # supabase client + generated types.ts
   test/             # mocks, function tests, e2e specs
 supabase/
-  migrations/       # 63 SQL migrations (source of truth for schema)
+  migrations/       # 73 SQL migrations (source of truth for schema)
   migrations_archive/  # archived/old migrations — do NOT edit
   functions/        # 8 Deno edge functions (see below)
   config.toml       # Supabase local config (note project_id points at a
@@ -150,14 +150,23 @@ secret key never touches the browser:
 
 ## Current Branch State
 
-- Active branch: **`feat/animated-modern-ui`** — UI animation work on top of main.
-- Many commits ahead of `main`; contains the design-system components above and
-  landing/app animation passes.
+- Active branch: **`develop`** — production-readiness line ahead of `main`
+  (audit fixes, security hardening, CI/pipeline safety; see
+  `docs/FULL_PRODUCT_AUDIT_2026-09.md` + its Appendix A fix log).
+- Local dev DB can be reseeded with `supabase/seed.sql` (demo owner
+  `demo@cafeboost.test` / `demo1234`, Brew & Bite cafe with menu) via
+  `npm run supabase:reset`.
+- **plpgsql gotcha:** in SECURITY DEFINER RPCs, `RAISE` rolls back everything
+  the function did — including audit/attempt-log INSERTs. Log-then-fail flows
+  must return in-band `{"error": ...}` instead of RAISE (see
+  `kds_pair_device` / `join_staff_with_code` for the pattern).
 - **No DB migrations in UI-only commits** — schema changes, if any, must be
   separate and applied via Supabase, not bundled with frontend work.
 
 ## Where to look first
 
 - Product/architecture intent → `docs/ARCHITECTURE.md`, `docs/ONBOARDING.md`
+- Current launch state → `docs/FULL_PRODUCT_AUDIT_2026-09.md` (supersedes
+  LAUNCH_READINESS.md; Appendix A lists what's already fixed)
 - Schema details → `docs/schema/` + the latest `supabase/migrations/*.sql`
 - Deploy pipeline → `.github/workflows/deploy.yml` (Vercel) + `PRODUCTION_READINESS_PLAN.md`

@@ -97,7 +97,7 @@ export function ThemeToggle({ className }: { className?: string }) {
                 </button>
               );
             })}
-            <p className="px-3 pt-1.5 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70">
+            <p className="px-3 pt-1.5 pb-1 text-[11px] uppercase tracking-wider text-muted-foreground/70">
               {theme === "system" ? "Follows device" : "Manual override"}
             </p>
           </motion.div>

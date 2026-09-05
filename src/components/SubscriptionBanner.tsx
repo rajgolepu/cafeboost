@@ -74,10 +74,10 @@ export function SubscriptionBanner() {
     return (
       <div className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 ${
         urgent
-          ? "border-amber-500/30 bg-amber-500/10"
+          ? "border-warning/30 bg-warning/10"
           : "border-accent/30 bg-accent-soft/40"
       }`}>
-        <Sparkles className={`w-5 h-5 mt-0.5 shrink-0 ${urgent ? "text-amber-600" : "text-accent"}`} />
+        <Sparkles className={`w-5 h-5 mt-0.5 shrink-0 ${urgent ? "text-warning" : "text-accent"}`} />
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm">
             {days > 0
@@ -104,8 +104,8 @@ export function SubscriptionBanner() {
     const grace = sub.grace_days_remaining ?? 0;
     const hard = !sub.can_accept_orders;
     return (
-      <div className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 ${hard ? "border-destructive/40 bg-destructive/10" : "border-amber-500/40 bg-amber-500/10"}`}>
-        <AlertTriangle className={`w-5 h-5 mt-0.5 shrink-0 ${hard ? "text-destructive" : "text-amber-600"}`} />
+      <div className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 ${hard ? "border-destructive/40 bg-destructive/10" : "border-warning/40 bg-warning/10"}`}>
+        <AlertTriangle className={`w-5 h-5 mt-0.5 shrink-0 ${hard ? "text-destructive" : "text-warning"}`} />
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm">
             {hard ? "Your cafe is no longer accepting orders" : "Payment failed — please update your payment method"}

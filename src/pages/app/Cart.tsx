@@ -54,7 +54,7 @@ export default function Cart() {
             <div className="w-16 h-16 rounded-2xl bg-muted/60 grid place-items-center mx-auto mb-3">
               <ShoppingBag className="w-7 h-7 text-muted-foreground/50" />
             </div>
-            <p className="font-display text-lg font-bold">Your cart is empty</p>
+            <p className="text-lg font-bold">Your cart is empty</p>
             <p className="text-xs text-muted-foreground mt-1">Add some coffee or snacks to get started</p>
             <Button variant="hero" size="lg" className="mt-5" onClick={() => navigate("/app/menu")}>
               <ArrowLeft className="w-4 h-4 mr-1" /> Browse menu
@@ -129,7 +129,7 @@ export default function Cart() {
                 >
                   <X className="w-3 h-3" />
                 </button>
-                <span className="text-sm font-black w-6 text-center tabular-nums">{c.qty}</span>
+                <span className="text-sm font-bold w-6 text-center tabular-nums">{c.qty}</span>
                 <button
                   onClick={() => inc(c.id)}
                   className="w-8 h-8 rounded-full bg-accent text-accent-foreground grid place-items-center"
@@ -138,7 +138,7 @@ export default function Cart() {
                   +
                 </button>
               </div>
-              <span className="text-sm font-black min-w-[64px] text-right tabular-nums ml-2">
+              <span className="text-sm font-bold min-w-[64px] text-right tabular-nums ml-2">
                 {currencySymbol(cafe.currency)}{(Number(c.price) * c.qty).toFixed(2)}
               </span>
               <button
@@ -156,7 +156,7 @@ export default function Cart() {
         <div className="sticky bottom-24 bg-card/90 backdrop-blur-md rounded-2xl border border-border/60 p-4 shadow-elegant">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</span>
-            <span className="font-display text-2xl font-black text-foreground tabular-nums">
+            <span className="text-2xl font-bold text-foreground tabular-nums">
               {currencySymbol(cafe.currency)}{total.toFixed(2)}
             </span>
           </div>
@@ -172,7 +172,7 @@ export default function Cart() {
             <Button
               variant="hero"
               size="lg"
-              className="flex-[1.5] h-12 text-xs font-black rounded-xl"
+              className="flex-[1.5] h-12 text-xs font-bold rounded-xl"
               onClick={handleCheckout}
               disabled={placing}
             >

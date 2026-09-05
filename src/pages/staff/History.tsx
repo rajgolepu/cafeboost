@@ -57,7 +57,7 @@ export default function StaffHistory() {
       <StaffLayout title="My history" subtitle="Not assigned to any cafe">
         <Card className="p-10 text-center">
           <AlertCircle className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Not assigned to a cafe</p>
+          <p className="text-xl font-bold">Not assigned to a cafe</p>
           <p className="text-sm text-muted-foreground mt-2">
             Your account is not linked to any cafe. Contact the cafe owner for a staff invite.
           </p>
@@ -74,7 +74,7 @@ export default function StaffHistory() {
       {rows.length === 0 ? (
         <Card className="p-10 text-center">
           <HistoryIcon className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No history yet</p>
+          <p className="text-xl font-bold">No history yet</p>
           <p className="text-sm text-muted-foreground mt-2">Orders you accept, cook, or serve will show here.</p>
         </Card>
       ) : (

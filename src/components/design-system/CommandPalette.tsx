@@ -139,7 +139,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 px-0 h-auto text-sm placeholder:text-muted-foreground bg-transparent"
             autoFocus
           />
-          <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
+          <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[11px] font-medium text-muted-foreground shrink-0">
             ESC
           </kbd>
         </div>
@@ -153,7 +153,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           ) : (
             grouped.map((group) => (
               <div key={group.category} className="space-y-1">
-                <div className="px-3 py-1.5 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                <div className="px-3 py-1.5 text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                   {group.category}
                 </div>
                 {group.items.map((item) => {
@@ -187,7 +187,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-border/40 bg-muted/20 text-[10px] text-muted-foreground flex items-center gap-4">
+        <div className="px-4 py-2.5 border-t border-border/40 bg-muted/20 text-[11px] text-muted-foreground flex items-center gap-4">
           <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 rounded bg-muted border border-border/60">↑↓</kbd> navigate</span>
           <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 rounded bg-muted border border-border/60">↵</kbd> select</span>
           <span className="flex items-center gap-1"><kbd className="px-1 py-0.5 rounded bg-muted border border-border/60">esc</kbd> close</span>

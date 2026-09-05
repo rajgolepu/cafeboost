@@ -73,7 +73,7 @@ describe('P0 product bug regressions (integration)', () => {
   });
 
   afterAll(async () => {
-    if (!reachable) return;
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     // cafes delete cascades tables/menu_items/orders; visits/orders cleared above too.
     await pool.query('delete from public.cafes where id = $1', [cafeId]);
     await pool.query('delete from public.user_roles where user_id = any($1)', [[ownerId, customerId]]);
@@ -81,8 +81,8 @@ describe('P0 product bug regressions (integration)', () => {
     await pool.end();
   });
 
-  it('B1: a new cafe is seeded with 4 default tables (T1–T4)', async () => {
-    if (!reachable) return;
+  it('B1: a new cafe is seeded with 4 default tables (T1–T4)', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const { rows: [cafe] } = await pool.query(
       "insert into public.cafes (name, slug) values ('P0 Trigger Cafe','p0-trigger-'||gen_random_uuid()::text) returning id",
     );
@@ -96,8 +96,8 @@ describe('P0 product bug regressions (integration)', () => {
     await pool.query('delete from public.cafes where id = $1', [cafe.id]);
   });
 
-  it('B3: get_platform_metrics reports GMV in INR, not paise (/100 regression tripwire)', async () => {
-    if (!reachable) return;
+  it('B3: get_platform_metrics reports GMV in INR, not paise (/100 regression tripwire)', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     // Tripwire: the paise assumption must not reappear in either function
     // body. Strip SQL comments first so the check matches code, not prose.
     const { rows: fns } = await pool.query(
@@ -127,8 +127,8 @@ describe('P0 product bug regressions (integration)', () => {
     expect(Number(after.rows[0].gmv) - Number(before.rows[0].gmv)).toBeCloseTo(123.45, 2);
   });
 
-  it('B4: placing an order records one customer_visit per session', async () => {
-    if (!reachable) return;
+  it('B4: placing an order records one customer_visit per session', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await pool.query(
       `insert into public.menu_items (id, cafe_id, name, category, price, available)
        values ($1,$2,'P0 Latte','Test',100,true)`,

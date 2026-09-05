@@ -1,7 +1,12 @@
 name: Security
 
 on:
+  # 2026-09 audit fix (P0.4): security scans only ran on pushes to
+  # main/develop and a weekly cron — a vulnerable dependency merged cleanly
+  # through a PR without ever being scanned. They now run on every PR too.
   push:
+    branches: [ main, develop ]
+  pull_request:
     branches: [ main, develop ]
   schedule:
     - cron: '0 0 * * 0'  # Weekly
@@ -21,14 +26,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # 2026-09 audit fix: continue-on-error made this check decorative —
+      # any number of high/critical advisories merged unflagged. It now
+      # fails the job at high severity. To triage a known/accepted finding,
+      # use `npm audit fix` or an allowlist via `overrides` — not this flag.
       - name: Audit dependencies
         run: npm audit --audit-level=high
-        continue-on-error: true
 
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Scan for secrets
         uses: trufflesecurity/trufflehog@main

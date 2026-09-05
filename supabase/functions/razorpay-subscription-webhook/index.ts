@@ -76,19 +76,22 @@ Deno.serve(async (req) => {
   const payment = evt.payload?.payment?.entity;
   const subId = sub?.id ?? payment?.subscription_id;
 
-  // Find our cafe_subscription row by razorpay_subscription_id
-  let cafeSubId: string | null = null;
-  let cafeId: string | null = null;
-  if (subId) {
-    const { data } = await admin
-      .from("cafe_subscriptions")
-      .select("id, cafe_id")
-      .eq("razorpay_subscription_id", subId)
-      .maybeSingle();
-    if (data) { cafeSubId = data.id; cafeId = data.cafe_id; }
-  }
-
   try {
+    // Find our cafe_subscription row by razorpay_subscription_id. This
+    // lookup used to live outside the try block — a DB error here threw an
+    // unhandled exception and Deno leaked the stack to the caller (2026-09
+    // audit fix P1.2).
+    let cafeSubId: string | null = null;
+    let cafeId: string | null = null;
+    if (subId) {
+      const { data } = await admin
+        .from("cafe_subscriptions")
+        .select("id, cafe_id")
+        .eq("razorpay_subscription_id", subId)
+        .maybeSingle();
+      if (data) { cafeSubId = data.id; cafeId = data.cafe_id; }
+    }
+
     switch (evt.event) {
       case "subscription.activated": {
         if (cafeSubId) {
@@ -96,8 +99,15 @@ Deno.serve(async (req) => {
           // We stash it there in razorpay-create-subscription so the activation
           // can restore it to our DB without re-querying Razorpay.
           const internalPlanId = sub?.notes?.internal_plan_id ?? null;
+          // Price lock (2026-09 audit P2.4): prefer the price the owner agreed
+          // to at checkout time, stashed in notes at subscription creation.
+          // Only fall back to the CURRENT plan price for legacy subscriptions
+          // created before the notes field existed.
+          const agreedPriceRaw = sub?.notes?.agreed_price_monthly_inr;
           let lockedPriceInr: number | null = null;
-          if (internalPlanId) {
+          if (agreedPriceRaw !== undefined && agreedPriceRaw !== null && !Number.isNaN(Number(agreedPriceRaw))) {
+            lockedPriceInr = Number(agreedPriceRaw);
+          } else if (internalPlanId) {
             const { data: pl } = await admin
               .from("subscription_plans")
               .select("price_monthly_inr")
@@ -181,7 +191,9 @@ Deno.serve(async (req) => {
 
     return new Response("ok");
   } catch (e) {
+    // Log details server-side only; return a generic body so the caller
+    // (and anyone probing the endpoint) never sees DB/driver internals.
     console.error("subscription webhook error", e);
-    return new Response((e as Error).message, { status: 500 });
+    return new Response("webhook processing failed", { status: 500 });
   }
 });

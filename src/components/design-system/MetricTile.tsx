@@ -35,18 +35,17 @@ export function MetricTile({
         to && "cursor-pointer"
       )}
     >
-      <div className="absolute top-0 right-0 w-20 h-20 bg-accent/5 rounded-full -translate-y-8 translate-x-8" />
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+        <p className="text-xs font-medium text-muted-foreground">
           {label}
         </p>
         <div className="flex items-center gap-2">
           {growthPct !== undefined && (
             <div
               className={cn(
-                "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold",
-                isPositive && "bg-success/15 text-success",
-                isNegative && "bg-destructive/15 text-destructive",
+                "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold font-mono-numbers",
+                isPositive && "bg-success/10 text-success",
+                isNegative && "bg-destructive/10 text-destructive",
                 isFlat && "bg-muted text-muted-foreground"
               )}
             >
@@ -60,8 +59,8 @@ export function MetricTile({
             </div>
           )}
           {Icon && (
-            <div className="w-8 h-8 rounded-lg bg-accent/15 grid place-items-center shrink-0">
-              <Icon className="w-4 h-4 text-accent" />
+            <div className="w-8 h-8 rounded-lg bg-secondary border border-border/60 grid place-items-center shrink-0">
+              <Icon className="w-4 h-4 text-muted-foreground" />
             </div>
           )}
         </div>
@@ -71,7 +70,7 @@ export function MetricTile({
         {loading ? (
           <div className="h-8 w-24 bg-muted animate-pulse rounded" />
         ) : (
-          <span className="font-mono-numbers text-3xl font-bold tracking-tight text-foreground">
+          <span className="font-mono-numbers text-3xl font-semibold tracking-tight text-foreground">
             {value}
           </span>
         )}
@@ -80,7 +79,7 @@ export function MetricTile({
       <p className="text-xs text-muted-foreground mt-1.5 flex items-center justify-between">
         <span>{sub}</span>
         {to && (
-          <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground/60 opacity-0 group-hover:opacity-100 group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-150" />
+          <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground/50 opacity-0 group-hover:opacity-100 group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-150" />
         )}
       </p>
     </SurfaceCard>

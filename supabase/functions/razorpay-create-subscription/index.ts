@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
         plan_id: razorpayPlanId,
         total_count: 12, // 12 months — Razorpay will renew via the customer's saved mandate
         customer_notify: 1,
-        notes: { cafe_id: cafe.id, internal_plan_id: plan.id },
+        notes: { cafe_id: cafe.id, internal_plan_id: plan.id, agreed_price_monthly_inr: plan.price_monthly_inr },
       }),
     });
     const subJson = await subRes.json();

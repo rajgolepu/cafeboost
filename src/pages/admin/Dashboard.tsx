@@ -35,7 +35,7 @@ function StatTile({ label, value, sub, icon: Icon, accent, to }: {
         </div>
       </div>
       <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-4 mb-1">{label}</p>
-      <div className="font-display text-3xl font-bold tracking-tight">{value}</div>
+      <div className="text-3xl font-bold tracking-tight">{value}</div>
       {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
     </Card>
   );
@@ -77,7 +77,7 @@ export default function AdminDashboard() {
       <SuperAdminLayout title="Platform Dashboard">
         <Card className="p-10 text-center">
           <AlertCircle className="w-12 h-12 text-destructive/40 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">Couldn't load metrics</p>
+          <p className="text-xl font-bold">Couldn't load metrics</p>
           <p className="text-sm text-muted-foreground mt-2">{error ?? "No data returned."}</p>
         </Card>
       </SuperAdminLayout>
@@ -120,7 +120,7 @@ export default function AdminDashboard() {
 
       {/* Subscription breakdown */}
       <Card className="p-5 mb-4">
-        <h2 className="font-display text-lg font-bold mb-4 flex items-center gap-2">
+        <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
           <CreditCard className="w-4 h-4 text-accent" /> Subscription breakdown
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -134,7 +134,7 @@ export default function AdminDashboard() {
 
       {/* Quick actions */}
       <Card className="p-5">
-        <h2 className="font-display text-lg font-bold mb-3">Quick actions</h2>
+        <h2 className="text-lg font-bold mb-3">Quick actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <Link to="/admin/cafes"><Button variant="outline" className="w-full justify-start text-xs h-9">Browse all cafes</Button></Link>
           <Link to="/admin/subscriptions"><Button variant="outline" className="w-full justify-start text-xs h-9">Manage subscriptions</Button></Link>
@@ -150,13 +150,13 @@ function StateChip({ label, value, variant }: { label: string; value: number; va
   const styles = {
     info: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
     success: "bg-success/10 text-success",
-    warning: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    warning: "bg-warning/10 text-warning",
     muted: "bg-muted text-muted-foreground",
   };
   return (
     <div className={`p-3 rounded-xl ${styles[variant]}`}>
-      <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">{label}</p>
-      <p className="text-2xl font-display font-bold mt-0.5">{value}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest opacity-80">{label}</p>
+      <p className="text-2xl font-bold mt-0.5">{value}</p>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export default function AdminBilling() {
       ) : events.length === 0 ? (
         <Card className="p-10 text-center">
           <Receipt className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="font-display text-xl font-bold">No billing events yet</p>
+          <p className="text-xl font-bold">No billing events yet</p>
           <p className="text-sm text-muted-foreground mt-2">Events appear here when subscriptions are created, charged, refunded, or modified.</p>
         </Card>
       ) : (
@@ -69,7 +69,7 @@ export default function AdminBilling() {
                   <td className="px-4 py-3"><Badge variant="outline">{e.event_type}</Badge></td>
                   <td className="px-4 py-3 font-mono text-xs">{e.cafe_id?.slice(0, 8) ?? "—"}</td>
                   <td className="px-4 py-3 text-right font-semibold">{fmtINR(e.amount_inr)}</td>
-                  <td className="px-4 py-3 font-mono text-[10px] text-muted-foreground">
+                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
                     {e.razorpay_payment_id && <span>pay {e.razorpay_payment_id.slice(0, 14)}…</span>}
                     {e.razorpay_subscription_id && <span> sub {e.razorpay_subscription_id.slice(0, 14)}…</span>}
                   </td>

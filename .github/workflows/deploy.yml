@@ -1,10 +1,14 @@
 name: Deploy Infrastructure
 
 on:
-  push:
-    branches:
-      - main
-      - develop
+  # 2026-09 audit fix (P0.4): deploy previously triggered on every push,
+  # independently of CI — a commit that failed lint/typecheck/tests could
+  # still ship migrations straight to the production database. Deploy now
+  # runs only after the CI workflow succeeds on the target branch.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, develop]
   workflow_dispatch:
     inputs:
       environment:
@@ -22,13 +26,19 @@ env:
 # This workflow handles Supabase infrastructure (Migrations & Edge Functions).
 # Frontend deployment is handled automatically by Vercel via Git Integration.
 jobs:
+  # workflow_run dispatches for manual runs; guard against failed CI runs.
   deploy-supabase-staging:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/develop' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+    if: >
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'develop')
+      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
     environment:
       name: staging
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Deploy the exact commit CI validated, not whatever is on the branch tip now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -42,10 +52,14 @@ jobs:
       - name: Deploy database migrations (staging)
         run: |
           npx supabase link --project-ref ${{ secrets.STAGING_SUPABASE_PROJECT_ID }}
-          npx supabase db push --include-all
+          # 2026-09 audit fix: dropped --include-all. It force-applied
+          # migrations SUPABASE BELIEVES were already applied, masking
+          # drift; the default reviews unapplied migrations and fails
+          # loudly on divergence for a human decision instead.
+          npx supabase db push
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD || secrets.SUPABASE_DB_PASSWORD }}
 
       - name: Deploy Edge Functions (staging)
         run: npx supabase functions deploy --project-ref ${{ secrets.STAGING_SUPABASE_PROJECT_ID }}
@@ -54,11 +68,15 @@ jobs:
 
   deploy-supabase-production:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    if: >
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
     environment:
       name: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -72,7 +90,7 @@ jobs:
       - name: Deploy database migrations (production)
         run: |
           npx supabase link --project-ref ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
-          npx supabase db push --include-all
+          npx supabase db push
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

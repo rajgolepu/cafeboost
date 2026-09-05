@@ -84,8 +84,8 @@ describe('KDS pairing + staff join (integration)', () => {
     await pool.end();
   });
 
-  it('BUG-5: KDS device pairs with a one-time code and returns a token', async () => {
-    if (!reachable) return;
+  it('BUG-5: KDS device pairs with a one-time code and returns a token', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const code = 'PAIR01';
     await pool.query(
       'update public.cafes set kds_pairing_code = $1, kds_pairing_code_set_at = now() where id = $2',
@@ -108,18 +108,25 @@ describe('KDS pairing + staff join (integration)', () => {
     expect(cleared.rows[0].kds_pairing_code).toBeNull();
   });
 
-  it('BUG-5: pairing with a bogus code is rejected', async () => {
-    if (!reachable) return;
-    await expect(
-      pool.query('select public.kds_pair_device_v3(_code := $1, _identifier := $2) as out', [
-        'NOPE99',
-        'it-pair-bad-' + Date.now(),
-      ]),
-    ).rejects.toThrow(/Invalid pairing code/i);
+  it('BUG-5: pairing with a bogus code is rejected', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+    // User-input failures return in-band {"error": ...} (2026-09 fix) so the
+    // attempt log commits — the brute-force limiter actually locks now.
+    const out = await pool.query(
+      'select public.kds_pair_device_v3(_code := $1, _identifier := $2) as out',
+      ['NOPE99', 'it-pair-bad-' + Date.now()],
+    );
+    expect((out.rows[0].out as { error?: string }).error).toMatch(/Invalid pairing code/i);
+    // The failed attempt must PERSIST (the old RAISE rolled it back — the
+    // limiter was dead code).
+    const logged = await pool.query(
+      "select count(*)::int as n from public.kds_pairing_attempts where identifier like 'it-pair-bad-%' and success = false",
+    );
+    expect(logged.rows[0].n).toBeGreaterThan(0);
   });
 
-  it('BUG-6: staff joins via invite code and lands as active', async () => {
-    if (!reachable) return;
+  it('BUG-6: staff joins via invite code and lands as active', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const invite = 'JOIN01';
     await pool.query(
       `insert into public.cafe_staff_codes (cafe_id, code, role, active, max_uses, token, created_by)
@@ -147,13 +154,13 @@ describe('KDS pairing + staff join (integration)', () => {
     expect(row.rows[0].status).toBe('active');
   });
 
-  it('BUG-6: joining with an invalid code is rejected', async () => {
-    if (!reachable) return;
+  it('BUG-6: joining with an invalid code is rejected', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     // A signed-in user attempting a bad code must get the invite error (not "Not signed in").
-    await expect(
-      asUser(staffId, async (client) => {
-        await client.query('select public.join_staff_with_code(_code := $1) as out', ['BAD99']);
-      }),
-    ).rejects.toThrow(/Invalid or expired invite/i);
+    const out = await asUser(staffId, async (client) => {
+      const r = await client.query('select public.join_staff_with_code(_code := $1) as out', ['BAD99']);
+      return r.rows[0].out;
+    });
+    expect((out as { error?: string }).error).toMatch(/Invalid or expired invite/i);
   });
 });

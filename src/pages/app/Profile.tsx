@@ -46,7 +46,7 @@ export default function CustomerProfile() {
           <div className="w-14 h-14 rounded-full bg-accent-soft grid place-items-center mx-auto mb-4">
             <LogIn className="w-7 h-7 text-accent" />
           </div>
-          <p className="font-display text-xl font-bold">Sign in to view your profile</p>
+          <p className="text-xl font-bold">Sign in to view your profile</p>
           <p className="text-sm text-muted-foreground mt-2">Create a free account to save your details, track orders, and earn rewards.</p>
           <div className="flex flex-col gap-2 mt-6">
             <Button variant="hero" onClick={() => navigate("/auth?mode=signup")}>

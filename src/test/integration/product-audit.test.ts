@@ -166,7 +166,7 @@ describe('Full product audit (integration)', () => {
   });
 
   afterAll(async () => {
-    if (!reachable) return;
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     try {
       await pool.query('delete from public.orders where cafe_id = $1', [cafeId]);
       await pool.query('delete from public.bookings where cafe_id = $1', [cafeId]);
@@ -192,8 +192,8 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 1 · ONBOARDING CHAIN ═══════════════════════════════════════════
-  it('new signup gets a profile + customer role (auth trigger)', async () => {
-    if (!reachable) return;
+  it('new signup gets a profile + customer role (auth trigger)', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const { rows: prof } = await pool.query(
       'select role, cafe_id from public.profiles where user_id = $1', [custId]);
     expect(prof).toHaveLength(1);
@@ -203,8 +203,8 @@ describe('Full product audit (integration)', () => {
     expect(roles).toHaveLength(1);
   });
 
-  it('new cafe starts trialing with 4 seeded tables (B1) — and become_cafe_owner links profile', async () => {
-    if (!reachable) return;
+  it('new cafe starts trialing with 4 seeded tables (B1) — and become_cafe_owner links profile', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const { rows: sub } = await pool.query(
       'select status from public.cafe_subscriptions where cafe_id = $1', [cafeId]);
     expect(sub).toHaveLength(1);
@@ -221,8 +221,8 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 2 · SUBSCRIPTION GATE (DB-enforced, not UI) ════════════════════
-  it('trialing cafe can accept orders; cancelled cafe is blocked by the gate trigger', async () => {
-    if (!reachable) return;
+  it('trialing cafe can accept orders; cancelled cafe is blocked by the gate trigger', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const allowed = await pool.query('select can_accept_orders($1) as ok', [cafeId]);
     expect(allowed.rows[0].ok).toBe(true);
 
@@ -244,8 +244,8 @@ describe('Full product audit (integration)', () => {
   let orderA = ''; // dine-in on T3, session sess-audit-1
   let orderB = ''; // second paid order, same session (no extra visit)
 
-  it('place_order computes tax/points, invoices, and occupies the table for dine-in', async () => {
-    if (!reachable) return;
+  it('place_order computes tax/points, invoices, and occupies the table for dine-in', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const items = JSON.stringify([{ menu_item_id: latteId, quantity: 2 }]); // ₹200 + 5% = ₹210
     const res = await asUser(custId, (c) => c.query(
       "select place_order_and_update_loyalty($1,$2,'Audit Cust',null,null,'table','T3',$3::jsonb,'sess-audit-1') as r",
@@ -268,8 +268,8 @@ describe('Full product audit (integration)', () => {
     expect(t[0].status).toBe('occupied'); // occupy_table_on_order trigger
   });
 
-  it('rejects bad orders: empty cart, zero qty, unavailable item, cross-cafe item, impostor', async () => {
-    if (!reachable) return;
+  it('rejects bad orders: empty cart, zero qty, unavailable item, cross-cafe item, impostor', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await expectThrow(
       asUser(custId, (c) => c.query(
         "select place_order_and_update_loyalty($1,$2,'x',null,null,'app',null,'[]'::jsonb,null)",
@@ -296,8 +296,8 @@ describe('Full product audit (integration)', () => {
         [cafeId, staffId, JSON.stringify([{ menu_item_id: latteId, quantity: 1 }])])), /not authorised/i);
   });
 
-  it('owner advances placed→accepted→preparing→ready→served; completion demands payment', async () => {
-    if (!reachable) return;
+  it('owner advances placed→accepted→preparing→ready→served; completion demands payment', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     for (const next of ['accepted', 'preparing', 'ready', 'served']) {
       await asUser(ownerId, (c) => c.query('select advance_order_workflow($1,$2)', [orderA, next]));
       const { rows } = await pool.query('select status from public.orders where id=$1', [orderA]);
@@ -308,8 +308,8 @@ describe('Full product audit (integration)', () => {
       /must be paid before completion/i);
   });
 
-  it('mark_order_paid credits loyalty exactly once per session; completion frees the table', async () => {
-    if (!reachable) return;
+  it('mark_order_paid credits loyalty exactly once per session; completion frees the table', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asUser(ownerId, (c) => c.query('select mark_order_paid($1)', [orderA]));
     const { rows: m1 } = await pool.query(
       'select loyalty_points, total_visits from public.loyalty_memberships where cafe_id=$1 and customer_user_id=$2',
@@ -338,8 +338,8 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 4 · CANCELS ════════════════════════════════════════════════════
-  it('customer can cancel own pending order, but not someone else\'s', async () => {
-    if (!reachable) return;
+  it('customer can cancel own pending order, but not someone else\'s', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const items = JSON.stringify([{ menu_item_id: bunId, quantity: 2 }]);
     const mine = await asUser(custId, (c) => c.query(
       "select place_order_and_update_loyalty($1,$2,'Audit Cust',null,null,'app',null,$3::jsonb,null) as r",
@@ -365,8 +365,8 @@ describe('Full product audit (integration)', () => {
   let booking2 = '';
   const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
 
-  it('slots RPC exposes real availability and reflects taken tables', async () => {
-    if (!reachable) return;
+  it('slots RPC exposes real availability and reflects taken tables', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     // get_available_slots_for_cafe returns SETOF(time_slot, total_tables,
     // available_tables, ...) — one row per slot.
     const slotsBefore = await pool.query(
@@ -389,8 +389,8 @@ describe('Full product audit (integration)', () => {
     expect(Number(at1900After.available_tables)).toBeLessThan(Number(at1900.available_tables));
   });
 
-  it('double-booking a table is rejected; another table at the same time is fine', async () => {
-    if (!reachable) return;
+  it('double-booking a table is rejected; another table at the same time is fine', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await expectThrow(
       asUser(staffId, (c) => c.query(
         'select create_booking_atomic($1,$2,$3,null,$4::date,$5,2,null,$6,null,null)',
@@ -402,8 +402,8 @@ describe('Full product audit (integration)', () => {
     booking2 = String(res.rows[0].r);
   });
 
-  it('table too small for the party is rejected', async () => {
-    if (!reachable) return;
+  it('table too small for the party is rejected', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await expectThrow(
       asUser(custId, (c) => c.query(
         'select create_booking_atomic($1,$2,$3,null,$4::date,$5,4,null,$6,null,null)',
@@ -411,8 +411,8 @@ describe('Full product audit (integration)', () => {
       /too small/i);
   });
 
-  it('modify moves the booking and frees the old slot; cancel frees the table', async () => {
-    if (!reachable) return;
+  it('modify moves the booking and frees the old slot; cancel frees the table', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asUser(staffId, (c) => c.query(
       'select modify_booking_atomic($1,$2::date,$3,4,$4,null,null)',
       [booking2, tomorrow, '20:00', 'T3']));
@@ -434,8 +434,8 @@ describe('Full product audit (integration)', () => {
     booking1 = String(again.rows[0].r);
   });
 
-  it('check-in (staff action) then complete a booking', async () => {
-    if (!reachable) return;
+  it('check-in (staff action) then complete a booking', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asUser(ownerId, (c) => c.query('select check_in_booking($1)', [booking1]));
     const { rows: ci } = await pool.query('select status from public.bookings where id=$1', [booking1]);
     expect(ci[0].status).toBe('checked_in');
@@ -445,8 +445,8 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 6 · LOYALTY REDEMPTION ═════════════════════════════════════════
-  it('redeem deducts points and pends; approve redeems; others\' owners are unauthorised', async () => {
-    if (!reachable) return;
+  it('redeem deducts points and pends; approve redeems; others\' owners are unauthorised', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const { rows: reward } = await pool.query(
       `insert into public.loyalty_rewards (cafe_id, title, required_points, kind, metadata, active)
        values ($1,'Free Latte',30,'points','{}',true) returning id`, [cafeId]);
@@ -468,13 +468,17 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 7 · KDS ════════════════════════════════════════════════════════
-  it('KDS: wrong PIN rejected, right PIN pairs, device scoped to its cafe only', async () => {
-    if (!reachable) return;
+  it('KDS: wrong PIN rejected, right PIN pairs, device scoped to its cafe only', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asUser(ownerId, (c) => c.query("select kds_set_credentials($1,'AUDIT-KDS','4321')", [cafeId]));
 
-    await expectThrow(
-      asAnon((c) => c.query("select kds_pair_device_v3(null,'9999',$1,'audit-kds','audit-runner-1')", [slug])),
-      /invalid pin/i);
+    // Wrong PIN returns in-band {"error": ...} (2026-09 fix: RAISE rolled
+    // back the attempt log, silently disabling the brute-force limiter).
+    const wrongPin = await asAnon(async (c) => {
+      const r = await c.query("select kds_pair_device_v3(null,'9999',$1,'audit-kds','audit-runner-1') as out", [slug]);
+      return r.rows[0].out as { error?: string };
+    });
+    expect(wrongPin.error).toMatch(/invalid pin/i);
 
     const pair = await asAnon((c) => c.query(
       "select kds_pair_device_v3(null,'4321',$1,'audit-kds','audit-runner-2') as r", [slug]));
@@ -505,8 +509,8 @@ describe('Full product audit (integration)', () => {
   });
 
   // ═══ 8 · STAFF ══════════════════════════════════════════════════════
-  it('staff join via invite code, clock in/out, invite max-uses enforced', async () => {
-    if (!reachable) return;
+  it('staff join via invite code, clock in/out, invite max-uses enforced', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await pool.query(
       `insert into public.cafe_staff_codes (cafe_id, code, token, role, active, max_uses, created_by)
        values ($1,'AUDIT-STAFF',encode(gen_random_bytes(16),'hex'),'runner',true,1,$2)`, [cafeId, ownerId]);
@@ -524,15 +528,17 @@ describe('Full product audit (integration)', () => {
     const off = await asUser(staffId, (c) => c.query('select is_on_shift(auth.uid(), $1) as on', [cafeId]));
     expect(off.rows[0].on).toBe(false);
 
-    // invite exhausted (max_uses 1)
-    await expectThrow(
-      asUser(custId, (c) => c.query("select join_staff_with_code('AUDIT-STAFF','Nope')")),
-      /invalid or expired invite/i);
+    // invite exhausted (max_uses 1) — in-band error since the 2026-09 fix
+    const exhausted = await asUser(custId, async (c) => {
+      const r = await c.query("select join_staff_with_code('AUDIT-STAFF','Nope') as out");
+      return r.rows[0].out as { error?: string };
+    });
+    expect(exhausted.error).toMatch(/invalid or expired invite/i);
   });
 
   // ═══ 9 · RLS TENANT-ISOLATION MATRIX (raw table access) ═════════════
-  it('another cafe owner sees nothing of ours and cannot touch our menu', async () => {
-    if (!reachable) return;
+  it('another cafe owner sees nothing of ours and cannot touch our menu', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const rajOwner = otherOwnerId;
 
     await asAuthed(rajOwner, async (c) => {
@@ -549,8 +555,8 @@ describe('Full product audit (integration)', () => {
     });
   });
 
-  it('customers see only their own orders; staff cannot write menus', async () => {
-    if (!reachable) return;
+  it('customers see only their own orders; staff cannot write menus', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asAuthed(custId, async (c) => {
       const mine = await c.query('select distinct customer_user_id from public.orders where cafe_id = $1', [cafeId]);
       expect(mine.rows.every((r) => r.customer_user_id === custId)).toBe(true);
@@ -562,8 +568,8 @@ describe('Full product audit (integration)', () => {
     });
   });
 
-  it('anon sees public menus of onboarded cafes only, and no orders at all', async () => {
-    if (!reachable) return;
+  it('anon sees public menus of onboarded cafes only, and no orders at all', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asAnon(async (c) => {
       // orders policies reference `cafes`, which anon has no grant for, so a
       // raw anon count errors out instead of leaking rows — either outcome
