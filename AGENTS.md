@@ -122,16 +122,29 @@ secret key never touches the browser:
 - `razorpay-subscription-webhook` — subscription lifecycle webhook
 - `send-email` — transactional email
 - `send-push` — push notifications (VAPID)
-- `otp-send` — issue a phone-OTP login code (rate-limited service-role RPC
-  + swappable SMS adapter: console / android-sms-gateway; see
-  `supabase/functions/_shared/sms.ts`)
+- `otp-send` — issue a phone-OTP login code (rate-limited service-role RPC:
+  5 sends/60s per phone, 30/hour per device fingerprint; swappable SMS
+  adapter: console / android-sms-gateway; see `supabase/functions/_shared/sms.ts`)
 - `otp-verify` — verify the code and bootstrap the session via
   `generateLink(magiclink)` on a deterministic synthetic email
-  `<digits>@otp.cafeboost.app`
+  `<digits>@otp.cafeboost.app`. gotrue issues a SIGNUP-type token when this
+  call creates the user (first-ever login) and a MAGICLINK token afterwards —
+  the response's `verification_type` is passed through to the client and MUST
+  be used in `verifyOtp`, or gotrue 403s with "Email link is invalid or has
+  expired". Also returns `needs_details` for first-time users (details step:
+  name required, email/DOB optional).
 
-> Local edge-function env (SMS gateway creds, `OTP_DEV_EXPOSE_CODE`) lives in
-> git-ignored `supabase/functions/.env` — `supabase start` loads it into the
-> edge-runtime container. Remote projects use `supabase secrets set`.
+> Customer auth (`/auth`) is **phone-OTP only** since 2026-09-05 — email
+> signup/login/magic links were removed for customers. Owners and staff
+> still sign in with email at `/for-cafes/auth`. The OTP code never appears
+> in the HTTP response or the UI (no dev-code hint; `OTP_DEV_EXPOSE_CODE`
+> is gone). Tests mint codes via the service-role RPC instead.
+
+> Local edge-function env (SMS gateway creds, provider, poll interval) lives
+> in git-ignored `supabase/functions/.env` — `supabase start` loads it into the
+> edge-runtime container (docker restart does NOT re-read it; a full
+> `supabase stop && start` cycle does). Remote projects use
+> `supabase secrets set`.
 
 ## Testing & Quality Gates
 
@@ -183,6 +196,18 @@ secret key never touches the browser:
   the code into pairs ("XX XX XX") with neutral wording and `otp-verify`
   normalizes spaced input — do NOT revert either. Production volume needs
   a DLT-registered sender (MSG91/Twilio), not a personal SIM.
+- **Direct inserts into `auth.users` need the full gotrue heap** (see
+  `supabase/seed.sql`): `aud`/`role` = 'authenticated', the local
+  `instance_id`, an `auth.identities` row (email provider, `provider_id` =
+  the email), and EMPTY string — not NULL — token columns. NULL token
+  columns crash gotrue's row scanner ("converting NULL to string is
+  unsupported") and break sign-in for the whole instance.
+- **gotrue `admin.generateLink(magiclink)` issues a SIGNUP token when it
+  creates the user** (first-ever login), MAGICLINK afterwards. The client
+  must verify with the matching `type` or every first-time login fails with
+  "Email link is invalid or has expired" — masked in manual testing because
+  the second attempt (user now exists) succeeds. `otp-verify` passes the
+  real `verification_type` through; keep it that way.
 
 ## Current Branch State
 

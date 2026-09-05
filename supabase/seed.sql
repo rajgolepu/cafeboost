@@ -13,17 +13,46 @@
 
 -- 1. Demo owner (auth + profile + roles). The handle_new_user trigger
 --    creates the profile + 'customer' role on insert; we add 'owner'.
+--
+--    gotrue heap fields matter: rows inserted directly into auth.users need
+--    aud/role='authenticated', the local instance_id, an auth.identities row,
+--    and EMPTY (not NULL) token columns — NULLs crash gotrue's row scanner
+--    with "converting NULL to string is unsupported" on every sign-in.
+--    The bcrypt hash is a fixed $2b$10$ hash of the documented demo password
+--    (same one the live dev DB uses; gotrue verifies $2b$ directly).
 INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  aud, role, instance_id,
+  raw_app_meta_data, raw_user_meta_data,
+  confirmation_token, recovery_token, email_change, email_change_token_new,
+  email_change_token_current, reauthentication_token,
+  created_at, updated_at)
 VALUES (
   '00000000-0000-4000-8000-0000000000c0'::uuid,
   'demo@cafeboost.test',
-  crypt('demo1234', gen_salt('bf')),
+  '$2b$10$kMGBZEoXY8Rhcz3yySZL4OvcCG5MbGSm5EkKx9vwX860iSaz/iys2',
   now(),
+  'authenticated', 'authenticated',
+  '00000000-0000-0000-0000-000000000000'::uuid,
   '{"provider":"email","providers":["email"]}'::jsonb,
   '{"full_name":"Demo Owner"}'::jsonb,
+  '', '', '', '',
+  '', '',
   now(), now()
 ) ON CONFLICT (id) DO NOTHING;
+
+-- gotrue requires a matching auth.identities row for email sign-in.
+-- Convention copied from gotrue's own writes: provider_id = the email,
+-- unique per (provider_id, provider).
+INSERT INTO auth.identities (
+  id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+) VALUES (
+  '00000000-0000-4000-8000-0000000000c0'::uuid,
+  '00000000-0000-4000-8000-0000000000c0'::uuid,
+  'demo@cafeboost.test',
+  '{"sub":"00000000-0000-4000-8000-0000000000c0","email":"demo@cafeboost.test","email_verified":true}'::jsonb,
+  'email',
+  now(), now(), now()
+) ON CONFLICT DO NOTHING;
 
 -- Belt-and-braces in case the trigger misses a column the UI expects.
 INSERT INTO public.profiles (user_id, full_name, email)

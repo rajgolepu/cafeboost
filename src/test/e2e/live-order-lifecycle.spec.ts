@@ -1,12 +1,40 @@
 import { test, expect, type Page } from '@playwright/test';
+import { Pool } from 'pg';
+
+// ── Test-only OTP minting ─────────────────────────────────────────────
+// Customer auth is phone-only: the code exists only in the SMS text, so
+// an automated test cannot read it from the UI (by design — nothing in
+// the response or DOM carries it). For e2e we mint a fresh code through
+// the same service-role RPC the otp-send edge function uses, against the
+// local dev DB (universal non-secret CLI credentials — same connection
+// the vitest integration suites use). The minted code SUPERSEDES the one
+// the UI's "Send code" click issued, so the browser verify consumes it
+// exactly like a user typing their SMS code.
+const E2E_DB_URL =
+  process.env.E2E_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const e2eDb = new Pool({ connectionString: E2E_DB_URL, connectionTimeoutMillis: 4000 });
+
+async function mintOtpCode(localPhone: string): Promise<string> {
+  const digits = localPhone.replace(/\D/g, '');
+  const phone = digits.length === 10 ? `+91${digits}` : `+${digits}`;
+  const { rows } = await e2eDb.query('select public.otp_create_request($1, $2) as r', [phone, 'e2e-fingerprint']);
+  const r = rows[0].r as { code?: string; error?: string };
+  if (!r?.code) throw new Error(`otp_create_request refused: ${r?.error ?? 'unknown'}`);
+  return r.code;
+}
 
 // Credentials are read from environment variables, never committed.
 // Configure via CI secrets (Cursor Cloud / GitHub Actions) or a local
 // .env.e2e file (gitignored). The previous hardcoded values were
 // rotated on 2026-05-20 — do not restore them.
+//
+// The CUSTOMER signs in via phone OTP (customer auth is phone-only since
+// 2026-09-05): E2E_CUSTOMER_PHONE is a 10-digit Indian mobile, and the OTP
+// code is minted directly through the otp-send edge function with the
+// code read back from the service-role RPC (test-only helper in
+// otp_create_request via service key) — no email/password involved.
 const CUSTOMER = {
-  email: process.env.E2E_CUSTOMER_EMAIL ?? '',
-  pass: process.env.E2E_CUSTOMER_PASSWORD ?? '',
+  phone: process.env.E2E_CUSTOMER_PHONE ?? '',
 };
 const OWNER = {
   email: process.env.E2E_OWNER_EMAIL ?? '',
@@ -15,17 +43,21 @@ const OWNER = {
 const TARGET_CAFE = process.env.E2E_TARGET_CAFE ?? '';
 
 const E2E_CREDS_PRESENT =
-  !!CUSTOMER.email && !!CUSTOMER.pass &&
+  !!CUSTOMER.phone &&
   !!OWNER.email && !!OWNER.pass &&
   !!TARGET_CAFE;
 
 test.describe('Live Order Lifecycle', () => {
   test.skip(
     !E2E_CREDS_PRESENT,
-    'E2E_CUSTOMER_EMAIL/PASSWORD, E2E_OWNER_EMAIL/PASSWORD, and E2E_TARGET_CAFE must be set to run this spec.',
+    'E2E_CUSTOMER_PHONE, E2E_OWNER_EMAIL/PASSWORD, and E2E_TARGET_CAFE must be set to run this spec.',
   );
 
   test('Full Customer to Owner Workflow', async ({ browser }) => {
+    // The phone-OTP login alone takes ~10s (SMS send + verify + first-login
+    // details step); the full lifecycle across two browser contexts needs
+    // more than the 60s config default.
+    test.setTimeout(180_000);
     // 1. Setup Isolated Contexts
     const ownerContext = await browser.newContext();
     const customerContext = await browser.newContext();
@@ -43,13 +75,34 @@ test.describe('Live Order Lifecycle', () => {
     await ownerPage.waitForURL(/.*dashboard/, { timeout: 30000 });
     console.log('✅ Owner: Logged in.');
 
-    // ── CUSTOMER: LOGIN ──
-    console.log('🚀 Customer: Logging in...');
+    // ── CUSTOMER: LOGIN (phone OTP) ──
+    console.log('🚀 Customer: Logging in with phone OTP...');
     await customerPage.goto('/#/auth');
-    await customerPage.waitForSelector('input[type="email"]', { timeout: 30000 });
-    await customerPage.locator('input[type="email"]').fill(CUSTOMER.email);
-    await customerPage.locator('input[type="password"]').fill(CUSTOMER.pass);
-    await customerPage.getByRole('button', { name: /Sign In/i }).first().click();
+    await customerPage.waitForSelector('#phone-login', { timeout: 30000 });
+    await customerPage.locator('#phone-login').fill(CUSTOMER.phone);
+    await customerPage.getByRole('button', { name: /Send code/i }).click();
+    await customerPage.waitForSelector('#otp-code', { timeout: 30000 });
+
+    // Phone-only auth: the code is never in the UI or the HTTP response.
+    // E2e runs with the console SMS provider — mint the code directly via
+    // the service-role RPC (same path the edge function uses) and consume
+    // it in the browser exactly as a user typing their SMS code.
+    const otpCode = await mintOtpCode(CUSTOMER.phone);
+    await customerPage.locator('#otp-code').fill(otpCode);
+    await customerPage.getByRole('button', { name: /Verify & sign in/i }).click();
+    // First-time users land on the details step — complete it. The verify
+    // round-trip (RPC + generateLink + gotrue exchange) takes several
+    // seconds on the local stack; locator.isVisible() does NOT wait, so use
+    // waitFor to actually poll for the step to mount.
+    const details = customerPage.locator('#full_name');
+    const detailsNeeded = await details
+      .waitFor({ state: 'visible', timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+    if (detailsNeeded) {
+      await details.fill('E2E Customer');
+      await customerPage.getByRole('button', { name: /Start ordering/i }).click();
+    }
     await expect(customerPage).toHaveURL(/.*discover|.*app/, { timeout: 30000 });
     console.log('✅ Customer: Logged in.');
 
@@ -66,7 +119,9 @@ test.describe('Live Order Lifecycle', () => {
     await customerPage.locator('button:has-text("Add")').first().click();
 
     console.log('🚀 Customer: Proceeding to checkout...');
-    await customerPage.locator('button:has-text("item")').click();
+    // Redesigned FloatingCart: collapsed bar says "View cart" (the "X item"
+    // text lives in the expanded sheet, not on the collapsed button).
+    await customerPage.getByRole('button', { name: /View cart/i }).click();
     await customerPage.locator('button:has-text("Pay")').click();
 
     console.log('🚀 Customer: Selecting Cash payment...');

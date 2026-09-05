@@ -10,9 +10,10 @@
  *   B. RPC grants — otp_create_request / otp_verify_request are executable
  *      by service_role ONLY. anon + authenticated must get
  *      "permission denied".
- *   C. otp_create_request rate limits — 60s per-phone cooldown, 3
- *      successes / 15 min, 8 per device fingerprint / hour, and code
- *      hygiene (6 digits, raw code only via RPC, single unconsumed row).
+ *   C. otp_create_request rate limits (20260905040000, phone-only auth) —
+ *      5 sends / rolling 60s per phone (no separate 15-min window),
+ *      30 per device fingerprint / hour, and code hygiene (6 digits, raw
+ *      code only via RPC, single unconsumed row).
  *   D. otp_verify_request limiter — 5 wrong attempts burn the code, and
  *      a consumed code never verifies twice.
  *
@@ -42,10 +43,6 @@ async function verifyRequest(phone: string, code: string) {
   return rows[0].r as { ok?: boolean; error?: string };
 }
 
-async function markSuccess(logId: number) {
-  await pool.query('select public.otp_mark_send_success($1)', [logId]);
-}
-
 describe('Phone-OTP login (integration)', () => {
   let reachable = false;
   // Unique-per-run suffix: vitest runs test FILES in parallel and the
@@ -56,8 +53,6 @@ describe('Phone-OTP login (integration)', () => {
   // are keyed on phone/fingerprint, so fixed numbers would collide.
   const SFX = String(Date.now() % 1e8).padStart(8, '0').slice(-8); // 8 digits
   const PH = `+9197${SFX.slice(0, 7)}1`;
-  const PH2 = `+9197${SFX.slice(0, 7)}2`;
-  const PH3 = `+9197${SFX.slice(0, 7)}3`;
   const FP = `test-fp-${SFX}`;
 
   const createdUserIds: string[] = [];
@@ -173,54 +168,36 @@ describe('Phone-OTP login (integration)', () => {
       expect(rows[0].salt).toMatch(/^[0-9a-f]{32}$/);
     });
 
-    it('cools down 60s per phone (second immediate send denied)', async () => {
-      const r2 = await createRequest(PH);
-      expect(r2.error).toMatch(/wait a minute/i);
+    it('allows 5 sends / rolling 60s per phone, denies the 6th', async () => {
+      // The rate-limit migration (20260905040000) removed the old 60s
+      // cooldown + 3/15min window in favor of 5-per-60s. PH already got
+      // its issuance code above ("issues a 6-digit code...") — that's 1.
+      for (let i = 0; i < 4; i++) {
+        const r = await createRequest(PH);
+        expect(r.ok, `send ${i + 2} of 5 should pass`).toBe(true);
+      }
+      const sixth = await createRequest(PH);
+      expect(sixth.error).toMatch(/too many codes|wait a minute/i);
     });
 
-    it('caps 3 successes / 15 min per phone', async () => {
-      // PH2: three successes back-to-back would normally trip the 60s
-      // cooldown — clear the send log timestamps' effect by deleting the
-      // rows between sends is NOT how the edge function behaves, so
-      // instead: send three successes, then ensure cooldown blocks and
-      // the 4th after cooldown-window manipulation is volume-capped.
-      for (let i = 0; i < 3; i++) {
-        const r = await createRequest(PH2);
-        expect(r.ok).toBe(true);
-        // Simulate provider success + cooldown passage.
-        await markSuccess(r.log_id);
-        await pool.query(
-          'update public.otp_send_log set created_at = created_at - interval \'61 seconds\' where phone = $1',
-          [PH2],
-        );
+    it('caps 30 requests / hour per device fingerprint', async () => {
+      const fp = `fp30-${SFX}`;
+      // 30 sends from one fingerprint, each on a DISTINCT phone so the
+      // per-phone limit never interferes.
+      for (let i = 0; i < 30; i++) {
+        const p = `+9197${SFX.slice(0, 5)}${String(310 + i).padStart(3, '0')}`;
+        const r = await createRequest(p, fp);
+        expect(r.ok, `fingerprint send ${i + 1}/30 should pass`).toBe(true);
       }
-      const r4 = await createRequest(PH2);
-      expect(r4.error).toMatch(/too many codes/i);
-    });
-
-    it('caps 8 requests / hour per device fingerprint', async () => {
-      for (let i = 0; i < 8; i++) {
-        const r = await createRequest(PH3, `${FP}-${i}`); // phone cooldown also matters — use distinct phones via suffix rotation
-        expect(r.ok ?? r.error).toBeTruthy();
-      }
-      // All from ONE fingerprint via a single fresh phone that just got its code:
-      const fresh = `+9197${SFX.slice(0, 5)}${String(Math.floor(Math.random() * 900) + 100)}`;
-      await createRequest(fresh, FP); // 1st from this fingerprint for this phone
-      // 7 more sends from the same fingerprint, different phones, spaced (no cooldown hit):
-      for (let i = 0; i < 7; i++) {
-        const p = `+9197${SFX.slice(0, 5)}${String(Math.floor(Math.random() * 900) + 200)}`;
-        const r = await createRequest(p, FP);
-        expect(r.ok ?? r.error).toBeTruthy();
-      }
-      const blocked = await createRequest(`+9197${SFX.slice(0, 5)}${String(Math.floor(Math.random() * 900) + 300)}`, FP);
+      const blocked = await createRequest(`+9197${SFX.slice(0, 5)}${String(399).padStart(3, '0')}`, fp);
       expect(blocked.error).toMatch(/too many code requests/i);
     });
 
     it('supersedes: a fresh code invalidates the older unconsumed one', async () => {
       const p = '+919700000099';
       await createRequest(p);
-      // Cooldown: delete only this phone's log row to simulate elapsed time.
-      await pool.query('delete from public.otp_send_log where phone = $1', [p]);
+      // Back-to-back sends are allowed now (5/min) — no log manipulation
+      // needed, this is exactly what a user resending looks like.
       const second = await createRequest(p);
       expect(second.ok).toBe(true);
       const active = await pool.query(

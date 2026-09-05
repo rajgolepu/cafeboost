@@ -16,13 +16,15 @@
 // granted to service_role only, so callers cannot mint codes directly):
 //   { "phone": "+919876543210" }
 //
-// Response: 200 { "ok": true, "expires_in": 300 }
+// Response: 200 { "ok": true, "expires_in": 300, "provider": "..." }
 //           429 { "error": "..." }  (rate limited — do NOT reveal codes)
 //           4xx { "error": "..." }
 //
-// NEVER return the raw code in the HTTP response in production. The only
-// exception is OTP_DEV_EXPOSE_CODE=true for local browser testing without
-// a configured SMS provider (default in .env.e2e / local dev only).
+// The raw code is NEVER returned in the HTTP response — it leaves this
+// function only via the SMS adapter. (The historical OTP_DEV_EXPOSE_CODE
+// debug flag was removed when customer auth went phone-only; for automated
+// tests, read the code from the edge-runtime server log when running the
+// console provider, or from the real SMS on the gateway rig.)
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -45,7 +47,7 @@ async function requestIdentifier(req: Request): Promise<string> {
 }
 
 function isRateLimitError(message: string): boolean {
-  return /Too many|just sent/i.test(message);
+  return /Too many|just sent|wait a minute/i.test(message);
 }
 
 Deno.serve(async (req) => {
@@ -112,14 +114,8 @@ Deno.serve(async (req) => {
       ).catch((err: Error) => console.error("otp_mark_send_success failed (non-fatal):", err.message));
     }
 
-    const devExpose = Deno.env.get("OTP_DEV_EXPOSE_CODE") === "true";
     return json(
-      {
-        ok: true,
-        expires_in: result.expires_in ?? 300,
-        provider: smsProvider(),
-        ...(devExpose ? { dev_code: result.code } : {}),
-      },
+      { ok: true, expires_in: result.expires_in ?? 300, provider: smsProvider() },
       200,
       req.headers.get("origin"),
     );

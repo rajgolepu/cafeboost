@@ -341,6 +341,51 @@ decision).
   the gateway phone must keep the app's SEND_SMS permission granted and
   stay charged/online, or sends fail with the 502 retryable error.
 
+#### B.1.1 Phone-ONLY rewrite + first-login fix (2026-09-05 night session)
+
+Supersedes the toggle/dev-code-hint flow above:
+
+- **Customer auth is phone-OTP ONLY.** Email signup/login/magic links and
+  the Email/Phone toggle were removed from `/auth` (`src/pages/Auth.tsx`
+  fully rewritten: phone → code → details, 12s resend cooldown). Owners
+  and staff still use email at `/for-cafes/auth` (untouched).
+- **First-time details step:** after first-ever login the customer lands on
+  "One last thing" — name (required), email + birthday (optional) — saved
+  through the own-profile RLS policy via `saveDetails()` in
+  `src/services/otp.ts` (no privileged RPC). `otp-verify` reports
+  `needs_details` (profile incomplete ⇔ placeholder full_name = phone).
+  "Skip for now" navigates without saving.
+- **The code never appears in the response or UI.** `OTP_DEV_EXPOSE_CODE`
+  and the dev-code hint are gone entirely; `otp-send` returns only
+  `{ok, expires_in, provider}`. Tests mint codes through the same
+  service-role RPC the edge function uses.
+- **Rate limits relaxed for real UX (migration `20260905040000`):**
+  5 sends/rolling 60s per phone (was 1/60s + 3/15min), 30/hour per device
+  fingerprint (was 8). Verified live: 6th send inside the window denied.
+- **Faster:** SMS gateway poll now exits at "Processed" (device ack) —
+  returns ~2–4s before radio-level "Sent"; default poll interval 1200ms.
+- **P0 fix — first-ever login was broken (caught by the fresh-DB e2e):**
+  gotrue's `admin.generateLink({type:"magiclink"})` issues a **signup**-type
+  token when it creates the user, **magiclink** only for existing users.
+  The client hardcoded `type:"magiclink"`, so every brand-new customer got
+  403 "Email link is invalid or has expired" on their first attempt —
+  masked in manual testing because the retry (user now exists) succeeds
+  and confirms the email. `otp-verify` now validates and passes gotrue's
+  `verification_type` through, and `verifyOtp()` uses it. Unit tests cover
+  both paths (signup/magiclink) plus the 502 on unexpected types.
+- **E2E green on both paths:** `live-order-lifecycle.spec.ts` passes for a
+  brand-new phone (signup token + details step) and an existing one
+  (magiclink), full customer→owner order workflow, 2/2 smoke. Playwright
+  gotcha fixed in the spec: `locator.isVisible()` does NOT wait (the
+  timeout arg is ignored) — use `waitFor({state:'visible'})`.
+- **seed.sql demo owner now actually signs in on a fresh reset:** the
+  direct `auth.users` insert gained the full gotrue heap (aud/role =
+  'authenticated', instance_id, fixed `$2b$10$` bcrypt hash, empty-string
+  token columns — NULLs crash gotrue's scanner) + an `auth.identities` row
+  (provider_id = email; unique on (provider_id, provider)). Validated live
+  with a real gotrue password login against a throwaway user built by the
+  exact seed SQL, then cleaned up.
+
 ### B.2 P0 #1 (found while testing): one anon HTTP request could crash the ENTIRE database
 
 The bundled Supabase Postgres 17.6 (aarch64) SEGFAULTS the whole cluster

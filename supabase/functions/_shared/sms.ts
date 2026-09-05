@@ -4,7 +4,7 @@
 // Selected by SMS_PROVIDER env var:
 //   - "console"   (default): dev mode — the code is logged to the edge
 //     function's server log only. It is NEVER returned in the HTTP
-//     response unless OTP_DEV_EXPOSE_CODE=true (local testing only).
+//     response.
 //   - "sms-gateway": capcom6/android-sms-gateway — an Android phone with
 //     a real SIM becomes the SMS gateway
 //     (https://github.com/capcom6/android-sms-gateway).
@@ -18,12 +18,14 @@
 //
 // The gateway accepts POST /messages with 202 and delivers asynchronously,
 // so a "successful" response alone doesn't mean the phone sent anything.
-// We poll GET /messages/{id} for a few rounds (SMS_GATEWAY_POLL_MS,
-// default 2500ms × 4 tries) to catch fast device-side failures — e.g. the
-// Android app missing its SEND_SMS permission — and turn them into a 502
-// the user can retry, instead of an SMS that silently never arrives.
-// Terminal states: Sent/Delivered → success; Failed/Cancelled → 502;
-// still in flight when the budget runs out → accepted (phone is slow).
+// We poll GET /messages/{id} briefly (SMS_GATEWAY_POLL_MS, default 1200ms
+// × 3 tries) for two outcomes: the device acknowledging the message
+// ("Processed" — good enough; the send is imminent, the user should not
+// wait for carrier confirmation) and fast failures (e.g. the Android app
+// missing its SEND_SMS permission) which become a retryable 502 instead
+// of an SMS that silently never arrives. Sent/Delivered exit the poll
+// early too; still Pending when the budget runs out = accepted (device
+// slow/offline — the message delivers within its TTL).
 // SMS_GATEWAY_POLL_MS=0 skips the poll for lowest response latency.
 //
 // Production adapters (MSG91 / Twilio REST) slot in here later as
@@ -43,10 +45,13 @@ export interface SmsSendResult {
 export type SmsProvider = "console" | "sms-gateway";
 
 const GATEWAY_DEFAULT_BASE = "https://api.sms-gate.app/3rdparty/v1";
-const POLL_TRIES = 4;
+const POLL_TRIES = 3;
 
 /** States where the message's fate is decided — anything else is in flight. */
 const TERMINAL_STATES = new Set(["sent", "delivered", "failed", "cancelled"]);
+/** Device confirmed it took the message ("Processed") or its fate is
+ *  decided — either way there is nothing more worth waiting for. */
+const ACKED_STATES = new Set(["processed", ...TERMINAL_STATES]);
 
 export function smsProvider(): SmsProvider {
   const p = Deno.env.get("SMS_PROVIDER") ?? "console";
@@ -110,7 +115,7 @@ async function awaitTerminalState(
       if (!res.ok) continue; // transient status errors → keep polling
       const msg = (await res.json().catch(() => null)) as GatewayMessage | null;
       const state = (msg?.state ?? "").toLowerCase();
-      if (TERMINAL_STATES.has(state)) {
+      if (ACKED_STATES.has(state)) {
         return { state, detail: msg?.recipients?.[0]?.error };
       }
     } catch {
@@ -161,7 +166,7 @@ async function sendViaSmsGateway(phone: string, text: string): Promise<SmsSendRe
   }
   const accepted = (await res.json().catch(() => null)) as GatewayMessage | null;
 
-  const pollMs = Number(Deno.env.get("SMS_GATEWAY_POLL_MS") ?? 2500);
+  const pollMs = Number(Deno.env.get("SMS_GATEWAY_POLL_MS") ?? 1200);
   const terminal = accepted?.id && pollMs > 0
     ? await awaitTerminalState(base, auth, accepted.id, POLL_TRIES, pollMs)
     : null;

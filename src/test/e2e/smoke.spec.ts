@@ -8,12 +8,8 @@ test('has title', async ({ page }) => {
 });
 
 test('can navigate to login', async ({ page }) => {
-  await page.goto('/');
-
-  // Click the get started button or similar if it exists
-  // For now let's just try to go to /auth directly to see if it loads
+  // Customer auth is phone-OTP only — the page must offer the mobile field.
   await page.goto('/#/auth');
-
-  // Check for some text that should be on the auth page
-  await expect(page.getByText(/Welcome back/i).or(page.getByText(/Join CafeBoost/i))).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  await expect(page.getByText('Mobile number')).toBeVisible();
 });

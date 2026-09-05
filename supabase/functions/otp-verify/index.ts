@@ -12,10 +12,12 @@
 //     2. admin.auth.admin.generateLink({ type: "magiclink", email }) —
 //        gotrue creates the user if missing and returns a hashed_token.
 //        generateLink does NOT send any email; we are the delivery channel
-//        (the code was already delivered by SMS in otp-send).
-//     3. client calls supabase.auth.verifyOtp({ token_hash, type:
-//        "magiclink" }) → gotrue issues a real session with proper
-//        refresh-token rotation, identical to email magic-link login.
+//        (the code was already delivered by SMS in otp-send). NOTE: for a
+//        brand-new user gotrue returns a SIGNUP token, not a magiclink one.
+//     3. client calls supabase.auth.verifyOtp({ token_hash, type }) with
+//        the verification_type returned below → gotrue issues a real session
+//        with proper refresh-token rotation, identical to email magic-link
+//        login.
 //
 //   Why not admin.createUser + admin.generateLink for the *user creation*:
 //   generateLink(magiclink) already upserts — calling createUser first
@@ -107,15 +109,38 @@ Deno.serve(async (req) => {
       return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
     }
 
+    // gotrue issues a SIGNUP token when generateLink creates the user
+    // (first-ever login for this phone) and a MAGICLINK token for existing
+    // users. The client must call verifyOtp with the matching type —
+    // verifying a signup token as magiclink (or vice versa) is rejected
+    // with "Email link is invalid or has expired".
+    const verificationType = link.properties.verification_type;
+    if (verificationType !== "signup" && verificationType !== "magiclink") {
+      console.error("unexpected verification_type from generateLink:", verificationType);
+      return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
+    }
+
     // 3. profile row (role=customer, phone, synthetic email as name) is
     //    created by the on_auth_user_created trigger from the metadata
     //    above; the customer can edit their name in Profile settings.
+    // Phone-only customer auth: first-time users complete their profile
+    // (name / optional email / birthday) right after login. Tell the
+    // client when that step is needed — profile incomplete = the trigger
+    // wrote the phone number as the placeholder full_name.
+    let needsDetails = false;
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("full_name")
+      .eq("user_id", link.user?.id ?? "")
+      .maybeSingle();
+    if (!profile?.full_name || profile.full_name === phone) needsDetails = true;
 
     return json(
       {
         ok: true,
         token_hash: link.properties.hashed_token,
-        verification_type: "magiclink",
+        verification_type: verificationType,
+        needs_details: needsDetails,
       },
       200,
       req.headers.get("origin"),

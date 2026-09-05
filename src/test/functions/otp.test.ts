@@ -49,6 +49,14 @@ const generateLink = vi.fn().mockResolvedValue({
 const mockSupabase = {
   auth: { admin: { generateLink } },
   rpc,
+  // otp-verify reads the profile to decide the needs_details step.
+  from: vi.fn().mockReturnValue({
+    select: vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: { full_name: null }, error: null }),
+      }),
+    }),
+  }),
 };
 
 vi.mock('https://esm.sh/@supabase/supabase-js@2.45.0', () => ({
@@ -100,7 +108,6 @@ describe('Phone-OTP edge functions', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any).fetch = fetchMock;
     testEnv.SMS_PROVIDER = 'console';
-    testEnv.OTP_DEV_EXPOSE_CODE = undefined;
     testEnv.SMS_GATEWAY_USER = undefined;
     testEnv.SMS_GATEWAY_PASSWORD = undefined;
     testEnv.SMS_GATEWAY_DEVICE_ID = undefined;
@@ -118,12 +125,15 @@ describe('Phone-OTP edge functions', () => {
   });
 
   describe('otp-send', () => {
-    it('issues a code and never exposes it by default', async () => {
+    it('issues a code and NEVER exposes it in the response', async () => {
+      // Phone-only auth: the raw code leaves the function only via the SMS
+      // adapter. No dev-code escape hatch exists anymore.
       const { status, body } = await callSend({ phone: '+919876543210' });
       expect(status).toBe(200);
       expect(body.ok).toBe(true);
       expect(body.expires_in).toBe(300);
       expect(body.dev_code).toBeUndefined(); // raw code must stay server-side
+      expect(body.code).toBeUndefined();
       expect(rpc).toHaveBeenCalledWith('otp_create_request', expect.objectContaining({ _phone: '+919876543210' }));
       expect(rpc).toHaveBeenCalledWith('otp_mark_send_success', { _log_id: 42 });
     });
@@ -136,7 +146,7 @@ describe('Phone-OTP edge functions', () => {
     });
 
     it('maps RPC rate-limit errors to 429', async () => {
-      rpcResults.otp_create_request = { error: 'A code was just sent. Please wait a minute.' };
+      rpcResults.otp_create_request = { error: 'Too many codes requested. Please wait a minute.' };
       const { status, body } = await callSend({ phone: '+919876543210' });
       expect(status).toBe(429);
       expect((body as { error: string }).error).toMatch(/wait a minute/i);
@@ -151,11 +161,14 @@ describe('Phone-OTP edge functions', () => {
       expect(r2.status).toBe(400);
     });
 
-    it('exposes the code ONLY when OTP_DEV_EXPOSE_CODE=true (local dev)', async () => {
+    it('exposes the code ONLY server-side — never in the response (phone-only auth)', async () => {
+      // The historical OTP_DEV_EXPOSE_CODE flag is gone; even with it set
+      // (stale env) the response must not carry the code.
       testEnv.OTP_DEV_EXPOSE_CODE = 'true';
       const { status, body } = await callSend({ phone: '+919876543210' });
       expect(status).toBe(200);
-      expect(body.dev_code).toBe('926873');
+      expect(body.dev_code).toBeUndefined();
+      expect((body as { code?: string }).code).toBeUndefined();
       expect(body.ok).toBe(true);
     });
 
@@ -273,17 +286,53 @@ describe('Phone-OTP edge functions', () => {
   });
 
   describe('otp-verify', () => {
-    it('returns token_hash + magiclink type on success', async () => {
+    it('returns token_hash + needs_details on first login, passing gotrue\'s SIGNUP token type through', async () => {
+      // Brand-new phone: generateLink creates the user and returns a
+      // signup-type token. Verifying it as "magiclink" gets 403 — the
+      // edge function must forward the actual verification_type.
+      generateLink.mockResolvedValueOnce({
+        data: { properties: { hashed_token: 'tok_hash_123', verification_type: 'signup' }, user: { id: 'u1' } },
+      });
       const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
       expect(status).toBe(200);
       expect(body.token_hash).toBe('tok_hash_123');
-      expect(body.verification_type).toBe('magiclink');
+      expect(body.verification_type).toBe('signup');
+      expect(body.needs_details).toBe(true); // mocked profile has no full_name
       expect(rpc).toHaveBeenCalledWith('otp_verify_request', { _phone: '+919876543210', _code: '926873' });
       expect(generateLink).toHaveBeenCalledWith({
         type: 'magiclink',
         email: '919876543210@otp.cafeboost.app',
         options: { data: { role: 'customer', full_name: '+919876543210', phone: '+919876543210' } },
       });
+    });
+
+    it('passes the MAGICLINK token type through for existing users', async () => {
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
+      expect(status).toBe(200);
+      expect(body.verification_type).toBe('magiclink'); // mock default = existing user
+    });
+
+    it('responds 502 when generateLink returns an unexpected token type', async () => {
+      // Defensive: any type other than signup/magiclink cannot be verified
+      // by the client — fail loudly rather than hand out a dead token.
+      generateLink.mockResolvedValueOnce({
+        data: { properties: { hashed_token: 'tok_hash_123', verification_type: 'recovery' }, user: { id: 'u1' } },
+      });
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
+      expect(status).toBe(502);
+      expect((body as { error: string }).error).toMatch(/new code/i);
+    });
+
+    it('skips the details step for a completed profile', async () => {
+      // Profile with a real name (not the phone placeholder) → no details step.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (mockSupabase.from().select().eq().maybeSingle as any).mockResolvedValueOnce({
+        data: { full_name: 'Jane Doe' },
+        error: null,
+      });
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
+      expect(status).toBe(200);
+      expect(body.needs_details).toBe(false);
     });
 
     it('propagates in-band RPC errors (wrong code) as 400', async () => {
