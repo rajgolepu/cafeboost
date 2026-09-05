@@ -95,7 +95,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
 
   // ── A. Crash-safety ACL shape ────────────────────────────────────
   describe('A. crash-safe ACL shape', () => {
-    it('gives every RPC-reachable function anon + authenticated ACL entries', async () => {
+    it('gives every RPC-reachable function anon + authenticated ACL entries', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       for (const name of RPC_REACHABLE) {
         for (const role of ['anon', 'authenticated'] as const) {
           const { rows } = await pool.query(
@@ -107,7 +108,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       }
     });
 
-    it('has no non-trigger function in the crash-prone no-entry shape', async () => {
+    it('has no non-trigger function in the crash-prone no-entry shape', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       // Any function whose proacl lacks anon AND authenticated entries and
       // is not trigger-bound is a one-request DB-crash DoS (anon reaches it
       // via /rest/v1/rpc and the backend segfaults on the missing ACL entry).
@@ -128,7 +130,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
 
   // ── B. Refund NULL-guard bypass ─────────────────────────────────
   describe('B. refund guards reject anonymous callers', () => {
-    it('claim_refund_amount refuses anon with NULL jwt claims (the bypass)', async () => {
+    it('claim_refund_amount refuses anon with NULL jwt claims (the bypass)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const client = await pool.connect();
       try {
         await client.query('set role anon');
@@ -153,7 +156,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       expect(Number(rows[0].refunded_amount)).toBe(0);
     });
 
-    it('record_payment_refund refuses anon with NULL jwt claims', async () => {
+    it('record_payment_refund refuses anon with NULL jwt claims', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const client = await pool.connect();
       try {
         await client.query('set role anon');
@@ -176,7 +180,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       expect(Number(rows[0].refunded_amount)).toBe(0);
     });
 
-    it('service-role sessions still claim + finalise + release refunds', async () => {
+    it('service-role sessions still claim + finalise + release refunds', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const client = await pool.connect();
       try {
         await client.query('set role service_role');
@@ -205,7 +210,8 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
 
   // ── C. Service-only guards on the OTP + sweep functions ─────────
   describe('C. service-only guards', () => {
-    it('sweep_subscription_lifecycle rejects anon but allows cron (role=none)', async () => {
+    it('sweep_subscription_lifecycle rejects anon but allows cron (role=none)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const client = await pool.connect();
       try {
         await client.query('set role anon');

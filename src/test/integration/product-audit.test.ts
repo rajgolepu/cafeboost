@@ -166,7 +166,7 @@ describe('Full product audit (integration)', () => {
   });
 
   afterAll(async () => {
-    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+    if (!reachable) return;
     try {
       await pool.query('delete from public.orders where cafe_id = $1', [cafeId]);
       await pool.query('delete from public.bookings where cafe_id = $1', [cafeId]);

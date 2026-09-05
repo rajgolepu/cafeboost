@@ -73,7 +73,7 @@ describe('P0 product bug regressions (integration)', () => {
   });
 
   afterAll(async () => {
-    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+    if (!reachable) return;
     // cafes delete cascades tables/menu_items/orders; visits/orders cleared above too.
     await pool.query('delete from public.cafes where id = $1', [cafeId]);
     await pool.query('delete from public.user_roles where user_id = any($1)', [[ownerId, customerId]]);

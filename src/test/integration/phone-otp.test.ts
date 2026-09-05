@@ -82,7 +82,8 @@ describe('Phone-OTP login (integration)', () => {
 
   // ── A. Storage isolation ─────────────────────────────────────────
   describe('A. storage lockdown', () => {
-    it('grants anon and authenticated nothing on otp_requests / otp_send_log', async () => {
+    it('grants anon and authenticated nothing on otp_requests / otp_send_log', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const { rows } = await pool.query(`
         select grantee, table_name, privilege_type
         from information_schema.role_table_grants
@@ -97,14 +98,16 @@ describe('Phone-OTP login (integration)', () => {
       expect(rows.some((r: { grantee: string }) => r.grantee === 'service_role')).toBe(true);
     });
 
-    it('has zero RLS policies on both tables', async () => {
+    it('has zero RLS policies on both tables', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const { rows } = await pool.query(`
         select * from pg_policies
         where schemaname = 'public' and tablename in ('otp_requests','otp_send_log')`);
       expect(rows).toEqual([]);
     });
 
-    it('keeps RLS enabled', async () => {
+    it('keeps RLS enabled', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const { rows } = await pool.query(`
         select relname, relrowsecurity from pg_class
         where relname in ('otp_requests','otp_send_log')`);
@@ -120,7 +123,8 @@ describe('Phone-OTP login (integration)', () => {
   // 20260905030000). Calling them as anon must return the in-band guard
   // error — NOT a code, NOT a crash.
   describe('B. service-role guard (crash-safe pattern)', () => {
-    it('grants execute to anon + authenticated (ACL entries present)', async () => {
+    it('grants execute to anon + authenticated (ACL entries present)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       for (const role of ['anon', 'authenticated'] as const) {
         for (const fn of ['public.otp_create_request(TEXT, TEXT)', 'public.otp_verify_request(TEXT, TEXT)', 'public.otp_mark_send_success(BIGINT)']) {
           const { rows } = await pool.query('select has_function_privilege($1, $2, $3) as ok', [role, fn, 'EXECUTE']);
@@ -129,7 +133,8 @@ describe('Phone-OTP login (integration)', () => {
       }
     });
 
-    it('rejects anon callers in-band and mints NO code', async () => {
+    it('rejects anon callers in-band and mints NO code', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const client = await pool.connect();
       try {
         await client.query('set role anon');
@@ -155,7 +160,8 @@ describe('Phone-OTP login (integration)', () => {
 
   // ── C. otp_create_request ───────────────────────────────────────
   describe('C. issuance + rate limits', () => {
-    it('issues a 6-digit code and stores only a salted sha256 hash', async () => {
+    it('issues a 6-digit code and stores only a salted sha256 hash', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const r = await createRequest(PH);
       expect(r.ok).toBe(true);
       expect(r.code).toMatch(/^[0-9]{6}$/);
@@ -168,7 +174,8 @@ describe('Phone-OTP login (integration)', () => {
       expect(rows[0].salt).toMatch(/^[0-9a-f]{32}$/);
     });
 
-    it('allows 5 sends / rolling 60s per phone, denies the 6th', async () => {
+    it('allows 5 sends / rolling 60s per phone, denies the 6th', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       // The rate-limit migration (20260905040000) removed the old 60s
       // cooldown + 3/15min window in favor of 5-per-60s. PH already got
       // its issuance code above ("issues a 6-digit code...") — that's 1.
@@ -180,7 +187,8 @@ describe('Phone-OTP login (integration)', () => {
       expect(sixth.error).toMatch(/too many codes|wait a minute/i);
     });
 
-    it('caps 30 requests / hour per device fingerprint', async () => {
+    it('caps 30 requests / hour per device fingerprint', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const fp = `fp30-${SFX}`;
       // 30 sends from one fingerprint, each on a DISTINCT phone so the
       // per-phone limit never interferes.
@@ -193,7 +201,8 @@ describe('Phone-OTP login (integration)', () => {
       expect(blocked.error).toMatch(/too many code requests/i);
     });
 
-    it('supersedes: a fresh code invalidates the older unconsumed one', async () => {
+    it('supersedes: a fresh code invalidates the older unconsumed one', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const p = '+919700000099';
       await createRequest(p);
       // Back-to-back sends are allowed now (5/min) — no log manipulation
@@ -212,7 +221,8 @@ describe('Phone-OTP login (integration)', () => {
   describe('D. verification limiter', () => {
     const p = `+9197${SFX.slice(0, 7)}8`;
 
-    it('burns the code after 5 wrong attempts', async () => {
+    it('burns the code after 5 wrong attempts', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const issued = await createRequest(p);
       expect(issued.ok).toBe(true);
       // 5 wrong submissions (each returns decreasing attempts).
@@ -226,7 +236,8 @@ describe('Phone-OTP login (integration)', () => {
       expect(correct.error).toMatch(/too many wrong|no active code/i);
     });
 
-    it('consumes a good code atomically — replay gets "already used"/"no active code"', async () => {
+    it('consumes a good code atomically — replay gets "already used"/"no active code"', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
       const fresh = `+9197${SFX.slice(0, 7)}7`;
       const issued = await createRequest(fresh);
       expect(issued.ok).toBe(true);
