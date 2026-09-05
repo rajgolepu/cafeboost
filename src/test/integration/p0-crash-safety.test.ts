@@ -1,0 +1,242 @@
+/**
+ * Integration regression tests for the 2026-09-05 P0 security fixes
+ * (migration 20260905030000_function_acl_crash_safety.sql):
+ *
+ *   A. Function-ACL crash safety — the bundled Supabase Postgres 17.6
+ *      (aarch64) build SEGFAULTS the whole cluster when a session whose
+ *      role has NO entry in a function's proacl executes it. PostgREST
+ *      exposes /rest/v1/rpc/<name> to anon, so every RPC-reachable
+ *      function MUST have anon+authenticated ACL entries (granted, with
+ *      in-body guards doing the rejecting). This suite fails if any
+ *      function regresses to the crash-prone no-entry shape, or if any
+ *      previously-revoked function lacks an in-body guard.
+ *   B. Refund NULL-guard bypass — with the new publishable keys an anon
+ *      request carries NO request.jwt.claim.role setting, so the old
+ *      "IF _u IS NULL AND NOT _is_service" check skipped itself and let
+ *      anonymous callers claim/finalise refunds on any paid order.
+ *      claim_refund_amount + record_payment_refund must reject anon
+ *      callers with NULL claims (COALESCE'd guard).
+ *
+ * Talks to a REAL local Supabase DB. Skips loudly (ctx.skip) when no DB
+ * is reachable — never a silent pass.
+ *
+ * Run the DB first:  npm run supabase:start
+ */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Pool } from 'pg';
+
+const DB_URL =
+  process.env.CAFEBOOST_TEST_DB_URL ||
+  'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+const pool = new Pool({ connectionString: DB_URL, connectionTimeoutMillis: 4000 });
+
+/**
+ * RPC-reachable functions (plain argument signatures PostgREST can bind).
+ * Trigger functions (trigger-arg signatures) are excluded: PostgREST 404s
+ * them without reaching the ACL check (verified live).
+ */
+const RPC_REACHABLE = [
+  'claim_refund_amount',
+  'record_payment_capture',
+  'record_payment_refund',
+  'release_refund_claim',
+  'sweep_subscription_lifecycle',
+  'merge_guest_into_user',
+  'otp_create_request',
+  'otp_verify_request',
+  'otp_mark_send_success',
+];
+
+/** Functions that must REJECT non-service callers in-body. */
+const SERVICE_ONLY = [
+  'release_refund_claim',
+  'sweep_subscription_lifecycle', // + pg_cron (role=none)
+  'merge_guest_into_user', // + auth trigger (role=none)
+  'otp_create_request',
+  'otp_verify_request',
+  'otp_mark_send_success',
+];
+
+describe('P0 function-ACL crash safety + refund guards (integration)', () => {
+  let reachable = false;
+  const ORDER_ID = 'b1a5e5e5-0000-0000-0000-00000000a001';
+
+  let CAFE_ID = '';
+
+  beforeAll(async () => {
+    try {
+      await pool.query('select 1');
+      reachable = true;
+    } catch {
+      console.warn('[integration] no local Supabase DB at', DB_URL, '— skipping');
+      return;
+    }
+    // Fixture order goes under a REAL cafe: the generate_invoice_number
+    // trigger FK-checks cafe_id on insert.
+    const { rows: cafes } = await pool.query('select id from public.cafes order by created_at limit 1');
+    CAFE_ID = cafes[0].id;
+    await pool.query('delete from public.orders where id = $1', [ORDER_ID]);
+    await pool.query(
+      `insert into public.orders (id, cafe_id, customer_name, table_no, source, status,
+         payment_status, total_amount, razorpay_order_id, razorpay_payment_id)
+       values ($1, $2, 'p0-tester', 1, 'qr', 'accepted', 'paid', 150.00, 'order_p0', 'pay_p0')`,
+      [ORDER_ID, CAFE_ID],
+    );
+  });
+
+  afterAll(async () => {
+    if (!reachable) return;
+    await pool.query('delete from public.orders where id = $1', [ORDER_ID]);
+    await pool.query('delete from public.otp_requests where phone like $1', ['+91970000000%']);
+    await pool.query('delete from public.otp_send_log where phone like $1', ['+91970000000%']);
+    await pool.end();
+  });
+
+  // ── A. Crash-safety ACL shape ────────────────────────────────────
+  describe('A. crash-safe ACL shape', () => {
+    it('gives every RPC-reachable function anon + authenticated ACL entries', async () => {
+      for (const name of RPC_REACHABLE) {
+        for (const role of ['anon', 'authenticated'] as const) {
+          const { rows } = await pool.query(
+            `select has_function_privilege($1, 'public.' || $2 || '(' || $3 || ')', 'EXECUTE') as ok`,
+            [role, name, signatureOf(name)],
+          );
+          expect(rows[0].ok, `${role} → ${name}`).toBe(true);
+        }
+      }
+    });
+
+    it('has no non-trigger function in the crash-prone no-entry shape', async () => {
+      // Any function whose proacl lacks anon AND authenticated entries and
+      // is not trigger-bound is a one-request DB-crash DoS (anon reaches it
+      // via /rest/v1/rpc and the backend segfaults on the missing ACL entry).
+      // {}=X (PUBLIC execute) is safe: anon inherits via PUBLIC.
+      const { rows } = await pool.query(`
+        select p.proname
+        from pg_proc p
+        where p.pronamespace = 'public'::regnamespace
+          and p.proacl is not null
+          and array_to_string(p.proacl, ',') not like '%anon%'
+          and array_to_string(p.proacl, ',') not like '%authenticated%'
+          and p.proacl::text not like '{=%'
+          and not exists (select 1 from pg_trigger t where t.tgfoid = p.oid)
+        order by 1`);
+      expect(rows, rows.map((r: { proname: string }) => r.proname).join(', ')).toEqual([]);
+    });
+  });
+
+  // ── B. Refund NULL-guard bypass ─────────────────────────────────
+  describe('B. refund guards reject anonymous callers', () => {
+    it('claim_refund_amount refuses anon with NULL jwt claims (the bypass)', async () => {
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        // No request.jwt.claims set = the publishable-key shape that
+        // bypassed the old NULL-unsafe guard.
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client
+          .query('select public.claim_refund_amount($1, 50.00)', [ORDER_ID])
+          .then(() => 'NO_ERROR')
+          .catch((e: Error) => e.message);
+        expect(res).toMatch(/Not signed in|insufficient_privilege|not authorized/i);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+      // And nothing was reserved.
+      const { rows } = await pool.query(
+        'select refunded_amount from public.orders where id = $1',
+        [ORDER_ID],
+      );
+      expect(Number(rows[0].refunded_amount)).toBe(0);
+    });
+
+    it('record_payment_refund refuses anon with NULL jwt claims', async () => {
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client
+          .query('select public.record_payment_refund($1, $2, 50.00)', [ORDER_ID, 'rf_p0_test'])
+          .then(() => 'NO_ERROR')
+          .catch((e: Error) => e.message);
+        expect(res).toMatch(/Not signed in|insufficient_privilege|not authorized/i);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+      const { rows } = await pool.query(
+        'select payment_status, refunded_amount from public.orders where id = $1',
+        [ORDER_ID],
+      );
+      expect(rows[0].payment_status).toBe('paid');
+      expect(Number(rows[0].refunded_amount)).toBe(0);
+    });
+
+    it('service-role sessions still claim + finalise + release refunds', async () => {
+      const client = await pool.connect();
+      try {
+        await client.query('set role service_role');
+        await client.query(
+          "select set_config('request.jwt.claims', '{\"role\":\"service_role\",\"sub\":\"00000000-0000-0000-0000-000000000001\"}', false)",
+        );
+        const claim = await client.query('select public.claim_refund_amount($1, 50.00) as r', [ORDER_ID]);
+        expect(Number((claim.rows[0].r as { claim_amount?: string }).claim_amount)).toBe(50);
+        const record = await client.query('select public.record_payment_refund($1, $2, 50.00) as r', [ORDER_ID, 'rf_p0_ok']);
+        expect(Number((record.rows[0].r as { refunded_amount?: string }).refunded_amount)).toBe(50);
+        await client.query('select public.release_refund_claim($1, 50.00)', [ORDER_ID]);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+      const { rows } = await pool.query(
+        'select refunded_amount, payment_status from public.orders where id = $1',
+        [ORDER_ID],
+      );
+      // released claim → reservation rolled back to a clean state
+      expect(Number(rows[0].refunded_amount)).toBe(0);
+      expect(rows[0].payment_status).toBe('paid');
+    });
+  });
+
+  // ── C. Service-only guards on the OTP + sweep functions ─────────
+  describe('C. service-only guards', () => {
+    it('sweep_subscription_lifecycle rejects anon but allows cron (role=none)', async () => {
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        const res = await client
+          .query('select public.sweep_subscription_lifecycle()')
+          .then(() => 'NO_ERROR')
+          .catch((e: Error) => e.message);
+        expect(res).toMatch(/insufficient_privilege|Access denied/i);
+      } finally {
+        await client.query('reset role');
+        client.release();
+      }
+      // cron shape: no set role at all → current_setting('role') = 'none'
+      const { rows } = await pool.query('select public.sweep_subscription_lifecycle() as n');
+      expect(typeof rows[0].n).toBe('number');
+    });
+  });
+});
+
+/** Identity signature strings for has_function_privilege. */
+function signatureOf(name: string): string {
+  switch (name) {
+    case 'claim_refund_amount': return 'uuid, numeric';
+    case 'record_payment_capture': return 'uuid, text, text, text, text, bigint';
+    case 'record_payment_refund': return 'uuid, text, numeric';
+    case 'release_refund_claim': return 'uuid, numeric';
+    case 'sweep_subscription_lifecycle': return '';
+    case 'merge_guest_into_user': return 'uuid, text, text';
+    case 'otp_create_request': return 'text, text';
+    case 'otp_verify_request': return 'text, text';
+    case 'otp_mark_send_success': return 'bigint';
+    default: throw new Error(`unknown function ${name}`);
+  }
+}

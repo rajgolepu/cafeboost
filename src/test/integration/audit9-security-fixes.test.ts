@@ -56,6 +56,28 @@ async function rpcAsUser(query: string, params: unknown[], userId: string): Prom
   );
 }
 
+/**
+ * Run an RPC in the razorpay-refund edge function's session shape:
+ * role=service_role + matching jwt claims. claim_refund_amount /
+ * record_payment_refund are service-role-only since the 20260905030000
+ * NULL-guard fix, so the audit race tests must call them this way.
+ */
+async function rpcAsService<T = unknown>(query: string, params: unknown[]): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('set role service_role');
+    await client.query(
+      "select set_config('request.jwt.claims', '{\"role\":\"service_role\",\"sub\":\"00000000-0000-0000-0000-000000000001\"}', false)",
+    );
+    const { rows } = await client.query(query, params);
+    return rows[0] as T;
+  } finally {
+    try { await client.query("select set_config('request.jwt.claims', '', false)"); } catch { /* ignore */ }
+    await client.query('reset role');
+    client.release();
+  }
+}
+
 describe('2026-09 audit security fixes (integration)', () => {
   let reachable = false;
   let cafeId: string;
@@ -114,11 +136,11 @@ describe('2026-09 audit security fixes (integration)', () => {
       // Two truly concurrent claims. Both run to completion (win OR lose);
       // exactly one must win the full balance.
       const [a, b] = await Promise.allSettled([
-        pool.query('select public.claim_refund_amount($1, 100.00) as out', [id]),
-        pool.query('select public.claim_refund_amount($1, 100.00) as out', [id]),
+        rpcAsService<{ out: { claim_amount?: string } }>('select public.claim_refund_amount($1, 100.00) as out', [id]),
+        rpcAsService<{ out: { claim_amount?: string } }>('select public.claim_refund_amount($1, 100.00) as out', [id]),
       ]);
       const results = [a, b].map((r, i) =>
-        r.status === 'fulfilled' ? `OK:${JSON.stringify(r.value.rows[0].out)}` : `ERR:${r.reason.message} (#${i})`,
+        r.status === 'fulfilled' ? `OK:${JSON.stringify(r.value.out)}` : `ERR:${r.reason.message} (#${i})`,
       );
       const winners = results.filter((r) => r.startsWith('OK:') && Number(/"claim_amount":\s*([\d.]+)/.exec(r)?.[1] ?? 0) === 100);
       expect(winners.length, `exactly one claim must win, got ${JSON.stringify(results)}`).toBe(1);
@@ -142,7 +164,9 @@ describe('2026-09 audit security fixes (integration)', () => {
     );
     const id = order.rows[0].id;
     try {
-      const msg = await rpcAsUser('select public.claim_refund_amount($1, null)', [id], ownerId);
+      const msg = await rpcAsService('select public.claim_refund_amount($1, null) as out', [id])
+        .then(() => 'NO_ERROR')
+        .catch((e: Error) => e.message);
       // Fully-refunded orders may short-circuit on "Nothing left" or
       // "Already refunded" — both are correct rejections.
       expect(msg).toMatch(/Already refunded|Nothing left/i);
