@@ -278,8 +278,9 @@ orders/staff-join pages render.
 **Still open for the user:** Phase 0 remainder — staging Supabase + real
 Razorpay test keys + ₹1 checkout round-trip (P0.1, needs secrets), KOT
 print + WhatsApp (Phase 1), committing/pushing this work. Phone OTP (P0.5)
-shipped same day — see Appendix B.1 (real-SMS rig needs the Android
-gateway credentials).
+shipped and verified with REAL SMS through the owner's android-sms-gateway
+rig — see Appendix B.1 (production DLT sender still a commercial-growth
+decision).
 
 ## Appendix B — Phone-OTP login + two P0s found while building it (2026-09-05, day session)
 
@@ -291,11 +292,13 @@ gateway credentials).
   `otp_create_request` (stored ONLY as salted sha256; 5-min expiry;
   1 send/60s/phone, 3 sends/15min/phone, 8/hour/device-fingerprint) and
   relays it via the **swappable SMS adapter** (`_shared/sms.ts`):
-  `console` (dev log) / `sms-gateway` (capcom6/android-sms-gateway — LAN
-  `http://<phone-ip>:8080/message` or cloud
-  `https://api.sms-gate.app/3rdparty/v1/messages`, Basic auth) / future
-  MSG91 or Twilio. → user types the code → `otp-verify` checks via
-  `otp_verify_request` (5 wrong attempts burn it; atomic single-use
+  `console` (dev log) / `sms-gateway` (capcom6/android-sms-gateway — cloud
+  `https://api.sms-gate.app/3rdparty/v1` or LAN local server, Basic auth;
+  POST `/messages` with `{textMessage:{text}, phoneNumbers, ttl}`,
+  202-accepted then a short GET `/messages/{id}` delivery poll so phone-side
+  failures surface as a retryable 502) / future MSG91 or Twilio. → user
+  types the code (spaced "XX XX XX" input accepted) → `otp-verify` checks
+  via `otp_verify_request` (5 wrong attempts burn it; atomic single-use
   consume) and bootstraps the session through gotrue itself:
   `admin.generateLink(magiclink)` on the deterministic synthetic email
   `<digits>@otp.cafeboost.app` + client `verifyOtp(token_hash)` — real JWT
@@ -309,18 +312,34 @@ gateway credentials).
   `src/pages/Auth.tsx` (toggle, OTP entry, resend countdown, dev-code hint),
   `src/test/functions/otp.test.ts` (12 unit tests),
   `src/test/integration/phone-otp.test.ts` (12 integration).
-- **Verified live:** full curl flow on +918686688346, then full browser
-  flow (number → code 435353 shown via dev hint → verified → redirected to
-  /discover signed in, "Welcome back!" toast). Owner-account guard,
-  wrong-code attempt counter, cooldown, and resend countdown all shown
-  working.
+- **Verified live, with REAL SMS (2026-09-05 evening):** owner's vivo/Jio
+  phone running android-sms-gateway in Cloud Server mode. Full curl flow on
+  +918686688346 (real SMS delivered → verify → gotrue session with
+  access+refresh tokens, role=customer) and the full browser flow (phone
+  tab → number → real SMS "CafeBoost login code 83 85 06. Valid 5 min." →
+  code typed spaced as the SMS shows it → /discover signed in, "Welcome
+  back!" toast). Owner-account guard, wrong-code attempt counter, cooldown,
+  and resend countdown all shown working. Credentials live in git-ignored
+  `supabase/functions/.env` (`supabase start` loads them into the local
+  edge-runtime container).
+- **Carrier-scrubbing discovery (important for any Indian deployment):**
+  Indian carriers (TRAI DLT scrubbing) REJECT OTP-pattern SMS sent from a
+  personal SIM — a bare 6-digit run with "verification code" wording fails
+  at the radio level (`RESULT_ERROR_GENERIC_FAILURE`), while the same SIM
+  happily delivers plain text. Controlled A/B verified live on Jio. Fix:
+  the otp-send template splits the code into pairs ("XX XX XX") with
+  neutral wording; otp-verify + UI normalize spaced input back to 6 digits.
+  For a production volume, a registered DLT sender (MSG91/Twilio) is still
+  the real answer — see below.
 - **Known v1 limitation:** an email-signup customer who typed the same
   phone in their profile gets a second, phone-only account on first phone
   login (deterministic thereafter). Merge flow deferred.
-- **What's still needed from the owner:** real-SMS test — install
-  android-sms-gateway on the spare Android phone, give me the app's
-  Basic-auth credentials (and LAN IP or cloud login); production gateway
-  choice (MSG91 vs Twilio) + India DLT paperwork if we go commercial.
+- **What's still needed from the owner:** nothing for testing — real SMS
+  works end-to-end through his own phone. For production volume: gateway
+  choice (MSG91 vs Twilio) + India DLT registration (a personal SIM rig is
+  fine for pilot/beta but not a commercial sender). Phone permission note:
+  the gateway phone must keep the app's SEND_SMS permission granted and
+  stay charged/online, or sends fail with the 502 retryable error.
 
 ### B.2 P0 #1 (found while testing): one anon HTTP request could crash the ENTIRE database
 

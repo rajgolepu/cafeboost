@@ -110,7 +110,9 @@ export default function Auth() {
 
   const onPhoneVerify = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
-    if (!/^\d{6}$/.test(otp)) { setError("Enter the 6-digit code from your SMS."); return; }
+    // SMS shows the code split as three pairs (carrier workaround) — accept
+    // "55 12 90", "55-12-90", or pasted autofill.
+    if (!/^\d{6}$/.test(otp.replace(/[^0-9]/g, ""))) { setError("Enter the 6-digit code from your SMS."); return; }
     setOtpSending(true);
     try {
       const res = await verifyOtp(otpPhone, otp);

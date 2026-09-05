@@ -76,7 +76,11 @@ export async function requestOtp(phone: string): Promise<OtpRequestResult> {
 export async function verifyOtp(phone: string, code: string): Promise<OtpVerifyResult> {
   const normalized = normalizePhone(phone);
   if (!normalized) throw new Error("Enter a valid phone number");
-  const edge = await invokeFunction<{ token_hash: string }>("otp-verify", { phone: normalized, code });
+  // The SMS shows the code split as three pairs (carrier-scrubbing
+  // workaround) — accept typed or autofilled "55 12 90" / "55-12-90".
+  const digits = code.replace(/[^0-9]/g, "");
+  if (!/^[0-9]{6}$/.test(digits)) throw new Error("Enter the 6-digit code from your SMS");
+  const edge = await invokeFunction<{ token_hash: string }>("otp-verify", { phone: normalized, code: digits });
 
   // Bootstrap the session client-side — gotrue issues the JWT pair with
   // proper refresh rotation, same as email magic-link login.

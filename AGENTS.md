@@ -129,6 +129,10 @@ secret key never touches the browser:
   `generateLink(magiclink)` on a deterministic synthetic email
   `<digits>@otp.cafeboost.app`
 
+> Local edge-function env (SMS gateway creds, `OTP_DEV_EXPOSE_CODE`) lives in
+> git-ignored `supabase/functions/.env` — `supabase start` loads it into the
+> edge-runtime container. Remote projects use `supabase secrets set`.
+
 ## Testing & Quality Gates
 
 - **Unit:** Vitest, config in `vite.config.ts`; specs live under `src/test/*`.
@@ -172,6 +176,13 @@ secret key never touches the browser:
   builder, NOT a real Promise — `builder.catch(...)` throws
   `TypeError: .catch is not a function`. Wrap: `await
   Promise.resolve(admin.rpc(...)).catch(...)`.
+- **Indian carriers scrub OTP-pattern SMS from personal SIMs.** A bare
+  6-digit run with "verification code" wording fails at the radio level
+  (`RESULT_ERROR_GENERIC_FAILURE`, verified live on Jio 2026-09-05) while
+  plain text from the same SIM delivers. The `otp-send` template splits
+  the code into pairs ("XX XX XX") with neutral wording and `otp-verify`
+  normalizes spaced input — do NOT revert either. Production volume needs
+  a DLT-registered sender (MSG91/Twilio), not a personal SIM.
 
 ## Current Branch State
 

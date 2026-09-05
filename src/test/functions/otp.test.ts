@@ -101,6 +101,11 @@ describe('Phone-OTP edge functions', () => {
     (globalThis as any).fetch = fetchMock;
     testEnv.SMS_PROVIDER = 'console';
     testEnv.OTP_DEV_EXPOSE_CODE = undefined;
+    testEnv.SMS_GATEWAY_USER = undefined;
+    testEnv.SMS_GATEWAY_PASSWORD = undefined;
+    testEnv.SMS_GATEWAY_DEVICE_ID = undefined;
+    testEnv.SMS_GATEWAY_URL = undefined;
+    testEnv.SMS_GATEWAY_POLL_MS = '1'; // fast polls in tests
     rpcResults.otp_create_request = { ok: true, code: '926873', log_id: 42, request_id: 'req-1', expires_in: 300 };
     rpcResults.otp_verify_request = { ok: true };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -165,16 +170,20 @@ describe('Phone-OTP edge functions', () => {
       expect(rpc).not.toHaveBeenCalledWith('otp_mark_send_success', expect.anything());
     });
 
-    it('sends via android-sms-gateway with Basic auth and the compat body', async () => {
+    it('sends via android-sms-gateway cloud API with Basic auth, textMessage body, and delivery poll', async () => {
       testEnv.SMS_PROVIDER = 'sms-gateway';
       testEnv.SMS_GATEWAY_USER = 'user';
       testEnv.SMS_GATEWAY_PASSWORD = 'pass';
-      testEnv.SMS_GATEWAY_URL = 'http://192.168.1.50:8080/message';
-      fetchMock.mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Pending' }) }));
-      const { status } = await callSend({ phone: '+919876543210' });
+      fetchMock
+        // POST /messages → 202 accepted (cloud API contract)
+        .mockImplementationOnce(async () => ({ ok: true, status: 202, json: async () => ({ id: 'msg1', state: 'Pending' }) }))
+        // GET /messages/{id} → Sent
+        .mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Sent' }) }));
+      const { status, body } = await callSend({ phone: '+919876543210' });
       expect(status).toBe(200);
+      expect(body.ok).toBe(true);
       expect(fetchMock).toHaveBeenCalledWith(
-        'http://192.168.1.50:8080/message',
+        'https://api.sms-gate.app/3rdparty/v1/messages',
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
@@ -183,11 +192,78 @@ describe('Phone-OTP edge functions', () => {
           }),
         }),
       );
-      const payload = fetchMock.mock.calls[0][1].body as string;
-      const parsed = JSON.parse(payload);
-      expect(parsed.message).toContain('926873');
-      expect(parsed.phoneNumbers).toEqual(['+919876543210']);
-      expect(parsed.ttl).toBe(300);
+      const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+      // Current API shape (the flat `message` string is the deprecated form).
+      // The code is split as three pairs: Indian carriers (TRAI DLT) reject
+      // OTP-pattern SMS from personal SIMs — a bare 6-digit run fails at the
+      // radio level (verified live on Jio 2026-09-05).
+      expect(payload.textMessage).toEqual({
+        text: expect.stringMatching(/^CafeBoost login code 92 68 73\. Valid 5 min\.$/),
+      });
+      expect(payload.phoneNumbers).toEqual(['+919876543210']);
+      expect(payload.ttl).toBe(300);
+      expect(payload.withDeliveryReport).toBe(true);
+      expect(payload.deviceId).toBeUndefined(); // not pinned by default
+    });
+
+    it('pins the device when SMS_GATEWAY_DEVICE_ID is set', async () => {
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      testEnv.SMS_GATEWAY_DEVICE_ID = 'dev123';
+      fetchMock
+        .mockImplementationOnce(async () => ({ ok: true, status: 202, json: async () => ({ id: 'msg1', state: 'Sent' }) }))
+        .mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Sent' }) }));
+      await callSend({ phone: '+919876543210' });
+      const payload = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+      expect(payload.deviceId).toBe('dev123');
+    });
+
+    it('surfaces a fast device-side failure as 502 (permission/airplane/etc.)', async () => {
+      // A 202 only means "queued on the phone" — without the status poll the
+      // user would wait for an SMS that never arrives. Verified live: the
+      // Android app missing SEND_SMS permission fails this way.
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      fetchMock
+        .mockImplementationOnce(async () => ({ ok: true, status: 202, json: async () => ({ id: 'msg1', state: 'Pending' }) }))
+        .mockImplementationOnce(async () => ({
+          ok: true, status: 200,
+          json: async () => ({ id: 'msg1', state: 'Failed', recipients: [{ state: 'Failed', error: 'uid 10402 does not have android.permission.SEND_SMS' }] }),
+        }));
+      const { status, body } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(502);
+      expect((body as { error?: string }).error).toMatch(/unavailable/i);
+      expect(rpc).not.toHaveBeenCalledWith('otp_mark_send_success', expect.anything());
+    });
+
+    it('accepts when the message is still in flight after the poll budget', async () => {
+      // Slow phone: queued-but-not-yet-sent is NOT a failure — the SMS may
+      // still land; treat as accepted and stop polling.
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      fetchMock
+        .mockImplementationOnce(async () => ({ ok: true, status: 202, json: async () => ({ id: 'msg1', state: 'Pending' }) }))
+        .mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Pending' }) }));
+      const { status } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(200);
+      expect(rpc).toHaveBeenCalledWith('otp_mark_send_success', { _log_id: 42 });
+    });
+
+    it('targets a LAN local-server base URL (README /message form tolerated)', async () => {
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      testEnv.SMS_GATEWAY_URL = 'http://192.168.1.50:8080/message';
+      fetchMock
+        .mockImplementationOnce(async () => ({ ok: true, status: 202, json: async () => ({ id: 'msg1', state: 'Sent' }) }))
+        .mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Sent' }) }));
+      const { status } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(200);
+      // /message suffix stripped → canonical /messages used
+      expect(fetchMock.mock.calls[0][0]).toBe('http://192.168.1.50:8080/messages');
     });
 
     it('rejects non-POST methods', async () => {
@@ -222,6 +298,14 @@ describe('Phone-OTP edge functions', () => {
       const { status } = await callVerify({ phone: '+919876543210', code: '12' });
       expect(status).toBe(400);
       expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('normalizes the spaced SMS format ("55 12 90") before the RPC', async () => {
+      // The SMS template splits the code into pairs (carrier workaround);
+      // Android autofill may hand the user the spaced string verbatim.
+      const { status } = await callVerify({ phone: '+919876543210', code: '55 12 90' });
+      expect(status).toBe(200);
+      expect(rpc).toHaveBeenCalledWith('otp_verify_request', { _phone: '+919876543210', _code: '551290' });
     });
 
     it('responds 502 when generateLink fails (code consumed, user told to retry)', async () => {

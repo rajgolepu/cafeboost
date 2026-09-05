@@ -5,15 +5,26 @@
 //   - "console"   (default): dev mode — the code is logged to the edge
 //     function's server log only. It is NEVER returned in the HTTP
 //     response unless OTP_DEV_EXPOSE_CODE=true (local testing only).
-//   - "sms-gateway": capcom6/android-sms-gateway — an Android phone with a
-//     real SIM acting as the SMS gateway. Two modes:
-//       LAN:  SMS_GATEWAY_URL=http://<phone-ip>:8080/message
-//             (works from LOCALLY served edge functions on the same LAN)
-//       Cloud: SMS_GATEWAY_URL unset → https://api.sms-gate.app/3rdparty/v1/messages
-//             (works from hosted functions; creds from the app's Cloud
-//              Server section, Basic auth)
+//   - "sms-gateway": capcom6/android-sms-gateway — an Android phone with
+//     a real SIM becomes the SMS gateway
+//     (https://github.com/capcom6/android-sms-gateway).
+//       Cloud: SMS_GATEWAY_URL unset → https://api.sms-gate.app/3rdparty/v1
+//              (phone runs the app in Cloud Server mode; works from anywhere)
+//       LAN:   SMS_GATEWAY_URL=http://<phone-lan-ip>:8080
+//              (phone runs Local Server mode; same network as this server)
 //     Credentials: SMS_GATEWAY_USER / SMS_GATEWAY_PASSWORD (shown in the
-//     app; Basic auth over the LAN link or HTTPS cloud link).
+//     app; Basic auth). SMS_GATEWAY_DEVICE_ID optionally pins one specific
+//     phone when several are registered on the account.
+//
+// The gateway accepts POST /messages with 202 and delivers asynchronously,
+// so a "successful" response alone doesn't mean the phone sent anything.
+// We poll GET /messages/{id} for a few rounds (SMS_GATEWAY_POLL_MS,
+// default 2500ms × 4 tries) to catch fast device-side failures — e.g. the
+// Android app missing its SEND_SMS permission — and turn them into a 502
+// the user can retry, instead of an SMS that silently never arrives.
+// Terminal states: Sent/Delivered → success; Failed/Cancelled → 502;
+// still in flight when the budget runs out → accepted (phone is slow).
+// SMS_GATEWAY_POLL_MS=0 skips the poll for lowest response latency.
 //
 // Production adapters (MSG91 / Twilio REST) slot in here later as
 // additional SMS_PROVIDER cases — nothing outside this file changes.
@@ -23,9 +34,19 @@ export interface SmsSendResult {
   sent: boolean;
   provider: string;
   error?: string;
+  /** Gateway message id — for correlating edge logs with delivery. */
+  messageId?: string;
+  /** Last observed gateway state ("accepted" when the poll didn't run). */
+  state?: string;
 }
 
 export type SmsProvider = "console" | "sms-gateway";
+
+const GATEWAY_DEFAULT_BASE = "https://api.sms-gate.app/3rdparty/v1";
+const POLL_TRIES = 4;
+
+/** States where the message's fate is decided — anything else is in flight. */
+const TERMINAL_STATES = new Set(["sent", "delivered", "failed", "cancelled"]);
 
 export function smsProvider(): SmsProvider {
   const p = Deno.env.get("SMS_PROVIDER") ?? "console";
@@ -41,6 +62,65 @@ export async function sendSms(phone: string, text: string): Promise<SmsSendResul
   return { sent: true, provider };
 }
 
+function basicAuth(user: string, password: string): string {
+  return `Basic ${btoa(`${user}:${password}`)}`;
+}
+
+/** Bare server base from a possibly-full endpoint URL — tolerant of both
+ *  the canonical /messages path and the /message form used in the README
+ *  examples, so a copied-pasted URL from the docs still works. */
+function gatewayBase(): string {
+  const raw = (Deno.env.get("SMS_GATEWAY_URL") ?? GATEWAY_DEFAULT_BASE)
+    .replace(/\/+$/, "");
+  return raw.replace(/\/messages?$/, "");
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** AbortSignal.timeout isn't available everywhere (missing in jsdom test
+ *  envs) — degrade to no timeout rather than crash the send. */
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
+
+interface GatewayMessage {
+  id?: string;
+  state?: string;
+  recipients?: { state?: string; error?: string }[];
+}
+
+/** Poll the message until it reaches a terminal state or the retry budget
+ *  runs out. Returns the terminal state, or null when still in flight. */
+async function awaitTerminalState(
+  base: string,
+  auth: string,
+  id: string,
+  tries: number,
+  intervalMs: number,
+): Promise<{ state: string; detail?: string } | null> {
+  for (let i = 0; i < tries; i++) {
+    await sleep(intervalMs);
+    try {
+      const res = await fetch(`${base}/messages/${id}`, {
+        headers: { Authorization: auth },
+        signal: timeoutSignal(10_000),
+      });
+      if (!res.ok) continue; // transient status errors → keep polling
+      const msg = (await res.json().catch(() => null)) as GatewayMessage | null;
+      const state = (msg?.state ?? "").toLowerCase();
+      if (TERMINAL_STATES.has(state)) {
+        return { state, detail: msg?.recipients?.[0]?.error };
+      }
+    } catch {
+      // A poll network error never fails the send itself — the gateway
+      // already accepted the message; keep polling the remaining rounds.
+    }
+  }
+  return null;
+}
+
 async function sendViaSmsGateway(phone: string, text: string): Promise<SmsSendResult> {
   const provider = "sms-gateway";
   const user = Deno.env.get("SMS_GATEWAY_USER");
@@ -48,23 +128,29 @@ async function sendViaSmsGateway(phone: string, text: string): Promise<SmsSendRe
   if (!user || !password) {
     return { sent: false, provider, error: "SMS gateway credentials not configured (SMS_GATEWAY_USER / SMS_GATEWAY_PASSWORD)" };
   }
+  const deviceId = Deno.env.get("SMS_GATEWAY_DEVICE_ID");
+  const base = gatewayBase();
+  const auth = basicAuth(user, password);
 
-  // Full URL is configurable so the same adapter covers the phone's LAN
-  // local-server endpoint and the public cloud endpoint. Defaults to cloud.
-  const url = Deno.env.get("SMS_GATEWAY_URL") ?? "https://api.sms-gate.app/3rdparty/v1/messages";
+  // Current API shape (capcom6 swagger): textMessage object with a nested
+  // text field — the flat `message` string is the deprecated legacy form.
+  const body: Record<string, unknown> = {
+    textMessage: { text },
+    phoneNumbers: [phone],
+    // Never outlive the 5-minute OTP expiry: a code the phone delivers
+    // after expiry is useless and confusing.
+    ttl: 300,
+    withDeliveryReport: true,
+  };
+  if (deviceId) body.deviceId = deviceId;
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await fetch(`${base}/messages`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Basic ${btoa(`${user}:${password}`)}`,
-      },
-      // `message` (not textMessage) is accepted by every gateway version
-      // from the original local server to the current cloud API. ttl keeps
-      // the gateway from delivering a code that has already expired.
-      body: JSON.stringify({ message: text, phoneNumbers: [phone], ttl: 300 }),
+      headers: { "Content-Type": "application/json", Authorization: auth },
+      body: JSON.stringify(body),
+      signal: timeoutSignal(15_000),
     });
   } catch (err) {
     return { sent: false, provider, error: `gateway unreachable: ${err instanceof Error ? err.message : String(err)}` };
@@ -73,5 +159,20 @@ async function sendViaSmsGateway(phone: string, text: string): Promise<SmsSendRe
     const detail = (await res.text().catch(() => "")).slice(0, 200);
     return { sent: false, provider, error: `gateway HTTP ${res.status}: ${detail}` };
   }
-  return { sent: true, provider };
+  const accepted = (await res.json().catch(() => null)) as GatewayMessage | null;
+
+  const pollMs = Number(Deno.env.get("SMS_GATEWAY_POLL_MS") ?? 2500);
+  const terminal = accepted?.id && pollMs > 0
+    ? await awaitTerminalState(base, auth, accepted.id, POLL_TRIES, pollMs)
+    : null;
+
+  if (terminal && (terminal.state === "failed" || terminal.state === "cancelled")) {
+    return {
+      sent: false,
+      provider,
+      error: `gateway ${terminal.state}${terminal.detail ? `: ${terminal.detail}` : ""}`,
+      messageId: accepted?.id,
+    };
+  }
+  return { sent: true, provider, messageId: accepted?.id, state: terminal?.state ?? "accepted" };
 }

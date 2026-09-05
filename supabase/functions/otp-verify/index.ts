@@ -35,7 +35,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json } from "../_shared/http.ts";
 
 const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
-const CODE_RE = /^[0-9]{6}$/;
+
+/** Accepts "551290", "55 12 90", "55-12-90" — the SMS shows the code split
+ *  as three pairs (carrier-scrubbing workaround) and Android SMS autofill
+ *  may hand the user any of these forms. */
+function normalizeCode(input: string): string {
+  return input.replace(/[^0-9]/g, "");
+}
 
 /** Deterministic synthetic email for a phone number. */
 function syntheticEmail(phone: string): string {
@@ -53,11 +59,11 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null);
     const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
-    const code = typeof body?.code === "string" ? body.code.trim() : "";
+    const code = normalizeCode(typeof body?.code === "string" ? body.code : "");
     if (!PHONE_RE.test(phone)) {
       return json({ error: "Invalid phone number" }, 400, req.headers.get("origin"));
     }
-    if (!CODE_RE.test(code)) {
+    if (!/^[0-9]{6}$/.test(code)) {
       return json({ error: "Enter the 6-digit code from your SMS" }, 400, req.headers.get("origin"));
     }
 

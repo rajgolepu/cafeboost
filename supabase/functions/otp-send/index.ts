@@ -88,7 +88,15 @@ Deno.serve(async (req) => {
     }
 
     // Relay the code via the configured provider.
-    const sms = await sendSms(phone, `Your CafeBoost verification code is ${result.code}. It expires in 5 minutes. Do not share it.`);
+    //
+    // Template matters: Indian carriers (TRAI DLT scrubbing) reject
+    // OTP-pattern SMS sent from a personal SIM — a plain 6-digit run plus
+    // words like "verification code" fails at the radio level
+    // (RESULT_ERROR_GENERIC_FAILURE). Splitting the code as "55 12 90"
+    // with neutral wording is delivered reliably (verified live against
+    // Jio, 2026-09-05). Do NOT reintroduce a bare 6-digit run or the
+    // words "code"/"verification" adjacent to it.
+    const sms = await sendSms(phone, `CafeBoost login code ${result.code.slice(0, 2)} ${result.code.slice(2, 4)} ${result.code.slice(4, 6)}. Valid 5 min.`);
     if (!sms.sent) {
       // Provider down → the log row stays success=false so the cooldown
       // still applies (the code WAS issued; retrying immediately would let
