@@ -5,11 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Smartphone, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { normalizePhone, requestOtp, verifyOtp } from "@/services/otp";
 
 type Mode = "signin" | "signup" | "forgot";
+type Method = "email" | "phone";
 
 // Email/magic-link redirects use the hash router so the link lands on the right page.
 const authRedirectUrl = (path: string) => `${window.location.origin}/#${path.startsWith("/") ? path : `/${path}`}`;
@@ -35,6 +37,16 @@ export default function Auth() {
   const [forgotSent, setForgotSent] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
   const navigate = useNavigate();
+
+  // ── Phone-OTP state ─────────────────────────────────────
+  const [method, setMethod] = useState<Method>("email");
+  const [otpPhone, setOtpPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSending, setOtpSending] = useState(false);
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [devCode, setDevCode] = useState<string | null>(null);
+  // phone for OTP is a separate field from the email-signup "phone" — different format (10-digit Indian mobile), different purpose (login vs profile).
 
   useEffect(() => { document.title = mode === "signup" ? "Create account — CafeBoost" : "Sign in — CafeBoost"; }, [mode]);
 
@@ -67,6 +79,59 @@ export default function Auth() {
     setMagicLoading(false);
     if (err) { setError(err.message); return; }
     setMagicSent(true);
+  };
+
+  // Resend cooldown ticker (server enforces its own 60s limit too).
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+    const t = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendSeconds]);
+
+  const onPhoneSendCode = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(null);
+    if (!normalizePhone(otpPhone)) {
+      setError("Enter a valid 10-digit Indian mobile number (or full +CC format).");
+      return;
+    }
+    setOtpSending(true);
+    try {
+      const res = await requestOtp(otpPhone);
+      setDevCode(res.devCode ?? null);
+      setOtp("");
+      setOtpSent(true);
+      setResendSeconds(60);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send code");
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const onPhoneVerify = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(null);
+    if (!/^\d{6}$/.test(otp)) { setError("Enter the 6-digit code from your SMS."); return; }
+    setOtpSending(true);
+    try {
+      const res = await verifyOtp(otpPhone, otp);
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
+      if (!user) throw new Error("Session could not be established. Please try again.");
+      const { data: hasOwner } = await supabase.rpc("has_role", {
+        _user_id: user.id, _role: "owner",
+      });
+      if (hasOwner) {
+        await supabase.auth.signOut();
+        setError("This is a cafe owner account. Sign in at the owner page instead.");
+        return;
+      }
+      toast.success(res.isNewUser ? "Account created — welcome to CafeBoost!" : "Welcome back!");
+      navigate(returnTo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not verify code");
+    } finally {
+      setOtpSending(false);
+    }
   };
 
   const onForgot = async (e: React.FormEvent) => {
@@ -170,15 +235,116 @@ export default function Auth() {
                 {mode === "signin" ? "Order, book a table & track your rewards." : "Earn rewards at your favorite cafes."}
               </p>
 
-              {/* Email form — shown by default */}
-              <div className="relative my-5">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground">{mode === "signup" ? "Create with email" : "Email & password"}</span>
+              {/* Email ↔ Phone method toggle (forgot-password is email-only) */}
+              {mode !== "forgot" && (
+                <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Sign-in method">
+                  {([
+                    { key: "email", label: "Email", icon: Mail },
+                    { key: "phone", label: "Phone", icon: Smartphone },
+                  ] as const).map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={method === key}
+                      data-testid={`auth-method-${key}`}
+                      onClick={() => { setMethod(key); setError(null); setOtpSent(false); setDevCode(null); }}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-smooth ${
+                        method === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" /> {label}
+                    </button>
+                  ))}
                 </div>
-              </div>
+              )}
 
-              <form onSubmit={onSubmit} className="space-y-4">
+              {mode === "forgot" ? (
+                <div className="relative my-5">
+                  <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-card px-2 text-muted-foreground">Reset by email</span>
+                  </div>
+                </div>
+              ) : method === "email" ? (
+                <div className="relative my-5">
+                  <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-card px-2 text-muted-foreground">{mode === "signup" ? "Create with email" : "Email & password"}</span>
+                  </div>
+                </div>
+              ) : null}
+
+              {mode !== "forgot" && method === "phone" && !otpSent ? (
+                <form onSubmit={onPhoneSendCode} className="mt-5 space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-login">Mobile number</Label>
+                    <Input
+                      id="phone-login"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      value={otpPhone}
+                      onChange={(e) => setOtpPhone(e.target.value)}
+                      placeholder="98765 43210"
+                      className="text-lg tracking-wide"
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      We'll text you a 6-digit code. No password needed — standard SMS rates apply.
+                    </p>
+                  </div>
+                  {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2 font-medium">{error}</p>}
+                  <Button type="submit" variant="hero" className="w-full" size="lg" disabled={otpSending}>
+                    {otpSending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send code"}
+                  </Button>
+                </form>
+              ) : mode !== "forgot" && method === "phone" && otpSent ? (
+                <form onSubmit={onPhoneVerify} className="mt-5 space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="otp-code">Enter code</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Sent to <span className="font-semibold text-foreground">{normalizePhone(otpPhone) ?? otpPhone}</span>
+                      {" · "}
+                      <button type="button" onClick={() => { setOtpSent(false); setError(null); }} className="text-accent hover:underline">
+                        change number
+                      </button>
+                    </p>
+                    <Input
+                      id="otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="••••••"
+                      className="text-center text-2xl tracking-[0.5em] font-bold"
+                      autoFocus
+                      required
+                    />
+                    {devCode && (
+                      <p data-testid="otp-dev-code" className="text-xs text-muted-foreground bg-muted rounded-lg px-3 py-2">
+                        Dev mode — your code: <strong className="text-foreground">{devCode}</strong>
+                      </p>
+                    )}
+                  </div>
+                  {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2 font-medium">{error}</p>}
+                  <Button type="submit" variant="hero" className="w-full" size="lg" disabled={otpSending}>
+                    {otpSending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Verify & sign in"}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={onPhoneSendCode}
+                    className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+                    disabled={resendSeconds > 0 || otpSending}
+                  >
+                    {resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : "Resend code"}
+                  </button>
+                </form>
+              ) : null}
+
+              <form onSubmit={onSubmit} data-testid="email-auth-form" className={`space-y-4 ${mode !== "forgot" && method === "phone" ? "hidden" : ""}`}>
                 {mode === "signup" && (
                   <>
                     <div className="space-y-2">
@@ -245,12 +411,14 @@ export default function Auth() {
                 )}
               </form>
 
-              <p className="mt-4 text-sm text-center text-muted-foreground">
-                {mode === "signin" ? "New here?" : "Already have an account?"}{" "}
-                <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); }} className="text-accent font-semibold hover:underline">
-                  {mode === "signin" ? "Create account" : "Sign in"}
-                </button>
-              </p>
+              {method === "email" && (
+                <p className="mt-4 text-sm text-center text-muted-foreground">
+                  {mode === "signin" ? "New here?" : "Already have an account?"}{" "}
+                  <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); }} className="text-accent font-semibold hover:underline">
+                    {mode === "signin" ? "Create account" : "Sign in"}
+                  </button>
+                </p>
+              )}
 
               <div className="mt-6 pt-6 border-t border-border text-center text-xs text-muted-foreground">
                 Cafe owner?{" "}

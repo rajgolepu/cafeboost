@@ -1,0 +1,234 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+
+// ── Deno mock ─────────────────────────────────────────────────────────
+// Edge functions read env through Deno.env.get and register their
+// handler via Deno.serve; both are stubbed here (same approach as
+// verify.test.ts / webhook.test.ts).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(globalThis as any).Deno = {
+  env: {
+    get: vi.fn((key: string) => {
+      // Per-test overrides (testEnv) win over the baseline vars below.
+      if (key in testEnv) return testEnv[key];
+      const vars: Record<string, string | undefined> = {
+        SUPABASE_URL: 'https://test.supabase.co',
+        SUPABASE_ANON_KEY: 'anon_key',
+        SUPABASE_SERVICE_ROLE_KEY: 'service_key',
+        SMS_PROVIDER: 'console',
+      };
+      return vars[key];
+    }),
+  },
+  serve: vi.fn(),
+};
+
+// Tests can flip these before (re)importing — read inside the env mock.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const testEnv: Record<string, string | undefined> = ((globalThis as any).__otpTestEnv ??= {});
+
+// ── Supabase mock ────────────────────────────────────────────────────
+// otp-send calls exactly one RPC (otp_create_request); otp-verify calls
+// otp_verify_request + admin generateLink. Both clients come from the
+// same createClient factory.
+const rpcResults: Record<string, unknown> = {
+  otp_create_request: { ok: true, code: '926873', log_id: 42, request_id: 'req-1', expires_in: 300 },
+  otp_verify_request: { ok: true },
+};
+const rpc = vi.fn().mockImplementation(async (name: string) => {
+  const r = rpcResults[name];
+  if (r && typeof r === 'object' && 'error' in (r as Record<string, unknown>) && (r as { error?: string }).error) {
+    return { data: r, error: null };
+  }
+  return { data: r, error: null };
+});
+const generateLink = vi.fn().mockResolvedValue({
+  data: { properties: { hashed_token: 'tok_hash_123', verification_type: 'magiclink' }, user: { id: 'u1' } },
+  error: null,
+});
+
+const mockSupabase = {
+  auth: { admin: { generateLink } },
+  rpc,
+};
+
+vi.mock('https://esm.sh/@supabase/supabase-js@2.45.0', () => ({
+  createClient: () => mockSupabase,
+}));
+
+// ── fetch mock (SMS provider adapter) ────────────────────────────────
+const fetchMock = vi.fn();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(globalThis as any).__realFetch = undefined;
+
+async function makeReq(body: unknown, headers: Record<string, string> = {}) {
+  return new Request('https://test.co/functions/v1/otp-send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+// Both modules are imported ONCE (vitest caches dynamic imports), and their
+// Deno.serve handlers are captured here — beforeEach must not clear them.
+let sendHandler: (r: Request) => Promise<Response>;
+let verifyHandler: (r: Request) => Promise<Response>;
+
+async function callSend(body: unknown, headers?: Record<string, string>) {
+  const r = await sendHandler(await makeReq(body, headers));
+  return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+}
+
+async function callVerify(body: unknown, headers?: Record<string, string>) {
+  const r = await verifyHandler(await makeReq(body, headers));
+  return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+}
+
+describe('Phone-OTP edge functions', () => {
+  beforeAll(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).fetch = fetchMock;
+    await import('../../../supabase/functions/otp-send/index.ts');
+    await import('../../../supabase/functions/otp-verify/index.ts');
+    const calls = (Deno.serve as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    // Import order above determines registration order: send first, verify second.
+    sendHandler = calls[0][0] as (r: Request) => Promise<Response>;
+    verifyHandler = calls[1][0] as (r: Request) => Promise<Response>;
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).fetch = fetchMock;
+    testEnv.SMS_PROVIDER = 'console';
+    testEnv.OTP_DEV_EXPOSE_CODE = undefined;
+    rpcResults.otp_create_request = { ok: true, code: '926873', log_id: 42, request_id: 'req-1', expires_in: 300 };
+    rpcResults.otp_verify_request = { ok: true };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (Deno.serve as any).mockClear();
+  });
+
+  afterEach(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).fetch = fetchMock;
+  });
+
+  describe('otp-send', () => {
+    it('issues a code and never exposes it by default', async () => {
+      const { status, body } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(200);
+      expect(body.ok).toBe(true);
+      expect(body.expires_in).toBe(300);
+      expect(body.dev_code).toBeUndefined(); // raw code must stay server-side
+      expect(rpc).toHaveBeenCalledWith('otp_create_request', expect.objectContaining({ _phone: '+919876543210' }));
+      expect(rpc).toHaveBeenCalledWith('otp_mark_send_success', { _log_id: 42 });
+    });
+
+    it('rejects a malformed phone before touching the DB', async () => {
+      const { status, body } = await callSend({ phone: '12345' });
+      expect(status).toBe(400);
+      expect((body as { error: string }).error).toMatch(/valid phone number/i);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('maps RPC rate-limit errors to 429', async () => {
+      rpcResults.otp_create_request = { error: 'A code was just sent. Please wait a minute.' };
+      const { status, body } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(429);
+      expect((body as { error: string }).error).toMatch(/wait a minute/i);
+    });
+
+    it('maps other RPC in-band errors to 400', async () => {
+      rpcResults.otp_create_request = { error: 'Too many codes requested. Please try again in a few minutes.' };
+      const { status } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(429); // "Too many" is also a rate limit
+      rpcResults.otp_create_request = { error: 'Invalid phone number' };
+      const r2 = await callSend({ phone: '+919876543210' });
+      expect(r2.status).toBe(400);
+    });
+
+    it('exposes the code ONLY when OTP_DEV_EXPOSE_CODE=true (local dev)', async () => {
+      testEnv.OTP_DEV_EXPOSE_CODE = 'true';
+      const { status, body } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(200);
+      expect(body.dev_code).toBe('926873');
+      expect(body.ok).toBe(true);
+    });
+
+    it('returns 502 and does NOT log success when the SMS provider fails', async () => {
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 401, text: async () => '{"message":"Unauthorized"}' }));
+      const { status, body } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(502);
+      expect((body as { error: string }).error).toMatch(/unavailable/i);
+      expect(rpc).not.toHaveBeenCalledWith('otp_mark_send_success', expect.anything());
+    });
+
+    it('sends via android-sms-gateway with Basic auth and the compat body', async () => {
+      testEnv.SMS_PROVIDER = 'sms-gateway';
+      testEnv.SMS_GATEWAY_USER = 'user';
+      testEnv.SMS_GATEWAY_PASSWORD = 'pass';
+      testEnv.SMS_GATEWAY_URL = 'http://192.168.1.50:8080/message';
+      fetchMock.mockImplementationOnce(async () => ({ ok: true, status: 200, json: async () => ({ id: 'msg1', state: 'Pending' }) }));
+      const { status } = await callSend({ phone: '+919876543210' });
+      expect(status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://192.168.1.50:8080/message',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: `Basic ${btoa('user:pass')}`,
+            'Content-Type': 'application/json',
+          }),
+        }),
+      );
+      const payload = fetchMock.mock.calls[0][1].body as string;
+      const parsed = JSON.parse(payload);
+      expect(parsed.message).toContain('926873');
+      expect(parsed.phoneNumbers).toEqual(['+919876543210']);
+      expect(parsed.ttl).toBe(300);
+    });
+
+    it('rejects non-POST methods', async () => {
+      const r = await sendHandler(new Request('https://test.co', { method: 'GET' }));
+      expect(r.status).toBe(405);
+    });
+  });
+
+  describe('otp-verify', () => {
+    it('returns token_hash + magiclink type on success', async () => {
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
+      expect(status).toBe(200);
+      expect(body.token_hash).toBe('tok_hash_123');
+      expect(body.verification_type).toBe('magiclink');
+      expect(rpc).toHaveBeenCalledWith('otp_verify_request', { _phone: '+919876543210', _code: '926873' });
+      expect(generateLink).toHaveBeenCalledWith({
+        type: 'magiclink',
+        email: '919876543210@otp.cafeboost.app',
+        options: { data: { role: 'customer', full_name: '+919876543210', phone: '+919876543210' } },
+      });
+    });
+
+    it('propagates in-band RPC errors (wrong code) as 400', async () => {
+      rpcResults.otp_verify_request = { error: 'Invalid code. 4 attempts left.' };
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '000000' });
+      expect(status).toBe(400);
+      expect((body as { error: string }).error).toMatch(/Invalid code/i);
+      expect(generateLink).not.toHaveBeenCalled(); // no session bootstrapping on bad code
+    });
+
+    it('rejects malformed code before the RPC', async () => {
+      const { status } = await callVerify({ phone: '+919876543210', code: '12' });
+      expect(status).toBe(400);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('responds 502 when generateLink fails (code consumed, user told to retry)', async () => {
+      generateLink.mockResolvedValueOnce({ data: null, error: { message: 'gotrue exploded' } });
+      const { status, body } = await callVerify({ phone: '+919876543210', code: '926873' });
+      expect(status).toBe(502);
+      expect((body as { error: string }).error).toMatch(/new code/i);
+    });
+  });
+});

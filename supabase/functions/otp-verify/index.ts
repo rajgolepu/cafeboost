@@ -1,0 +1,121 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Edge Function: otp-verify
+//
+// Purpose:
+//   Complete a phone-OTP login: verify the code via the service-role RPC
+//   otp_verify_request() (5 wrong attempts, 5-min expiry, single-use),
+//   then bootstrap the auth session WITHOUT ever minting JWTs ourselves:
+//
+//     1. phone → deterministic synthetic email  <digits>@otp.cafeboost.app
+//        (digits = phone without the leading '+'). phone → account is 1:1
+//        and stable, on first login and every login after.
+//     2. admin.auth.admin.generateLink({ type: "magiclink", email }) —
+//        gotrue creates the user if missing and returns a hashed_token.
+//        generateLink does NOT send any email; we are the delivery channel
+//        (the code was already delivered by SMS in otp-send).
+//     3. client calls supabase.auth.verifyOtp({ token_hash, type:
+//        "magiclink" }) → gotrue issues a real session with proper
+//        refresh-token rotation, identical to email magic-link login.
+//
+//   Why not admin.createUser + admin.generateLink for the *user creation*:
+//   generateLink(magiclink) already upserts — calling createUser first
+//   would race duplicate signups and leak 422s.
+//
+// Security:
+//   verify_jwt is OFF (config.toml) — pre-auth by design. The code itself
+//   is the credential. handle_new_user() runs on user creation (profile
+//   row with role=customer); profile.phone is set on first login below.
+//
+// Request  (POST): { "phone": "+919876543210", "code": "123456" }
+// Response 200: { "ok": true, "token_hash": "...", "verification_type": "magiclink" }
+//           400: { "error": "..." }   (bad/expired/reused code, etc.)
+// ═══════════════════════════════════════════════════════════════════════
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { corsHeaders, json } from "../_shared/http.ts";
+
+const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
+const CODE_RE = /^[0-9]{6}$/;
+
+/** Deterministic synthetic email for a phone number. */
+function syntheticEmail(phone: string): string {
+  // Phone is validated E.164 (+ and digits only) by then; strip '+'.
+  return `${phone.slice(1)}@otp.cafeboost.app`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+
+  try {
+    if (req.method !== "POST") {
+      return json({ error: "Method not allowed" }, 405, req.headers.get("origin"));
+    }
+
+    const body = await req.json().catch(() => null);
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    const code = typeof body?.code === "string" ? body.code.trim() : "";
+    if (!PHONE_RE.test(phone)) {
+      return json({ error: "Invalid phone number" }, 400, req.headers.get("origin"));
+    }
+    if (!CODE_RE.test(code)) {
+      return json({ error: "Enter the 6-digit code from your SMS" }, 400, req.headers.get("origin"));
+    }
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    // 1. Verify the code (attempts/expiry/consume all inside the RPC).
+    const { data: verified, error: rpcError } = await admin.rpc("otp_verify_request", {
+      _phone: phone,
+      _code: code,
+    });
+    if (rpcError) {
+      console.error("otp_verify_request rpc error:", rpcError.message);
+      return json({ error: "Could not verify. Please try again." }, 500, req.headers.get("origin"));
+    }
+    const v = verified as { error?: string; ok?: boolean };
+    if (v?.error || !v?.ok) {
+      return json({ error: v?.error ?? "Invalid code" }, 400, req.headers.get("origin"));
+    }
+
+    // 2. Bootstrap the gotrue user + hashed token (upsert; creates the
+    //    account on first-ever login). Failure must not be rate-limit-
+    //    related; retrying with the same code returns "already used" —
+    //    the client just requests a fresh code, matching UX expectations.
+    const email = syntheticEmail(phone);
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+      options: {
+        // Raw user metadata consumed by the handle_new_user trigger:
+        // role=customer + a readable placeholder name (they can change
+        // it in Profile settings; Auth.tsx's email-signup flow asks for
+        // it, an SMS flow can't).
+        data: { role: "customer", full_name: phone, phone },
+      },
+    });
+    if (linkError || !link?.properties?.hashed_token) {
+      console.error("generateLink failed:", linkError?.message);
+      return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
+    }
+
+    // 3. profile row (role=customer, phone, synthetic email as name) is
+    //    created by the on_auth_user_created trigger from the metadata
+    //    above; the customer can edit their name in Profile settings.
+
+    return json(
+      {
+        ok: true,
+        token_hash: link.properties.hashed_token,
+        verification_type: "magiclink",
+      },
+      200,
+      req.headers.get("origin"),
+    );
+  } catch (err) {
+    console.error("otp-verify unexpected error:", err);
+    return json({ error: "Something went wrong" }, 500, req.headers.get("origin"));
+  }
+});

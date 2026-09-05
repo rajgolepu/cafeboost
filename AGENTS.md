@@ -122,6 +122,12 @@ secret key never touches the browser:
 - `razorpay-subscription-webhook` — subscription lifecycle webhook
 - `send-email` — transactional email
 - `send-push` — push notifications (VAPID)
+- `otp-send` — issue a phone-OTP login code (rate-limited service-role RPC
+  + swappable SMS adapter: console / android-sms-gateway; see
+  `supabase/functions/_shared/sms.ts`)
+- `otp-verify` — verify the code and bootstrap the session via
+  `generateLink(magiclink)` on a deterministic synthetic email
+  `<digits>@otp.cafeboost.app`
 
 ## Testing & Quality Gates
 
@@ -147,6 +153,25 @@ secret key never touches the browser:
 - **Do not edit `supabase/migrations_archive/`** — it is frozen history.
 - **`config.toml` project_id** references a production project ID; it's a
   harmless default for local dev but don't treat it as your deploy target.
+- **NEVER ship a REVOKE-only function (P0, 2026-09-05).** The bundled
+  Supabase Postgres 17.6 (aarch64) SEGFAULTS the whole cluster when a role
+  with NO entry in a function's `proacl` executes it — one anon request to
+  `/rest/v1/rpc/<name>` crashes every connection. PostgREST exposes RPCs as
+  `anon`, so the crash-safe pattern is: `GRANT EXECUTE ... TO anon,
+  authenticated` + reject inside the body (service-role/ownership guard).
+  This is how `kds_pair_device`, the OTP RPCs, and the refund RPCs are
+  shaped; see `20260905030000_function_acl_crash_safety.sql` and
+  `src/test/integration/p0-crash-safety.test.ts` (the regression suite
+  fails the build if any function regresses to the crash-prone shape).
+- **Service-role checks must be NULL-safe.** With new-style publishable
+  keys (non-JWT), `current_setting('request.jwt.claim.role')` is NULL, so
+  `IF _u IS NULL AND NOT _is_service` silently SKIPS itself (NULL guard
+  bypass — let anon claim refunds on paid orders). COALESCE the claim, or
+  check `current_setting('role', true)` which PostgREST always sets.
+- **supabase-js in edge functions:** `admin.rpc(...)` returns a thenable
+  builder, NOT a real Promise — `builder.catch(...)` throws
+  `TypeError: .catch is not a function`. Wrap: `await
+  Promise.resolve(admin.rpc(...)).catch(...)`.
 
 ## Current Branch State
 

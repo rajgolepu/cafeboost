@@ -11,3 +11,13 @@ verify_jwt = false
 
 [functions.send-push]
 verify_jwt = false
+
+# Phone-OTP login: both endpoints are called BEFORE the user has any JWT
+# (that's the point of OTP). The OTP code itself is the credential — the
+# service-role RPCs enforce rate limits, expiry, attempt counts, and
+# single-use. See supabase/migrations/20260905020000_phone_otp_login.sql.
+[functions.otp-send]
+verify_jwt = false
+
+[functions.otp-verify]
+verify_jwt = false

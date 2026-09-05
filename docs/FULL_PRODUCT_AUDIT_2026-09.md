@@ -276,5 +276,87 @@ monthly+yearly DB-verified, KDS bogus-code in-band error toast confirmed,
 orders/staff-join pages render.
 
 **Still open for the user:** Phase 0 remainder — staging Supabase + real
-Razorpay test keys + ₹1 checkout round-trip (P0.1, needs secrets), phone OTP
-auth (P0.5), KOT print + WhatsApp (Phase 1), committing/pushing this work.
+Razorpay test keys + ₹1 checkout round-trip (P0.1, needs secrets), KOT
+print + WhatsApp (Phase 1), committing/pushing this work. Phone OTP (P0.5)
+shipped same day — see Appendix B.1 (real-SMS rig needs the Android
+gateway credentials).
+
+## Appendix B — Phone-OTP login + two P0s found while building it (2026-09-05, day session)
+
+### B.1 Phone-OTP login shipped (P0.5)
+
+- **Flow:** customer Auth page now has an Email/Phone toggle. Phone: enter
+  10-digit Indian mobile (auto `+91`; full E.164 also accepted) → `otp-send`
+  edge function issues a 6-digit CSPRNG code via the service-role RPC
+  `otp_create_request` (stored ONLY as salted sha256; 5-min expiry;
+  1 send/60s/phone, 3 sends/15min/phone, 8/hour/device-fingerprint) and
+  relays it via the **swappable SMS adapter** (`_shared/sms.ts`):
+  `console` (dev log) / `sms-gateway` (capcom6/android-sms-gateway — LAN
+  `http://<phone-ip>:8080/message` or cloud
+  `https://api.sms-gate.app/3rdparty/v1/messages`, Basic auth) / future
+  MSG91 or Twilio. → user types the code → `otp-verify` checks via
+  `otp_verify_request` (5 wrong attempts burn it; atomic single-use
+  consume) and bootstraps the session through gotrue itself:
+  `admin.generateLink(magiclink)` on the deterministic synthetic email
+  `<digits>@otp.cafeboost.app` + client `verifyOtp(token_hash)` — real JWT
+  session with refresh rotation, no manual token minting. First-ever login
+  creates the user; `handle_new_user` builds the customer profile with the
+  phone populated.
+- **Migrations:** `20260905020000_phone_otp_login.sql` (tables + RPCs +
+  crash-safe grants + `otp_service_only()` guard).
+- **Files:** `supabase/functions/{otp-send,otp-verify}`,
+  `supabase/functions/_shared/sms.ts`, `src/services/otp.ts`,
+  `src/pages/Auth.tsx` (toggle, OTP entry, resend countdown, dev-code hint),
+  `src/test/functions/otp.test.ts` (12 unit tests),
+  `src/test/integration/phone-otp.test.ts` (12 integration).
+- **Verified live:** full curl flow on +918686688346, then full browser
+  flow (number → code 435353 shown via dev hint → verified → redirected to
+  /discover signed in, "Welcome back!" toast). Owner-account guard,
+  wrong-code attempt counter, cooldown, and resend countdown all shown
+  working.
+- **Known v1 limitation:** an email-signup customer who typed the same
+  phone in their profile gets a second, phone-only account on first phone
+  login (deterministic thereafter). Merge flow deferred.
+- **What's still needed from the owner:** real-SMS test — install
+  android-sms-gateway on the spare Android phone, give me the app's
+  Basic-auth credentials (and LAN IP or cloud login); production gateway
+  choice (MSG91 vs Twilio) + India DLT paperwork if we go commercial.
+
+### B.2 P0 #1 (found while testing): one anon HTTP request could crash the ENTIRE database
+
+The bundled Supabase Postgres 17.6 (aarch64) SEGFAULTS the whole cluster
+when a session whose role has NO entry in a function's `proacl` executes
+that function. The "permission denied" path never runs — the backend dies,
+Postgres restarts into recovery, and every connection in the platform is
+dropped. Reproduced via plain SQL (`set role anon; select
+public.merge_guest_into_user(...)`) AND the real production path
+(`POST /rest/v1/rpc/record_payment_capture` with only the publishable key).
+Every function the night-sprint migrations had "hardened" with REVOKE was
+actually a **one-request full-platform DoS**: claim_refund_amount,
+record_payment_capture, record_payment_refund, release_refund_claim,
+sweep_subscription_lifecycle, merge_guest_into_user. Trigger-arg functions
+(handle_new_user, set_updated_at, notify_*) 404 harmlessly in PostgREST —
+not exploitable, left revoked. Fix: `20260905030000` — GRANT EXECUTE to
+anon/authenticated (ACL resolves normally) + in-body guards that reject
+non-service callers. All 7 crash vectors replayed post-fix: clean 400/401
+errors, zero crashes; service-role money paths and the pg_cron sweep still
+work. Regression suite: `src/test/integration/p0-crash-safety.test.ts`
+(includes a standing check that fails the build if ANY non-trigger
+function ever regresses to the crash-prone ACL shape). The segfault itself
+is an engine bug worth reporting upstream / tracking against the Supabase
+Postgres pin — the guards stay regardless (defense-in-depth).
+
+### B.3 P0 #2 (found while fixing #1): anonymous callers could claim refunds on any paid order
+
+`claim_refund_amount` / `record_payment_refund` computed
+`_is_service := current_setting('request.jwt.claim.role') = 'service_role'`.
+With the new-style publishable keys (non-JWT) an anon request carries NO
+claims → the setting is NULL → `_is_service` is NULL → the guard
+`IF _u IS NULL AND NOT _is_service` evaluates to NULL and silently SKIPS,
+as does the ownership branch. Reproduced live: one unauthenticated curl
+claimed a ₹100 refund reservation on a paid order (the crash bug had been
+"protecting" it — anon never reached the guard before dying in the ACL
+check). Fix: COALESCE'd, NULL-safe service check (also falls back to
+`current_setting('role')`, which PostgREST always sets) in
+`20260905030000`; verified anon now gets "Not signed in" while the
+service-role claim→record→release flow still works.

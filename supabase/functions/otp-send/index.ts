@@ -1,0 +1,122 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Edge Function: otp-send
+//
+// Purpose:
+//   Issue a login OTP for a phone number (customer "Sign in with mobile").
+//   Calls the service-role RPC otp_create_request() which enforces the
+//   rate limits (1 send / 60s per phone, 3 successes / 15 min per phone,
+//   8 requests / hour per device fingerprint) and stores only a salted
+//   hash of the code. The raw code comes back in-band and is relayed via
+//   the swappable SMS adapter (_shared/sms.ts):
+//     - SMS_PROVIDER=console     → code goes to the server log only (dev)
+//     - SMS_PROVIDER=sms-gateway → real SMS via the Android gateway rig
+//     - future: msg91 / twilio   → production
+//
+// Request (POST, no auth — verify_jwt is off in config.toml; the RPC is
+// granted to service_role only, so callers cannot mint codes directly):
+//   { "phone": "+919876543210" }
+//
+// Response: 200 { "ok": true, "expires_in": 300 }
+//           429 { "error": "..." }  (rate limited — do NOT reveal codes)
+//           4xx { "error": "..." }
+//
+// NEVER return the raw code in the HTTP response in production. The only
+// exception is OTP_DEV_EXPOSE_CODE=true for local browser testing without
+// a configured SMS provider (default in .env.e2e / local dev only).
+// ═══════════════════════════════════════════════════════════════════════
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { corsHeaders, json } from "../_shared/http.ts";
+import { sendSms, smsProvider } from "../_shared/sms.ts";
+
+/** E.164 with a sane overall cap (RPC re-validates). */
+const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
+
+/** Best-effort device fingerprint: hash of caller IP + user-agent. */
+async function requestIdentifier(req: Request): Promise<string> {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    req.headers.get("x-real-ip") ??
+    "unknown";
+  const ua = req.headers.get("user-agent") ?? "unknown";
+  const bytes = new TextEncoder().encode(`${ip}|${ua}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function isRateLimitError(message: string): boolean {
+  return /Too many|just sent/i.test(message);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
+
+  try {
+    if (req.method !== "POST") {
+      return json({ error: "Method not allowed" }, 405, req.headers.get("origin"));
+    }
+
+    const body = await req.json().catch(() => null);
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    if (!PHONE_RE.test(phone)) {
+      return json({ error: "Enter a valid phone number with country code, e.g. +919876543210" }, 400, req.headers.get("origin"));
+    }
+
+    const identifier = await requestIdentifier(req);
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    // The RPC validates, rate-limits, logs the attempt, and returns the
+    // raw code in-band (it already superseded any older unconsumed code).
+    const { data: created, error: rpcError } = await admin.rpc("otp_create_request", {
+      _phone: phone,
+      _identifier: identifier,
+    });
+    if (rpcError) {
+      console.error("otp_create_request rpc error:", rpcError.message);
+      return json({ error: "Could not send code. Please try again." }, 500, req.headers.get("origin"));
+    }
+    const result = created as { error?: string; ok?: boolean; code?: string; log_id?: number; expires_in?: number };
+    if (result?.error || !result?.ok || !result.code) {
+      const message = result?.error ?? "Could not send code";
+      // Rate-limit errors get their own status so the client can show a
+      // countdown without revealing whether the number exists (it always
+      // "exists" — phone OTP creates the account on first login).
+      return json({ error: message }, isRateLimitError(message) ? 429 : 400, req.headers.get("origin"));
+    }
+
+    // Relay the code via the configured provider.
+    const sms = await sendSms(phone, `Your CafeBoost verification code is ${result.code}. It expires in 5 minutes. Do not share it.`);
+    if (!sms.sent) {
+      // Provider down → the log row stays success=false so the cooldown
+      // still applies (the code WAS issued; retrying immediately would let
+      // a hostile client spam the provider via error paths).
+      console.error(`otp-send provider failure (${sms.provider}):`, sms.error);
+      return json({ error: "SMS provider unavailable — please retry in a minute." }, 502, req.headers.get("origin"));
+    }
+    if (result.log_id) {
+      // PostgrestBuilder is thenable but not a real Promise — wrap in
+      // Promise.resolve to get .catch semantics.
+      await Promise.resolve(
+        admin.rpc("otp_mark_send_success", { _log_id: result.log_id }),
+      ).catch((err: Error) => console.error("otp_mark_send_success failed (non-fatal):", err.message));
+    }
+
+    const devExpose = Deno.env.get("OTP_DEV_EXPOSE_CODE") === "true";
+    return json(
+      {
+        ok: true,
+        expires_in: result.expires_in ?? 300,
+        provider: smsProvider(),
+        ...(devExpose ? { dev_code: result.code } : {}),
+      },
+      200,
+      req.headers.get("origin"),
+    );
+  } catch (err) {
+    console.error("otp-send unexpected error:", err);
+    return json({ error: "Something went wrong" }, 500, req.headers.get("origin"));
+  }
+});
