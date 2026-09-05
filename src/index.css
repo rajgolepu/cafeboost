@@ -263,21 +263,26 @@
   ::view-transition-new(root) {
     animation: none;
   }
-  .float-card-1, .float-card-2 { animation: none !important; }
 }
 
-/* ── CSS-only floating card animations (GPU-accelerated) ── */
+/* ── Floating-card animations (GPU-friendly CSS keyframes) ──
+   Applied UNCONDITIONALLY — matching the original design — so the float
+   behaves identically in every browser regardless of OS motion settings.
+   (A `prefers-reduced-motion: no-preference` guard here made tiles static
+   on machines with Reduce Motion on while animating elsewhere.) Entrance
+   springs are framer-motion in the JSX (one-shot); the idle hover float is
+   these keyframes. */
 @keyframes float-card-1 {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
   50%      { transform: translate3d(0, -6px, 0) rotate(-1deg); }
 }
 @keyframes float-card-2 {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(2deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
   50%      { transform: translate3d(0, 4px, 0) rotate(1deg); }
 }
 @keyframes float-icon-pulse {
   0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.06); }
+  50%      { transform: scale(1.08); }
 }
 @keyframes scroll-bounce-anim {
   0%, 100% { transform: translate3d(-50%, 0, 0); }
@@ -286,26 +291,14 @@
 .float-card-1 {
   animation: float-card-1 5s ease-in-out infinite;
   will-change: transform;
-  transform: translate3d(0, 0, 0);
 }
 .float-card-2 {
   animation: float-card-2 6s ease-in-out infinite;
   will-change: transform;
-  transform: translate3d(0, 0, 0);
-}
-.float-card-1:hover,
-.float-card-2:hover {
-  animation-play-state: paused;
-}
-.float-card-1:hover > *,
-.float-card-2:hover > * {
-  transform: translateY(-2px) scale(1.01);
-  border-color: hsl(var(--accent) / 0.4);
 }
 .float-icon-pulse {
   animation: float-icon-pulse 2s ease-in-out infinite;
   will-change: transform;
-  transform: translate3d(0, 0, 0);
 }
 .scroll-bounce {
   animation: scroll-bounce-anim 1.5s ease-in-out infinite;
@@ -313,6 +306,15 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .scroll-bounce { animation: none !important; }
+}
+.float-card-1:hover,
+.float-card-2:hover {
+  animation-play-state: paused;
+}
+.float-card-1:hover > *,
+.float-card-2:hover > * {
+  transform: translateY(-4px) scale(1.03);
+  border-color: hsl(var(--accent) / 0.4);
 }
 
 /* ── GPU-friendly marquee fade (pseudo-element gradient overlay) ── */

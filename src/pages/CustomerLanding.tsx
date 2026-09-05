@@ -131,22 +131,6 @@ export default function CustomerLanding() {
           {/* Left: text + chips — 5 cols (matches owner's 5-col text layout for visual parity) */}
           <StaggerList speed="hero" className="lg:col-span-5 text-left relative z-10">
             <StaggerItem>
-              <motion.div
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-soft text-accent text-[11px] font-bold uppercase tracking-wider mb-6 border border-accent/10 backdrop-blur-sm"
-                whileHover={{ scale: 1.04 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-              >
-                <motion.span
-                  animate={{ rotate: [0, 15, -15, 0] }}
-                  transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                </motion.span>
-                Browse free · sign up when you order
-              </motion.div>
-            </StaggerItem>
-
-            <StaggerItem>
               {/* H1 size matches owner's "Increase Repeat Customers" pattern (text-4xl sm:text-5xl lg:text-6xl) */}
               {/* Each line is its own block element with its own TextReveal — no <br /> between
                   TextReveals (that caused layout shift). display:block + leading-[1.05] controls
@@ -271,64 +255,67 @@ export default function CustomerLanding() {
             </div>
 
             {/* Floating rewards card — desktop only. Card 1: bottom-left
-                corner. Uses POSITIVE left offsets (left-4 sm:left-6) to
-                pull the card INTO the iPhone body (same logic as card 2
-                — iPhone is centered in col-span-7, so negative offsets
-                push cards away from the iPhone into empty column space).
-                LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
-            <div
-              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-30 float-card-1"
+                corner. Spring entrance, then infinite CSS float (GPU).
+                Uses POSITIVE left offsets (left-4 sm:left-6) to pull the
+                card INTO the iPhone body (the iPhone is centered in
+                col-span-7, so negative offsets would push it into empty
+                column space). */}
+            <motion.div
+              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-30"
+              initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, rotate: -3, scale: 1 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1 }}
             >
-              <SurfaceCard
-                glow
-                glowColor="rgba(34, 197, 94, 0.18)"
-                className="p-4 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
-                    <Gift className="w-4 h-4 text-success" />
+              <div className="float-card-1">
+                <SurfaceCard
+                  glow
+                  glowColor="rgba(34, 197, 94, 0.18)"
+                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
+                      <Gift className="w-3.5 h-3.5 text-success" />
+                    </div>
+                    <div className="text-left min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide whitespace-nowrap">Free drink unlocked</p>
+                      <p className="font-bold text-xs text-foreground mt-0.5 truncate">Ananya S. (Gold)</p>
+                    </div>
                   </div>
-                  <div className="text-left">
-                    <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Free drink unlocked</p>
-                    <p className="font-bold text-sm text-foreground mt-0.5">Ananya S. (Gold)</p>
-                  </div>
-                </div>
-              </SurfaceCard>
-            </div>
+                </SurfaceCard>
+              </div>
+            </motion.div>
 
             {/* Floating menu-item card — desktop only. Card 2: top-right
-                corner. Uses POSITIVE right offsets (right-4 sm:right-6) to
-                pull the card INTO the iPhone body. Negative right offsets
-                push the card out of the column past the iPhone, creating
-                a visible gap. The iPhone is centered in col-span-7 so we
-                need positive offsets to overlap its right edge. */}
-            {/* Floating menu-item card — desktop only. Card 2: top-right
-                corner. Uses POSITIVE right offsets (right-4 sm:right-6) to
-                pull the card INTO the iPhone body. Negative right offsets
-                push the card out of the column past the iPhone, creating
-                a visible gap. The iPhone is centered in col-span-7 so we
-                need positive offsets to overlap its right edge.
-                LAG FIX: CSS animation (GPU), no framer-motion infinite loop. */}
-            <div
-              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-30 float-card-2"
+              corner. Spring entrance, then infinite CSS float (GPU).
+              Uses POSITIVE right offsets (right-4 sm:right-6) to pull the
+              card INTO the iPhone body — the iPhone is centered in
+              col-span-7, so negative right offsets would push the card
+              out of the column past the iPhone, creating a visible gap. */}
+            <motion.div
+              className="absolute -top-2 right-4 sm:right-6 w-48 hidden sm:block z-30"
+              initial={{ opacity: 0, y: 20, rotate: 5 }}
+              animate={{ opacity: 1, y: 0, rotate: 3 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1.2 }}
             >
-              <SurfaceCard
-                glow
-                glowColor="rgba(255, 120, 73, 0.18)"
-                className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">In your cart</p>
-                    <p className="font-bold text-sm text-foreground mt-0.5 truncate">Iced Latte · Oat Milk</p>
-                    <p className="text-[11px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
+              <div className="float-card-2">
+                <SurfaceCard
+                  glow
+                  glowColor="rgba(255, 120, 73, 0.18)"
+                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">In your cart</p>
+                      <p className="font-bold text-xs text-foreground mt-0.5 whitespace-nowrap">Iced Latte · Oat Milk</p>
+                      <p className="text-[10px] font-bold text-accent mt-0.5">₹220 · Qty 2</p>
+                    </div>
+                    <div className="shrink-0 w-7 h-7 rounded-lg bg-accent/10 flex items-center justify-center float-icon-pulse">
+                      <ShoppingBag className="w-3.5 h-3.5 text-accent" />
+                    </div>
                   </div>
-                  <div className="shrink-0 w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
-                    <ShoppingBag className="w-4 h-4 text-accent" />
-                  </div>
-                </div>
-              </SurfaceCard>
-            </div>
+                </SurfaceCard>
+              </div>
+            </motion.div>
           </motion.div>
         </div>
 

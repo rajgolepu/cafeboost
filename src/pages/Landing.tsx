@@ -1,15 +1,26 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Logo } from "@/components/Logo";
-import {
-  FadeInOnView,
-} from "@/components/design-system/AnimatedPrimitives";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
-import { ScrollToSection } from "@/components/ScrollToSection";
+import { MeshGradient } from "@/components/MeshGradient";
+import { HeroParallax } from "@/components/HeroParallax";
 import { LiveMarquee } from "@/components/LiveMarquee";
+import { ScrollToSection } from "@/components/ScrollToSection";
 import { useLiveStats, useLiveCafes } from "@/hooks/useLiveData";
 import {
-  ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star, Zap,
+  FadeInOnView,
+  MagneticButton,
+  StaggerList,
+  StaggerItem,
+  TiltCard,
+  RevealOnScroll,
+} from "@/components/design-system/AnimatedPrimitives";
+import { TextReveal } from "@/components/TextReveal";
+import { motion } from "framer-motion";
+import {
+  ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star,
+  Zap, TrendingUp, ChevronDown, Shield,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -27,10 +38,12 @@ type PlanRow = {
   is_active: boolean;
 };
 
-/** Static product screenshot-style mockup — quiet chrome, real data shape. */
+/** Static product mockup — quiet chrome, real data shape. Same visual
+    language as the customer landing's phone mockup (window chrome,
+    sidebar, live orders) but showing the OWNER console. */
 function DashboardMockup() {
   return (
-    <div className="w-full rounded-xl border border-border bg-card shadow-elegant overflow-hidden select-none text-left">
+    <div className="w-full rounded-2xl border border-border bg-card/90 backdrop-blur-sm shadow-[0_40px_100px_-30px_rgba(0,0,0,0.4)] overflow-hidden select-none text-left">
       {/* Window chrome */}
       <div className="h-9 border-b border-border/60 bg-muted/30 flex items-center justify-between px-4">
         <div className="flex gap-1.5">
@@ -39,13 +52,13 @@ function DashboardMockup() {
           <span className="w-2.5 h-2.5 rounded-full bg-border" />
         </div>
         <div className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-success" />
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
           CafeBoost Console
         </div>
         <div className="w-10" />
       </div>
 
-      <div className="flex h-[320px]">
+      <div className="flex h-[340px]">
         {/* Sidebar */}
         <div className="w-36 border-r border-border/60 bg-muted/20 p-3 hidden sm:flex flex-col justify-between">
           <div className="space-y-1">
@@ -63,11 +76,11 @@ function DashboardMockup() {
               </div>
             ))}
           </div>
-          <div className="text-[11px] text-muted-foreground/60 px-2">Live · Secure</div>
+          <div className="text-[10px] text-muted-foreground/60 px-2">Live · Secure</div>
         </div>
 
         {/* Content */}
-        <div className="flex-1 p-4 space-y-3">
+        <div className="flex-1 p-4 space-y-3 overflow-hidden">
           {/* Alert strip */}
           <div className="bg-accent-soft/60 border border-accent/10 rounded-lg p-2.5 flex items-center gap-2.5">
             <Zap className="w-4 h-4 text-accent shrink-0" />
@@ -84,10 +97,10 @@ function DashboardMockup() {
               { label: "Avg prep", value: "6m", delta: "-1m" },
             ].map((m) => (
               <div key={m.label} className="bg-card border border-border/60 rounded-lg p-2.5">
-                <span className="text-[11px] font-medium text-muted-foreground">{m.label}</span>
+                <span className="text-[10px] font-medium text-muted-foreground">{m.label}</span>
                 <div className="flex items-baseline gap-1.5 mt-1">
                   <span className="font-mono-numbers text-sm font-semibold text-foreground">{m.value}</span>
-                  <span className="text-[11px] font-semibold text-success bg-success/10 px-1 py-0.5 rounded">{m.delta}</span>
+                  <span className="text-[9px] font-semibold text-success bg-success/10 px-1 py-0.5 rounded">{m.delta}</span>
                 </div>
               </div>
             ))}
@@ -96,8 +109,8 @@ function DashboardMockup() {
           {/* Chart */}
           <div className="bg-card border border-border/60 rounded-lg p-3">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-medium text-muted-foreground">Revenue & orders · last 7 days</span>
-              <span className="text-[11px] font-medium text-muted-foreground">Updated live</span>
+              <span className="text-[10px] font-medium text-muted-foreground">Revenue & orders · last 7 days</span>
+              <span className="text-[9px] font-medium text-muted-foreground">Updated live</span>
             </div>
             <svg className="w-full h-20" viewBox="0 0 300 80" preserveAspectRatio="none">
               <defs>
@@ -106,7 +119,6 @@ function DashboardMockup() {
                   <stop offset="100%" stopColor="hsl(16 82% 46%)" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              {/* grid lines */}
               {[20, 40, 60].map((y) => (
                 <line key={y} x1="0" y1={y} x2="300" y2={y} stroke="hsl(var(--border))" strokeWidth="1" opacity="0.5" />
               ))}
@@ -127,7 +139,7 @@ function DashboardMockup() {
           {/* Live orders */}
           <div className="bg-card border border-border/60 rounded-lg divide-y divide-border/50">
             {[
-              { id: "#4F2A", table: "T3 · 2 items", status: "preparing", tone: "bg-warning/15 text-warning" },
+              { id: "#4F2A", table: "T3 · 2 items", status: "preparing", tone: "bg-warning/10 text-warning" },
               { id: "#4F29", table: "T7 · 4 items", status: "ready", tone: "bg-success/10 text-success" },
             ].map((o) => (
               <div key={o.id} className="flex items-center justify-between px-3 py-2">
@@ -135,7 +147,7 @@ function DashboardMockup() {
                   <span className="font-mono-numbers text-[11px] font-semibold text-foreground">{o.id}</span>
                   <span className="text-[11px] text-muted-foreground">{o.table}</span>
                 </div>
-                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${o.tone}`}>{o.status}</span>
+                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${o.tone}`}>{o.status}</span>
               </div>
             ))}
           </div>
@@ -183,16 +195,19 @@ const testimonials = [
     quote: "Setup took less than 20 minutes. Menu was live, QR was printed, and the first order came in the same day.",
     name: "Founding Cafe Partner",
     role: "Bangalore, Karnataka",
+    rating: 5,
   },
   {
     quote: "We're piloting CafeBoost and the QR ordering flow is exactly what we needed for busy weekend mornings.",
     name: "Early Access Cafe",
     role: "Chennai, Tamil Nadu",
+    rating: 5,
   },
   {
     quote: "The loyalty system is simple enough that our regulars actually use it — that's rare.",
     name: "Independent Cafe Owner",
     role: "Hyderabad, Telangana",
+    rating: 5,
   },
 ];
 
@@ -265,125 +280,278 @@ export default function Landing() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-background/85 backdrop-blur-md border-b border-border/60">
+    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
+      {/* Header — matches CustomerLanding header treatment for cross-page parity */}
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+          <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
             <ScrollToSection targetId="features" className="hover:text-foreground transition-colors">Features</ScrollToSection>
             <ScrollToSection targetId="pricing" className="hover:text-foreground transition-colors">Pricing</ScrollToSection>
             <ScrollToSection targetId="testimonials" className="hover:text-foreground transition-colors">Customers</ScrollToSection>
           </nav>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link to="/for-cafes/auth"><Button variant="ghost" size="sm" className="font-medium text-xs hidden sm:inline-flex">Sign in</Button></Link>
-            <Link to="/for-cafes/auth"><Button variant="hero" size="sm" className="font-semibold text-xs h-9 px-4 whitespace-nowrap">Start free</Button></Link>
+          <div className="flex items-center gap-2">
+            <Link to="/for-cafes/auth">
+              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button>
+            </Link>
+            <Link to="/for-cafes/auth">
+              <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow whitespace-nowrap">Start free</Button>
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero — headline, subcopy, one primary CTA, product mockup */}
-      <section className="border-b border-border/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-14 items-center py-16 md:py-24">
-          <div className="lg:col-span-5">
-            <FadeInOnView y={16}>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-soft text-accent text-xs font-medium mb-6 border border-accent/10">
-                <Zap className="w-3.5 h-3.5" />
-                Built for independent cafes
-              </div>
-              <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground leading-[1.08]">
-                Increase repeat customers for your cafe
+      {/* ==================== HERO ==================== */}
+      <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
+        {/* Mesh gradient + parallax — same composition as CustomerLanding hero */}
+        <div className="absolute inset-0 opacity-70">
+          <MeshGradient colors={["#FFAE7A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
+        </div>
+        <HeroParallax />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24 w-full">
+          {/* Left: staggered text column — 5 cols */}
+          <StaggerList speed="hero" className="lg:col-span-5 text-left relative z-10">
+            <StaggerItem>
+              {/* Same 3-line TextReveal headline pattern as CustomerLanding —
+                  per-line block spans, gradient middle line without TextReveal
+                  (GSAP word-splitting breaks clip-text). */}
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.05] flex flex-col items-start">
+                <TextReveal triggerOnView={false} delay={0.1} y={40} as="span" className="block">
+                  Increase repeat
+                </TextReveal>
+                <span
+                  className="block relative"
+                  style={{
+                    background: "linear-gradient(90deg, hsl(16 82% 46%) 0%, hsl(28 80% 50%) 100%)",
+                    WebkitBackgroundClip: "text",
+                    WebkitTextFillColor: "transparent",
+                    backgroundClip: "text",
+                    color: "transparent",
+                  }}
+                >
+                  customers for
+                </span>
+                <span className="block">
+                  <TextReveal triggerOnView={false} delay={0.34} y={40} as="span">your cafe</TextReveal>{" "}
+                  <motion.span
+                    className="inline-block"
+                    animate={{ rotate: [0, -10, 10, -10, 0] }}
+                    transition={{ duration: 2, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
+                  >☕</motion.span>
+                </span>
               </h1>
-              <p className="mt-6 text-base text-muted-foreground max-w-lg leading-relaxed">
-                Loyalty rewards, table bookings, guest CRM, and contactless QR ordering — one platform
-                your staff can run without training.
+            </StaggerItem>
+
+            <StaggerItem>
+              <p className="mt-6 text-sm sm:text-base text-muted-foreground max-w-lg leading-relaxed font-medium">
+                <TextReveal triggerOnView={false} delay={0.5} splitBy="words">
+                  Loyalty rewards, table bookings, guest CRM, and contactless QR ordering — one platform your staff can run without training.
+                </TextReveal>
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
+            </StaggerItem>
+
+            <StaggerItem>
+              <div className="mt-8 flex flex-wrap items-center gap-3 relative z-20">
                 <Link to="/for-cafes/auth">
-                  <Button size="lg" variant="hero" className="group font-semibold">
+                  <MagneticButton
+                    strength={0.25}
+                    className="group shadow-glow rounded-xl font-bold h-12 px-6 bg-gradient-accent text-accent-foreground hover:shadow-2xl transition-shadow inline-flex items-center gap-2"
+                    data-cursor="Start free trial"
+                  >
                     Start free trial
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                  </Button>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </MagneticButton>
                 </Link>
                 <Link
                   to={cafes[0] ? `/cafe/${cafes[0].slug}` : "/discover"}
-                  className="h-11 px-5 rounded-md font-medium text-sm border border-border bg-card hover:bg-secondary transition-colors inline-flex items-center gap-2"
+                  className="group h-12 px-6 rounded-xl font-bold text-sm border border-border/60 bg-card/40 backdrop-blur hover:bg-card/70 hover:border-accent/30 transition-all inline-flex items-center gap-2"
                 >
                   See it live
                 </Link>
               </div>
-              <p className="mt-6 text-xs text-muted-foreground flex items-center gap-2">
-                <span className="flex">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-accent text-accent" />
-                  ))}
-                </span>
-                Early access partner program — free for founding cafes
-              </p>
-            </FadeInOnView>
-          </div>
+            </StaggerItem>
 
-          <FadeInOnView
-            className="lg:col-span-7"
-            y={24}
-            delay={0.15}
-          >
-            <DashboardMockup />
-          </FadeInOnView>
-        </div>
-      </section>
-
-      {/* Live cafe marquee (real cafes from DB) */}
-      <LiveMarquee speed={40} />
-
-      {/* Features */}
-      <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/60">
-        <FadeInOnView className="max-w-2xl mx-auto text-center mb-14" y={16}>
-          <p className="text-sm font-semibold text-accent">Product</p>
-          <h2 className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">
-            Everything a modern cafe runs on
-          </h2>
-          <p className="text-sm text-muted-foreground mt-4 max-w-lg mx-auto leading-relaxed">
-            Ordering, bookings, loyalty, and analytics that work together — not five disconnected tools.
-          </p>
-        </FadeInOnView>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((f, i) => (
-            <FadeInOnView key={f.title} delay={i * 0.05} y={20}>
-              <div className="p-6 h-full rounded-lg border border-border/70 bg-card hover:border-accent/30 hover:shadow-soft transition-all duration-200 group text-left">
-                <div className="w-10 h-10 rounded-lg bg-accent-soft border border-accent/10 flex items-center justify-center mb-5">
-                  <f.icon className="w-5 h-5 text-accent" />
+            <StaggerItem>
+              {/* Trust strip — mirrors CustomerLanding's spring-in stars */}
+              {/* Trust strip — spring-in stars, same energy as CustomerLanding */}
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground font-semibold">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex">
+                    {[...Array(5)].map((_, i) => (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, scale: 0, rotate: -180 }}
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        transition={{ delay: 1.2 + i * 0.08, type: "spring", stiffness: 200, damping: 15 }}
+                      >
+                        <Star className="w-4 h-4 fill-accent text-accent" />
+                      </motion.div>
+                    ))}
+                  </div>
+                  <span className="font-bold text-foreground ml-1">Early access partner</span>
+                  <span>— free for founding cafes</span>
                 </div>
-                <h3 className="text-base font-semibold tracking-tight text-foreground">{f.title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+                <div className="flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-success" />
+                  <span>No card required to start</span>
+                </div>
               </div>
-            </FadeInOnView>
-          ))}
+            </StaggerItem>
+          </StaggerList>
+
+          {/* Right: console mockup — 7 cols, spring entrance + tilt + floating cards.
+              Same composition as CustomerLanding's phone column. */}
+          <motion.div
+            className="lg:col-span-7 relative z-10"
+            initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+            transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
+            style={{ transformPerspective: 1200 }}
+          >
+            {/* Glowing underlay — static (matches CustomerLanding; infinite
+                framer loops here were a documented scroll-lag source) */}
+            <div
+              className="hero-iphone-glow absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
+              style={{ opacity: 0.2 }}
+            />
+
+            {/* The console mockup — tilts with the cursor */}
+            <TiltCard maxTilt={5}>
+              <DashboardMockup />
+            </TiltCard>
+
+            {/* Floating guest-pass card — desktop only.
+                Spring entrance, then infinite CSS float (GPU). */}
+            <motion.div
+              className="absolute -bottom-6 -left-4 sm:-left-8 w-52 hidden sm:block z-20"
+              initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, rotate: -3, scale: 1 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1 }}
+            >
+              <div className="float-card-1">
+                <SurfaceCard
+                  glow
+                  glowColor="rgba(34, 197, 94, 0.18)"
+                  className="p-4 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
+                      <Gift className="w-4 h-4 text-success" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Active guest pass</p>
+                      <p className="font-bold text-sm text-foreground mt-0.5">Aarav M. (Gold)</p>
+                    </div>
+                  </div>
+                </SurfaceCard>
+              </div>
+            </motion.div>
+
+            {/* Floating revenue card — desktop only.
+                Spring entrance, then infinite CSS float (GPU). */}
+            <motion.div
+              className="absolute -top-4 -right-2 sm:-right-6 w-48 hidden sm:block z-20"
+              initial={{ opacity: 0, y: 20, rotate: 5 }}
+              animate={{ opacity: 1, y: 0, rotate: 3 }}
+              transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1.2 }}
+            >
+              <div className="float-card-2">
+                <SurfaceCard
+                  glow
+                  glowColor="rgba(255, 120, 73, 0.18)"
+                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Today's revenue</p>
+                      <p className="font-mono-numbers font-bold text-lg text-foreground mt-0.5">
+                        ₹<AnimatedCounter to={12847} duration={2} />
+                      </p>
+                    </div>
+                    <div className="shrink-0 w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center float-icon-pulse">
+                      <TrendingUp className="w-4 h-4 text-accent" />
+                    </div>
+                  </div>
+                </SurfaceCard>
+              </div>
+            </motion.div>
+          </motion.div>
+        </div>
+
+        {/* Scroll indicator — CSS bounce (GPU) */}
+        <div className="scroll-bounce absolute bottom-6 left-1/2 -translate-x-1/2 text-muted-foreground">
+          <ChevronDown className="w-5 h-5" />
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="bg-secondary/30 py-20 md:py-28 border-b border-border/60">
+      {/* ==================== LIVE CAFE MARQUEE (real cafes from DB) ==================== */}
+      <LiveMarquee speed={30} />
+
+      {/* ==================== FEATURES ==================== */}
+      <section id="features" className="py-20 md:py-28 bg-background border-b border-border/40 relative overflow-hidden">
+        {/* Soft mesh wash — same treatment as CustomerLanding's how-it-works section */}
+        <div className="absolute inset-0 opacity-30">
+          <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealOnScroll>
+            <div className="text-center max-w-2xl mx-auto">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">Product</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                Everything a modern cafe runs on
+              </h2>
+              <p className="mt-4 text-base text-muted-foreground font-medium">
+                Ordering, bookings, loyalty, and analytics that work together — not five disconnected tools.
+              </p>
+            </div>
+          </RevealOnScroll>
+
+          {/* TiltCard + FadeInOnView — same pattern as CustomerLanding perks */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-14">
+            {features.map((f, i) => (
+              <FadeInOnView key={f.title} delay={i * 0.08} y={28}>
+                <TiltCard maxTilt={3} className="h-full">
+                  <SurfaceCard
+                    elevation="interactive"
+                    className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+                  >
+                    <div>
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
+                        <f.icon className="w-6 h-6" />
+                      </div>
+                      <h3 className="mt-6 text-xl font-bold tracking-tight">{f.title}</h3>
+                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{f.desc}</p>
+                    </div>
+                  </SurfaceCard>
+                </TiltCard>
+              </FadeInOnView>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== PRICING ==================== */}
+      <section id="pricing" className="bg-secondary/10 py-20 md:py-28 border-b border-border/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mx-auto text-center mb-8">
-            <p className="text-sm font-semibold text-accent">Pricing</p>
-            <h2 className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">
+          <div className="max-w-2xl mx-auto text-center mb-10">
+            <p className="text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
+            <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
               Simple plans that scale with your cafe
             </h2>
-            <p className="text-sm text-muted-foreground mt-4 leading-relaxed">
-              Every plan includes a 14-day trial, no lock-ins, and free QR template assets.
+            <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
+              Every package comes with a 14-day trial period, zero lock-ins, and free QR template assets.
             </p>
           </div>
 
           {/* Billing period toggle */}
           <div className="flex justify-center mb-10">
-            <div className="bg-muted/60 p-1 rounded-lg border border-border/50 flex gap-1">
+            <div className="bg-muted/50 p-1 rounded-xl border border-border/40 flex gap-1">
               <button
                 onClick={() => setBillingPeriod("monthly")}
-                className={`px-4 py-1.5 rounded-md text-xs font-medium transition-swift ${
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-swift ${
                   billingPeriod === "monthly"
-                    ? "bg-card text-foreground shadow-soft"
+                    ? "bg-card text-foreground shadow-soft border border-border/20"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -391,14 +559,14 @@ export default function Landing() {
               </button>
               <button
                 onClick={() => setBillingPeriod("yearly")}
-                className={`px-4 py-1.5 rounded-md text-xs font-medium transition-swift flex items-center gap-1.5 ${
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-swift flex items-center gap-1.5 ${
                   billingPeriod === "yearly"
-                    ? "bg-card text-foreground shadow-soft"
+                    ? "bg-card text-foreground shadow-soft border border-border/20"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Yearly
-                <span className="text-[11px] font-semibold text-success bg-success/10 px-1 py-0.5 rounded">
+                <span className="text-[10px] font-bold uppercase text-success bg-success/15 px-1 py-0.5 rounded">
                   Save 20%
                 </span>
               </button>
@@ -407,44 +575,44 @@ export default function Landing() {
 
           <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
             {pricing.map((p, i) => (
-              <FadeInOnView key={p.name} delay={i * 0.06} y={20}>
+              <FadeInOnView key={p.name} delay={i * 0.08} y={24}>
                 <div
-                  className={`p-7 relative flex flex-col justify-between h-full text-left rounded-lg border bg-card transition-all duration-200 ${
+                  className={`p-8 relative flex flex-col justify-between h-full text-left rounded-2xl border bg-card transition-all duration-300 hover:-translate-y-1 ${
                     p.featured
                       ? "border-accent/50 shadow-elegant ring-1 ring-accent/20"
-                      : "border-border/70 hover:border-border"
+                      : "border-border/70 hover:border-border hover:shadow-soft"
                   }`}
                 >
                   {p.featured && (
-                    <div className="absolute -top-3 left-6 px-2.5 py-0.5 rounded-full bg-accent text-accent-foreground text-[11px] font-semibold">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-accent text-accent-foreground text-[10px] font-bold uppercase tracking-wider shadow-soft">
                       Most popular
                     </div>
                   )}
                   <div>
-                    <h3 className="text-lg font-semibold tracking-tight text-foreground">{p.name}</h3>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{p.desc}</p>
+                    <h3 className="text-2xl font-bold tracking-tight text-foreground">{p.name}</h3>
+                    <p className="text-xs text-muted-foreground mt-1 font-medium leading-relaxed">{p.desc}</p>
 
                     <div className="mt-6 flex items-baseline gap-1">
-                      <span className="font-mono-numbers text-4xl font-semibold text-foreground">{p.price}</span>
-                      <span className="text-xs text-muted-foreground">{p.period}</span>
+                      <span className="font-mono-numbers text-4xl sm:text-5xl font-bold text-foreground">{p.price}</span>
+                      <span className="text-xs font-bold text-muted-foreground">{p.period}</span>
                     </div>
 
                     {p.cta === "Start Free Trial" && (
-                      <p className="text-[11px] text-success font-medium mt-1.5 flex items-center gap-1">
+                      <p className="text-[11px] text-success font-bold mt-1.5 uppercase tracking-wider flex items-center gap-1">
                         <Zap className="w-3 h-3" /> 14-day free trial · Cancel anytime
                       </p>
                     )}
 
                     <Link to="/for-cafes/auth" className="block mt-6">
-                      <Button variant={p.featured ? "hero" : "outline"} className="w-full font-medium text-xs h-10">
+                      <Button variant={p.featured ? "hero" : "outline"} className="w-full font-bold text-xs h-10 rounded-xl">
                         {p.cta}
                       </Button>
                     </Link>
 
-                    <ul className="mt-7 space-y-3 border-t border-border/50 pt-5">
+                    <ul className="mt-8 space-y-3.5 border-t border-border/40 pt-6">
                       {p.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed">
-                          <Check className="w-3.5 h-3.5 text-success mt-0.5 shrink-0" />
+                        <li key={feat} className="flex items-start gap-2.5 text-xs text-muted-foreground font-semibold leading-relaxed">
+                          <Check className="w-4 h-4 text-success mt-0.5 shrink-0" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -457,14 +625,19 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Stats */}
-      <section id="stats" className="border-b border-border/60 py-20 md:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <FadeInOnView className="text-center mb-12" y={16}>
-            <p className="text-sm font-semibold text-accent">By the numbers</p>
-            <h2 className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">Trusted by growing cafes</h2>
+      {/* ==================== LIVE STATS ==================== */}
+      {/* Theme-aware stats island — matches CustomerLanding's #stats section
+          (muted band, accent radial wash, big counters, uppercase labels). */}
+      <section id="stats" className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40">
+        <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
+            <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
+            <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+              Trusted by cafés that mean business
+            </h2>
           </FadeInOnView>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
               { value: liveStats.liveCafes, suffix: "", label: "Cafés onboarded" },
               { value: liveStats.completedOrders, suffix: "", label: "Orders served" },
@@ -477,9 +650,9 @@ export default function Landing() {
               const pad = (n: number) =>
                 String(Math.round(n)).padStart(targetWidth, "\u00A0");
               return (
-                <FadeInOnView key={s.label} delay={i * 0.08} y={16}>
-                  <div className="text-center p-6 rounded-lg bg-card border border-border/70">
-                    <p className="font-mono-numbers text-3xl sm:text-4xl font-semibold text-foreground">
+                <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
+                  <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
+                    <p className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tighter text-foreground">
                       <AnimatedCounter
                         to={s.value}
                         duration={2}
@@ -488,7 +661,7 @@ export default function Landing() {
                       />
                       <span className="text-accent">{s.suffix}</span>
                     </p>
-                    <p className="mt-2 text-xs font-medium text-muted-foreground whitespace-nowrap">
+                    <p className="mt-2 text-[11px] sm:text-sm font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                       {s.label}
                     </p>
                   </div>
@@ -499,76 +672,90 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section id="testimonials" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 border-b border-border/60">
-        <div className="max-w-2xl mx-auto text-center mb-14">
-          <p className="text-sm font-semibold text-accent">Customers</p>
-          <h2 className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">
-            Loved by independent owners
-          </h2>
-        </div>
-        <div className="grid md:grid-cols-3 gap-6">
-          {testimonials.map((t) => (
-            <div key={t.name} className="p-6 rounded-lg border border-border/70 bg-card flex flex-col justify-between text-left">
-              <div>
-                <div className="flex gap-1 mb-4">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-accent text-accent" />
-                  ))}
-                </div>
-                <p className="text-sm text-foreground/90 leading-relaxed">
-                  "{t.quote}"
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-border/60">
-                <p className="font-semibold text-sm text-foreground">{t.name}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{t.role}</p>
-              </div>
+      {/* ==================== TESTIMONIALS ==================== */}
+      <section id="testimonials" className="py-20 md:py-28 bg-background border-b border-border/40">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealOnScroll>
+            <div className="text-center max-w-2xl mx-auto">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">Cafe reviews</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                Loved by independent owners
+              </h2>
             </div>
-          ))}
+          </RevealOnScroll>
+          <div className="grid md:grid-cols-3 gap-6 mt-14">
+            {testimonials.map((t, i) => (
+              <FadeInOnView key={t.name} delay={i * 0.1} y={24}>
+                <SurfaceCard
+                  elevation="interactive"
+                  className="p-7 text-left flex flex-col justify-between h-full border border-border/60 hover:border-accent/30 transition-all duration-300"
+                >
+                  <div>
+                    <div className="flex gap-1 mb-4">
+                      {[...Array(t.rating)].map((_, j) => (
+                        <Star key={j} className="w-5 h-5 fill-accent text-accent" />
+                      ))}
+                    </div>
+                    <p className="text-sm text-foreground/95 font-semibold leading-relaxed italic flex-1">
+                      "{t.quote}"
+                    </p>
+                  </div>
+                  <div className="mt-6 pt-4 border-t border-border/60">
+                    <p className="font-bold text-sm text-foreground">{t.name}</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t.role}</p>
+                  </div>
+                </SurfaceCard>
+              </FadeInOnView>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Closing CTA */}
-      <div className="bg-secondary/30 border-t border-border/60">
-        <section className="py-20 md:py-24">
+      {/* ==================== CLOSING CTA ==================== */}
+      {/* Simple closing CTA band — matches CustomerLanding's for-owners strip */}
+      <div className="relative overflow-hidden bg-muted/40 border-t border-border/40">
+        <section className="py-20 md:py-24 relative">
           <div className="max-w-2xl mx-auto px-4 sm:px-6 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">
-              Ready to grow your cafe?
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-foreground">
+              <TextReveal>Ready to grow your cafe?</TextReveal>
             </h2>
             <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
-              Setup takes under 20 minutes — menu, QR codes, and your first order the same day.
+              Join the modern wave of digital cafes scaling their customer retention, table ordering, and loyalty points. Setup takes under 20 minutes.
             </p>
-            <FadeInOnView delay={0.1} y={10}>
+            <FadeInOnView delay={0.2} y={12}>
               <Link to="/for-cafes/auth" className="inline-block mt-8">
-                <Button size="lg" variant="hero" className="font-semibold">
-                  Start free trial
+                <MagneticButton
+                  strength={0.25}
+                  data-cursor="Start free trial"
+                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-bold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-soft border border-accent-foreground/20"
+                >
+                  Start Free Trial
                   <ArrowRight className="w-4 h-4" />
-                </Button>
+                </MagneticButton>
               </Link>
             </FadeInOnView>
           </div>
         </section>
       </div>
 
-      {/* Footer */}
-      <footer className="py-14 bg-muted/20 border-t border-border/60">
+      {/* ==================== FOOTER ==================== */}
+      <footer className="py-16 md:py-20 bg-muted/20 border-t border-border/40">
         <div className="max-w-5xl mx-auto px-6 sm:px-8">
           <div className="flex flex-col items-center text-center gap-6">
             <Logo />
-            <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
-              The all-in-one growth software suite for specialty cafes, roasters, and neighborhood dining.
+            <p className="text-sm text-muted-foreground font-medium max-w-md leading-relaxed">
+              The all-in-one growth software suite engineered for specialty cafes, roasters, and neighborhood dining.
             </p>
-            <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-medium text-foreground/80">
+            <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-foreground/80">
               <a href="#features" className="hover:text-accent transition-colors">Features</a>
               <a href="#pricing" className="hover:text-accent transition-colors">Pricing</a>
               <a href="#testimonials" className="hover:text-accent transition-colors">Customers</a>
               <a href="mailto:hello@cafeboost.app" className="hover:text-accent transition-colors">Contact</a>
             </nav>
-            <div className="mt-2 w-full pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <p className="text-xs text-muted-foreground">© 2026 CafeBoost</p>
+            <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost</p>
               <span className="hidden sm:inline text-xs text-muted-foreground/40">·</span>
-              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1.5">
                 <Coffee className="w-3 h-3 text-accent" /> Brewed with care for independent cafes
               </p>
             </div>
