@@ -55,9 +55,12 @@ INSERT INTO auth.identities (
 ) ON CONFLICT DO NOTHING;
 
 -- Belt-and-braces in case the trigger misses a column the UI expects.
-INSERT INTO public.profiles (user_id, full_name, email)
-VALUES ('00000000-0000-4000-8000-0000000000c0'::uuid, 'Demo Owner', 'demo@cafeboost.test')
-ON CONFLICT DO NOTHING;
+-- role='owner' keeps profiles.role consistent with user_roles below (the
+-- handle_new_user trigger defaults profiles.role to 'customer', and
+-- owner-gated UI reading profiles.role would hide owner features).
+INSERT INTO public.profiles (user_id, role, full_name, email)
+VALUES ('00000000-0000-4000-8000-0000000000c0'::uuid, 'owner', 'Demo Owner', 'demo@cafeboost.test')
+ON CONFLICT (user_id) DO UPDATE SET role = 'owner';
 
 INSERT INTO public.user_roles (user_id, role)
 VALUES ('00000000-0000-4000-8000-0000000000c0'::uuid, 'owner')

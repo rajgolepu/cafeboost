@@ -20,8 +20,11 @@ const ICONS: Record<Kind, typeof Bell> = {
 };
 
 export function NotificationsBell() {
-  const { user, profile } = useAuth();
-  const ownerId = profile?.role === "owner" ? user?.id : undefined;
+  const { user, hasRole } = useAuth();
+  // user_roles is the multi-role source of truth — profiles.role stays
+  // 'customer' for staff-promoted owners and the seeded demo owner
+  // (the trigger defaults it at signup), so don't gate on profile.role.
+  const ownerId = hasRole("owner") ? user?.id : undefined;
   const { items, unreadCount, markRead, markAll } = useNotifications(ownerId);
   const [canAskPerm, setCanAskPerm] = useState(canRequestNotificationPermission());
 
