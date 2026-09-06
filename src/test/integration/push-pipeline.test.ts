@@ -52,7 +52,7 @@ describe('Push pipeline (integration)', () => {
       if (orderIds.length) {
         await pool.query('delete from public.orders where id = any($1::uuid[])', [orderIds]);
       }
-      await pool.query("delete from public.notifications where body like '%PushIt%'");
+      await pool.query("delete from public.notifications where title like '%PushIt%' or body like '%PushIt%'");
     }
     await pool.end();
   });
@@ -104,10 +104,11 @@ describe('Push pipeline (integration)', () => {
 
     // On stacks with a fast pg_net worker the queue row may vanish before
     // we read it. The trigger DID run: assert the matching notification
-    // side-effect fired in the same transaction (notify_owner_new_order)
+    // side-effect fired in the same transaction (notify_owner_new_order
+    // puts the customer name in the TITLE and the total in the body)
     // AND, if we caught the queue row, verify its headers.
     const { rows: notif } = await pool.query(
-      "select count(*)::int as n from public.notifications where body like '%PushIt Tester%'");
+      "select count(*)::int as n from public.notifications where title like '%PushIt Tester%' or body like '%PushIt Tester%'");
     expect(notif[0].n).toBeGreaterThan(0);
 
     if (found) {

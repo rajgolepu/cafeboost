@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS public.table_sessions (
   state TEXT NOT NULL DEFAULT 'open'
     CONSTRAINT table_session_state CHECK (state IN ('open', 'closed')),
   join_code TEXT,                               -- 6 digits, unique among OPEN sessions of the cafe
-  opened_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE SET NULL,
+  opened_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   opened_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   closed_at TIMESTAMPTZ,
   closed_reason TEXT,
@@ -145,6 +145,9 @@ CREATE POLICY "table_session_members_read" ON public.table_session_members
 -- (table, customer): a re-scan by the same customer rejoins silently.
 -- Returns the session id. Does NOT change table.status — callers do
 -- that atomically with their own state transitions.
+-- Guests (no auth user) can still open a table session: the membership
+-- is keyed by user_id when present, opened_by falls back to the first
+-- known member or stays NULL (the join code is the real capability).
 CREATE OR REPLACE FUNCTION public._upsert_table_session_for_order(
   p_cafe_id UUID, p_table_id UUID, p_table_no TEXT, p_customer UUID, p_order_id UUID
 ) RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -165,16 +168,20 @@ BEGIN
       (cafe_id, table_id, table_no, state, join_code, opened_by, order_count, last_order_at)
     VALUES (p_cafe_id, p_table_id, p_table_no, 'open', _code, p_customer, 1, now())
     RETURNING id INTO _sid;
-    INSERT INTO public.table_session_members (session_id, user_id, role)
-    VALUES (_sid, p_customer, 'opener')
-    ON CONFLICT DO NOTHING;
+    IF p_customer IS NOT NULL THEN
+      INSERT INTO public.table_session_members (session_id, user_id, role)
+      VALUES (_sid, p_customer, 'opener')
+      ON CONFLICT DO NOTHING;
+    END IF;
   ELSE
     UPDATE public.table_sessions
        SET order_count = order_count + 1, last_order_at = now()
      WHERE id = _sid;
-    INSERT INTO public.table_session_members (session_id, user_id, role)
-    VALUES (_sid, p_customer, 'member')
-    ON CONFLICT DO NOTHING;
+    IF p_customer IS NOT NULL THEN
+      INSERT INTO public.table_session_members (session_id, user_id, role)
+      VALUES (_sid, p_customer, 'member')
+      ON CONFLICT DO NOTHING;
+    END IF;
   END IF;
   RETURN _sid;
 END $$;
