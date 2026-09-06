@@ -35,6 +35,15 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   });
 }
 
+// Kick off the ENTRY-route chunks ("/", "/for-cafes", "/auth") immediately —
+// not on idle — so a first-time visitor's landing/auth content downloads in
+// parallel with React bootstrap instead of after the shell paints (the
+// routes themselves stay lazy chunks; see App.tsx). Deep routes preload on
+// idle below.
+void import("./pages/CustomerLanding");
+void import("./pages/Landing");
+void import("./pages/Auth");
+
 createRoot(document.getElementById("root")!).render(<App />);
 
 // Idle-preload customer chunks so the first tab tap feels instant

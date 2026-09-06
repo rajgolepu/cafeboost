@@ -6,7 +6,17 @@ import {
   markNotificationRead,
   type Notification,
 } from "@/services/notificationService";
-import { toast } from "sonner";
+import { showSystemNotification } from "@/lib/systemNotifications";
+
+/** Where each notification kind deep-links to. */
+const KIND_ROUTES: Partial<Record<string, string>> = {
+  new_order: "/owner/orders",
+  order_update: "/owner/orders",
+  new_booking: "/owner/bookings",
+  new_customer: "/owner/customers",
+  reward_redeemed: "/owner/loyalty",
+  billing: "/owner/billing",
+};
 
 /**
  * useNotifications — owner-side realtime notification hook.
@@ -14,7 +24,10 @@ import { toast } from "sonner";
  * Section 1.2 / 1.4 / 6.1 — wires up:
  *  - initial load of recent notifications for the signed-in owner
  *  - a single Supabase realtime subscription filtered to this owner
- *  - toast on new notifications
+ *  - a NATIVE system notification on new events (if the owner granted
+ *    Notification permission — same permission the push toggle uses).
+ *    Falls back to nothing in-app: the bell + unread badge is the
+ *    persistent record; toasts here were noise on top of it.
  *  - read/unread state with markRead / markAllRead helpers
  *
  * Subscription cleanup is critical to prevent duplicate listeners across
@@ -53,7 +66,12 @@ export function useNotifications(ownerUserId: string | undefined) {
         (payload) => {
           const n = payload.new as Notification;
           setItems((prev) => [n, ...prev].slice(0, 50));
-          toast(n.title, { description: n.body ?? undefined });
+          showSystemNotification({
+            title: n.title,
+            body: n.body ?? undefined,
+            url: KIND_ROUTES[n.kind] ?? "/owner",
+            tag: `notif-${n.kind}-${n.related_id ?? n.id}`,
+          });
         }
       )
       .on(

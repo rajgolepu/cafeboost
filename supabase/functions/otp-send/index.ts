@@ -107,11 +107,20 @@ Deno.serve(async (req) => {
       return json({ error: "SMS provider unavailable — please retry in a minute." }, 502, req.headers.get("origin"));
     }
     if (result.log_id) {
+      // Latency fix (2026-09-06): this bookkeeping RPC doesn't gate the
+      // response — the SMS already went out. Run it after the response is
+      // sent via EdgeRuntime.waitUntil instead of blocking the caller
+      // (it was a full extra RPC round-trip on every send).
       // PostgrestBuilder is thenable but not a real Promise — wrap in
       // Promise.resolve to get .catch semantics.
-      await Promise.resolve(
+      const mark = Promise.resolve(
         admin.rpc("otp_mark_send_success", { _log_id: result.log_id }),
       ).catch((err: Error) => console.error("otp_mark_send_success failed (non-fatal):", err.message));
+      if (typeof EdgeRuntime !== "undefined" && "waitUntil" in EdgeRuntime) {
+        EdgeRuntime.waitUntil(mark);
+      } else {
+        await mark;
+      }
     }
 
     return json(

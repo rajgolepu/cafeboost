@@ -1,10 +1,12 @@
-import { Bell, Check, ShoppingBag, CalendarCheck, UserPlus, Gift, Info } from "lucide-react";
+import { Bell, Check, ShoppingBag, CalendarCheck, UserPlus, Gift, Info, BellRing } from "lucide-react";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 import type { Database } from "@/integrations/supabase/types";
 import { formatDistanceToNow } from "date-fns";
+import { canRequestNotificationPermission, requestNotificationPermission } from "@/lib/systemNotifications";
+import { useState } from "react";
 
 type Kind = Database["public"]["Enums"]["notification_kind"];
 
@@ -21,8 +23,14 @@ export function NotificationsBell() {
   const { user, profile } = useAuth();
   const ownerId = profile?.role === "owner" ? user?.id : undefined;
   const { items, unreadCount, markRead, markAll } = useNotifications(ownerId);
+  const [canAskPerm, setCanAskPerm] = useState(canRequestNotificationPermission());
 
   if (!ownerId) return null;
+
+  const onEnableAlerts = async () => {
+    await requestNotificationPermission();
+    setCanAskPerm(false);
+  };
 
   return (
     <Popover>
@@ -45,6 +53,20 @@ export function NotificationsBell() {
             </button>
           )}
         </div>
+        {canAskPerm && (
+          <button
+            onClick={() => void onEnableAlerts()}
+            className="w-full flex items-center gap-3 px-4 py-3 border-b border-border bg-accent-soft/40 hover:bg-accent-soft/70 text-left"
+          >
+            <span className="shrink-0 w-9 h-9 rounded-xl bg-accent text-accent-foreground flex items-center justify-center">
+              <BellRing className="w-4 h-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">Turn on browser alerts</span>
+              <span className="block text-xs text-muted-foreground">Get system notifications for new orders &amp; bookings — even when this tab is closed.</span>
+            </span>
+          </button>
+        )}
         <div className="max-h-96 overflow-y-auto">
           {items.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-10 px-4">No notifications yet.</p>

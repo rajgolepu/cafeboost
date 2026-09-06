@@ -199,8 +199,8 @@ export default function OwnerQR() {
       case "available": return "bg-success/15 text-success";
       case "occupied": return "bg-destructive/15 text-destructive";
       case "reserved": return "bg-warning/15 text-warning";
-      case "cleaning": return "bg-blue-500/15 text-blue-500";
-      case "out_of_service": return "bg-gray-500/15 text-gray-500";
+      case "cleaning": return "bg-blue-500/15 text-blue-600 dark:text-blue-400";
+      case "out_of_service": return "bg-muted text-muted-foreground";
       default: return "bg-muted text-muted-foreground";
     }
   };

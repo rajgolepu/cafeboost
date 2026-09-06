@@ -17,6 +17,11 @@ import { PageTransition } from "@/components/PageTransition";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { preloadAllCustomerChunks } from "@/lib/prefetchers";
 
+// Entry routes stay LAZY chunks (Landing pages pull heavy design-system
+// deps — GSAP etc. — that PWA-only users shouldn't download), but their
+// imports are kicked off in main.tsx the moment the bundle executes, in
+// parallel with React bootstrap — so the first paint of "/" or "/for-cafes"
+// doesn't wait a serial round-trip after the shell renders.
 const CustomerLanding = lazy(() => import("./pages/CustomerLanding"));
 const Landing = lazy(() => import("./pages/Landing")); // SaaS landing for cafe owners
 const Auth = lazy(() => import("./pages/Auth")); // customer auth

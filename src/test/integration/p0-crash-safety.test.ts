@@ -126,6 +126,24 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
         order by 1`);
       expect(rows, rows.map((r: { proname: string }) => r.proname).join(', ')).toEqual([]);
     });
+
+    it('has no function granted to authenticated but not anon (the 2026-09-06 prod shape)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      // The 2026-09-06 prod audit found ~50 functions with authenticated
+      // but NO anon entries — each one a one-curl full-cluster segfault
+      // (same aarch64 Postgres 17.6 build). The A-test above misses this
+      // half-shape; this closes it. Trigger functions are excluded (PostgREST
+      // 404s them before the ACL check).
+      const { rows } = await pool.query(`
+        select p.proname
+        from pg_proc p
+        where p.pronamespace = 'public'::regnamespace
+          and array_to_string(p.proacl, ',') like '%authenticated%'
+          and array_to_string(p.proacl, ',') not like '%anon%'
+          and not exists (select 1 from pg_trigger t where t.tgfoid = p.oid)
+        order by 1`);
+      expect(rows, rows.map((r: { proname: string }) => r.proname).join(', ')).toEqual([]);
+    });
   });
 
   // ── B. Refund NULL-guard bypass ─────────────────────────────────
@@ -227,6 +245,53 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       // cron shape: no set role at all → current_setting('role') = 'none'
       const { rows } = await pool.query('select public.sweep_subscription_lifecycle() as n');
       expect(typeof rows[0].n).toBe('number');
+    });
+  });
+
+  // ── D. Payment capture guard (the 2026-09-06 prod revenue bug) ──
+  //    record_payment_capture rejected EVERY edge-function call with
+  //    'Access denied' because its guard read only
+  //    request.jwt.claim.role, which is NULL for new-style (non-JWT)
+  //    service keys → payments captured at Razorpay never registered.
+  describe('D. record_payment_capture service-key guard', () => {
+    it('accepts service-role callers carrying NO jwt claims (new-style sb_secret keys)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role service_role');
+        // The production shape: PostgREST with an sb_secret_* key sets
+        // the session role but NO jwt claims at all.
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client
+          .query('select public.record_payment_capture($1, $2, $3, $4, $5, $6) as r',
+            [ORDER_ID, 'upi', 'order_p0', 'pay_p0_svc', 'sig_p0_svc', 15000])
+          .then((r) => JSON.stringify(r.rows[0].r))
+          .catch((e: Error) => `THROWN: ${e.message}`);
+        expect(res).toMatch(/already_paid/);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('rejects anon callers with NULL jwt claims (no free-order exploit)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client
+          .query('select public.record_payment_capture($1, $2, $3, $4, $5, $6)',
+            [ORDER_ID, 'upi', 'order_p0', 'pay_p0_anon', 'sig_p0_anon', 15000])
+          .then(() => 'NO_ERROR')
+          .catch((e: Error) => e.message);
+        expect(res).toMatch(/Access denied|insufficient_privilege/i);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
     });
   });
 });

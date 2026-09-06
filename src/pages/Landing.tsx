@@ -747,9 +747,9 @@ export default function Landing() {
               The all-in-one growth software suite engineered for specialty cafes, roasters, and neighborhood dining.
             </p>
             <nav className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-bold text-foreground/80">
-              <a href="#features" className="hover:text-accent transition-colors">Features</a>
-              <a href="#pricing" className="hover:text-accent transition-colors">Pricing</a>
-              <a href="#testimonials" className="hover:text-accent transition-colors">Customers</a>
+              <ScrollToSection targetId="features" className="hover:text-accent transition-colors">Features</ScrollToSection>
+              <ScrollToSection targetId="pricing" className="hover:text-accent transition-colors">Pricing</ScrollToSection>
+              <ScrollToSection targetId="testimonials" className="hover:text-accent transition-colors">Customers</ScrollToSection>
               <a href="mailto:hello@cafeboost.app" className="hover:text-accent transition-colors">Contact</a>
             </nav>
             <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">

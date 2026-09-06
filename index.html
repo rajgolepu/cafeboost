@@ -7,8 +7,10 @@
     <meta name="description" content="CafeBoost helps cafes manage QR ordering, bookings, loyalty rewards, staff workflows, and customer relationships.">
     <meta name="author" content="CafeBoost" />
 
-    <!-- PWA Configuration -->
-    <meta name="theme-color" content="#0f172a" />
+    <!-- PWA Configuration. theme-color pair (light/dark media) follows the
+         design tokens: warm off-white #fbf9f7 / charcoal #131110 — NOT slate. -->
+    <meta name="theme-color" content="#fbf9f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131110" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

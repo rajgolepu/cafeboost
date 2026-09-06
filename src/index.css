@@ -58,6 +58,10 @@
     --sidebar-accent-foreground: 26 8% 92%;
     --sidebar-border: 24 8% 18%;
     --sidebar-ring: 18 84% 58%;
+
+    /* Follow the theme for UA chrome: scrollbars, form controls,
+       <select> dropdowns — otherwise dark mode shows white native bits. */
+    color-scheme: light;
   }
 
   .dark {
@@ -86,6 +90,8 @@
     --border: 24 6% 16%;
     --input: 24 6% 16%;
     --ring: 18 84% 56%;
+
+    color-scheme: dark;
   }
 }
 

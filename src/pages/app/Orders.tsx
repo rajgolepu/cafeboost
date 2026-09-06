@@ -24,6 +24,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import type { Database } from "@/integrations/supabase/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedCallback } from "@/lib/utils";
+import { showSystemNotification } from "@/lib/systemNotifications";
 import { currencySymbol, fmtMoney } from "@/lib/currency";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
@@ -49,11 +50,11 @@ const TIMELINE = [
 
 const getPriorityBadge = (priority: Order['priority']) => {
   switch (priority) {
-    case 'low': return { bg: 'bg-gray-100', text: 'text-gray-700', icon: Clock, label: 'Low' };
-    case 'normal': return { bg: 'bg-blue-100', text: 'text-blue-700', icon: Star, label: 'Normal' };
+    case 'low': return { bg: 'bg-muted', text: 'text-muted-foreground', icon: Clock, label: 'Low' };
+    case 'normal': return { bg: 'bg-blue-500/15', text: 'text-blue-600 dark:text-blue-400', icon: Star, label: 'Normal' };
     case 'high': return { bg: 'bg-warning/10', text: 'text-warning', icon: Zap, label: 'High' };
-    case 'vip': return { bg: 'bg-purple-100', text: 'text-purple-700', icon: Crown, label: 'VIP' };
-    default: return { bg: 'bg-blue-100', text: 'text-blue-700', icon: Star, label: 'Normal' };
+    case 'vip': return { bg: 'bg-purple-500/15', text: 'text-purple-600 dark:text-purple-400', icon: Crown, label: 'VIP' };
+    default: return { bg: 'bg-blue-500/15', text: 'text-blue-600 dark:text-blue-400', icon: Star, label: 'Normal' };
   }
 };
 
@@ -151,7 +152,10 @@ export default function CustomerOrders() {
   }, 500);
 
   // Realtime: refresh the list the moment the kitchen or cafe changes any of
-  // this customer's orders (same channel pattern as FloatingCart).
+  // this customer's orders (same channel pattern as FloatingCart). When an
+  // order flips to ready/accepted we ALSO fire a native system notification
+  // (if permission granted — same one push uses) so the customer sees it
+  // even with the tab backgrounded.
   useEffect(() => {
     if (!user) return;
     const sub = supabase
@@ -161,7 +165,28 @@ export default function CustomerOrders() {
         schema: "public",
         table: "orders",
         filter: `customer_user_id=eq.${user.id}`,
-      }, () => invalidate())
+      }, (payload) => {
+        if (payload.eventType === "UPDATE") {
+          const prev = payload.old as { status?: string } | null;
+          const next = payload.new as { status?: string; id?: string } | null;
+          if (next?.status === "ready" && prev?.status !== "ready") {
+            showSystemNotification({
+              title: "Your order is ready! ☕",
+              body: "Pick up your order at the counter.",
+              url: "/app/orders",
+              tag: `order-ready-${next.id}`,
+            });
+          } else if (next?.status === "accepted" && prev?.status === "placed") {
+            showSystemNotification({
+              title: "Order accepted 🧑‍🍳",
+              body: "The kitchen has started preparing your order.",
+              url: "/app/orders",
+              tag: `order-accepted-${next.id}`,
+            });
+          }
+        }
+        invalidate();
+      })
       .subscribe();
     return () => { void supabase.removeChannel(sub); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,7 +323,7 @@ export default function CustomerOrders() {
                       </span>
                     )}
                     {o.split_parent_id && (
-                      <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium flex items-center gap-1">
+                      <span className="text-xs bg-success/15 text-success px-2 py-1 rounded-full font-medium flex items-center gap-1">
                         Split
                       </span>
                     )}
@@ -338,7 +363,7 @@ export default function CustomerOrders() {
                           <div className="text-xs text-destructive font-bold flex items-center gap-2 uppercase">
                             <X className="w-3 h-3" /> Refund Denied
                           </div>
-                          {o.refund_rejection_reason && <p className="text-xs text-muted-foreground italic px-2 py-1 bg-white/50 rounded text-center border border-destructive/5">"{o.refund_rejection_reason}"</p>}
+                          {o.refund_rejection_reason && <p className="text-xs text-muted-foreground italic px-2 py-1 bg-muted rounded text-center border border-destructive/5">"{o.refund_rejection_reason}"</p>}
                           <Button variant="outline" size="sm" className="w-full h-8 text-xs" onClick={() => requestRefund(o.id)}>Request Again</Button>
                         </div>
                       ) : (

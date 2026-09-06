@@ -17,9 +17,12 @@
       var r = resolve();
       if (r === "dark") document.documentElement.classList.add("dark");
       else document.documentElement.classList.remove("dark");
-      // Keep the theme-color meta in sync so the address bar / status bar matches
-      var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", r === "dark" ? "#191511" : "#fcfcfb");
+      // Keep the theme-color metas in sync so the address bar / status bar
+      // matches (index.html ships a light + dark media pair; set both).
+      var metas = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < metas.length; i++) {
+        metas[i].setAttribute("content", r === "dark" ? "#131110" : "#fbf9f7");
+      }
     }
     apply();
     // Live-update the .dark class when the OS / browser theme changes

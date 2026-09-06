@@ -26,7 +26,13 @@
 // of an SMS that silently never arrives. Sent/Delivered exit the poll
 // early too; still Pending when the budget runs out = accepted (device
 // slow/offline — the message delivers within its TTL).
-// SMS_GATEWAY_POLL_MS=0 skips the poll for lowest response latency.
+// SMS_GATEWAY_POLL_MS controls the post-accept poll (see below). Default
+// in CLOUD mode: 0 (no poll) — the Android device itself polls the cloud
+// API every ~30-60s, so a 3-round edge poll NEVER sees "Processed", it
+// just adds 3.6s of dead latency to every OTP request (measured 2026-09-06:
+// 5.3-7.0s total, ~3.6s of it the poll). Polling is only meaningful in LAN
+// mode (SMS_GATEWAY_URL set) where the device answers instantly — there
+// the default is 1200ms × 3 tries. Explicit SMS_GATEWAY_POLL_MS always wins.
 //
 // Production adapters (MSG91 / Twilio REST) slot in here later as
 // additional SMS_PROVIDER cases — nothing outside this file changes.
@@ -166,7 +172,14 @@ async function sendViaSmsGateway(phone: string, text: string): Promise<SmsSendRe
   }
   const accepted = (await res.json().catch(() => null)) as GatewayMessage | null;
 
-  const pollMs = Number(Deno.env.get("SMS_GATEWAY_POLL_MS") ?? 1200);
+  // Poll only when meaningful (LAN mode = SMS_GATEWAY_URL set) or when
+  // explicitly requested via SMS_GATEWAY_POLL_MS. Cloud mode defaults to
+  // no poll: the device polls the cloud API on its own ~30-60s cadence,
+  // and our 3.6s poll budget can never see the state change.
+  const lanMode = Boolean(Deno.env.get("SMS_GATEWAY_URL"));
+  const pollMs = Deno.env.get("SMS_GATEWAY_POLL_MS") !== undefined
+    ? Number(Deno.env.get("SMS_GATEWAY_POLL_MS"))
+    : (lanMode ? 1200 : 0);
   const terminal = accepted?.id && pollMs > 0
     ? await awaitTerminalState(base, auth, accepted.id, POLL_TRIES, pollMs)
     : null;
