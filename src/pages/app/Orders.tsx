@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
+import { PushEnablePrompt } from "@/components/PushEnablePrompt";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote } from "lucide-react";
@@ -298,6 +299,9 @@ export default function CustomerOrders() {
   return (
     <>
 <PageHeader title="My Orders" />
+      <div className="px-4">
+        <PushEnablePrompt audience="customer" />
+      </div>
       <div className="space-y-4 pb-32 px-4">
         {orders.length === 0 ? (
           <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed border-border px-6">

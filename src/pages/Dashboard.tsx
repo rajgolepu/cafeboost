@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
+import { PushEnablePrompt } from "@/components/PushEnablePrompt";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { MetricTile } from "@/components/design-system/MetricTile";
@@ -212,6 +213,7 @@ export default function Dashboard() {
 
   return (
     <OwnerLayout title={`Welcome back${cafe?.name ? `, ${cafe.name}` : ""}`} subtitle="Here's what's happening across your cafe.">
+      <PushEnablePrompt cafeId={cafe?.id} audience="owner" />
       <SubscriptionBanner />
       {cafe && !cafe.onboarding_completed && (
         <OnboardingChecklist cafe={cafe} onCompleted={() => { void refreshCafe(); void fetchAnalytics(); }} />
