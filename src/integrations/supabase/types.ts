@@ -7,31 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       activity_logs: {
@@ -1598,6 +1573,63 @@ export type Database = {
           },
         ]
       }
+      otp_requests: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          phone: string
+          salt: string
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          phone: string
+          salt: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          phone?: string
+          salt?: string
+        }
+        Relationships: []
+      }
+      otp_send_log: {
+        Row: {
+          created_at: string
+          id: number
+          identifier: string | null
+          phone: string
+          success: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          identifier?: string | null
+          phone: string
+          success?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          identifier?: string | null
+          phone?: string
+          success?: boolean
+        }
+        Relationships: []
+      }
       payment_attempts: {
         Row: {
           amount: number | null
@@ -2247,6 +2279,108 @@ export type Database = {
         }
         Relationships: []
       }
+      table_session_members: {
+        Row: {
+          joined_at: string
+          role: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          joined_at?: string
+          role?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          role?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "table_session_members_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "table_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      table_sessions: {
+        Row: {
+          cafe_id: string
+          closed_at: string | null
+          closed_by: string | null
+          closed_reason: string | null
+          created_at: string
+          id: string
+          join_code: string | null
+          last_order_at: string | null
+          opened_at: string
+          opened_by: string
+          order_count: number
+          state: string
+          table_id: string
+          table_no: string
+        }
+        Insert: {
+          cafe_id: string
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          id?: string
+          join_code?: string | null
+          last_order_at?: string | null
+          opened_at?: string
+          opened_by: string
+          order_count?: number
+          state?: string
+          table_id: string
+          table_no: string
+        }
+        Update: {
+          cafe_id?: string
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          created_at?: string
+          id?: string
+          join_code?: string | null
+          last_order_at?: string | null
+          opened_at?: string
+          opened_by?: string
+          order_count?: number
+          state?: string
+          table_id?: string
+          table_no?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "table_sessions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "table_sessions_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "table_sessions_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tables: {
         Row: {
           cafe_id: string
@@ -2568,6 +2702,20 @@ export type Database = {
         Returns: boolean
       }
       _push_function_url: { Args: never; Returns: string }
+      _try_close_table_session: {
+        Args: { p_closed_by?: string; p_reason?: string; p_table_id: string }
+        Returns: boolean
+      }
+      _upsert_table_session_for_order: {
+        Args: {
+          p_cafe_id: string
+          p_customer: string
+          p_order_id: string
+          p_table_id: string
+          p_table_no: string
+        }
+        Returns: string
+      }
       add_to_waitlist: {
         Args: {
           _booking_date: string
@@ -2916,6 +3064,10 @@ export type Database = {
         }
         Returns: string
       }
+      close_table_session: {
+        Args: { _reason?: string; _session_id: string }
+        Returns: boolean
+      }
       complete_booking: {
         Args: { _booking_id: string }
         Returns: {
@@ -2986,6 +3138,7 @@ export type Database = {
       }
       end_break: { Args: never; Returns: Json }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
+      gen_table_join_code: { Args: never; Returns: string }
       generate_staff_invite: {
         Args: {
           _cafe_id: string
@@ -3130,6 +3283,10 @@ export type Database = {
         Args: { _cafe_id: string; _days?: number }
         Returns: Json
       }
+      get_table_session_state: {
+        Args: { _cafe_id: string; _table_no: string }
+        Returns: Json
+      }
       get_waitlist_analytics: {
         Args: { _cafe_id: string; _end_date?: string; _start_date?: string }
         Returns: {
@@ -3217,6 +3374,10 @@ export type Database = {
       join_staff_with_code: {
         Args: { _code: string; _full_name?: string }
         Returns: Json
+      }
+      join_table_session: {
+        Args: { _cafe_id: string; _join_code: string }
+        Returns: string
       }
       join_waitlist: {
         Args: {
@@ -3414,6 +3575,16 @@ export type Database = {
           _staff_user_id?: string
         }
         Returns: string
+      }
+      otp_create_request: {
+        Args: { _identifier?: string; _phone: string }
+        Returns: Json
+      }
+      otp_mark_send_success: { Args: { _log_id: number }; Returns: undefined }
+      otp_service_only: { Args: never; Returns: boolean }
+      otp_verify_request: {
+        Args: { _code: string; _phone: string }
+        Returns: Json
       }
       owns_order: {
         Args: { _order_id: string; _user_id: string }
@@ -3677,9 +3848,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: [

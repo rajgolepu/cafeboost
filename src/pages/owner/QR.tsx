@@ -28,7 +28,7 @@ function QRCanvas({ url, size = 280 }: { url: string; size?: number }) {
 
 export default function OwnerQR() {
   const { cafe, loading } = useOwnerCafe();
-  const [tableNo, setTableNo] = useState("1");
+  const [tableNo, setTableNo] = useState("");
   const [copied, setCopied] = useState(false);
   const [tables, setTables] = useState<Table[]>([]);
   const [tableLoading, setTableLoading] = useState(false);
@@ -45,7 +45,7 @@ export default function OwnerQR() {
   const [isCreating, setIsCreating] = useState(false);
   const slug = cafe?.slug ?? "your-cafe";
   const url = qrUrl(slug, "main");
-  const tableUrl = `${url}/table/${encodeURIComponent(tableNo || "1")}`;
+  const tableUrl = tableNo ? `${url}/table/${encodeURIComponent(tableNo)}` : "";
 
   const fetchTables = useCallback(async () => {
     if (!cafe?.id) return;
@@ -67,6 +67,12 @@ export default function OwnerQR() {
       void fetchTables();
     }
   }, [cafe?.id, cafe?.table_ordering_enabled, fetchTables]);
+
+  // Default the QR to the first real table (a free-text number here used
+  // to mint QRs for tables that don't exist — validation is now end-to-end).
+  useEffect(() => {
+    if (!tableNo && tables.length > 0) setTableNo(tables[0].table_number);
+  }, [tables, tableNo]);
 
   const [deleteTableId, setDeleteTableId] = useState<string | null>(null);
 
@@ -245,19 +251,38 @@ export default function OwnerQR() {
                   <p className="text-xs text-muted-foreground mt-0.5">Print one per table — orders arrive tagged.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-xs text-muted-foreground">Table #</label>
-                  <input value={tableNo} onChange={e => setTableNo(e.target.value)} className="w-16 h-9 px-2 rounded-md border border-input text-sm text-center" />
+                  <label className="text-xs text-muted-foreground">Table</label>
+                  <select
+                    value={tableNo}
+                    onChange={e => setTableNo(e.target.value)}
+                    className="h-9 px-2 rounded-md border border-input bg-background text-sm text-center"
+                  >
+                    {tables.length === 0 && <option value="">No tables yet</option>}
+                    {tables.map(t => (
+                      <option key={t.id} value={t.table_number}>
+                        {t.table_number}{t.table_name ? ` — ${t.table_name}` : ""} ({{available:"available",occupied:"occupied",reserved:"reserved",cleaning:"cleaning",out_of_service:"out of service"}[t.status] ?? t.status})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-              <div className="flex justify-center py-3"><QRCanvas url={tableUrl} size={160} /></div>
-              <div className="grid grid-cols-4 gap-2 mt-4">
-                <Button variant="outline" size="sm" onClick={() => downloadPNG(tableUrl, `table-${tableNo}`)}><Download className="w-3.5 h-3.5 mr-1" /> PNG</Button>
-                <Button variant="outline" size="sm" onClick={() => printPoster(tableUrl, `Table ${tableNo}`)}><Printer className="w-3.5 h-3.5 mr-1" /> Poster</Button>
-                <Button variant="outline" size="sm" onClick={() => copyLink(tableUrl)}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
-                <Button variant="hero" size="sm" className="w-full" onClick={() => setShowTables(!showTables)}>
-                  <TableIcon className="w-3.5 h-3.5 mr-1" /> {showTables ? "Hide Tables" : "Manage Tables"}
-                </Button>
-              </div>
+              {tableUrl ? (
+                <>
+                  <div className="flex justify-center py-3"><QRCanvas url={tableUrl} size={160} /></div>
+                  <div className="grid grid-cols-4 gap-2 mt-4">
+                    <Button variant="outline" size="sm" onClick={() => downloadPNG(tableUrl, `table-${tableNo}`)}><Download className="w-3.5 h-3.5 mr-1" /> PNG</Button>
+                    <Button variant="outline" size="sm" onClick={() => printPoster(tableUrl, `Table ${tableNo}`)}><Printer className="w-3.5 h-3.5 mr-1" /> Poster</Button>
+                    <Button variant="outline" size="sm" onClick={() => copyLink(tableUrl)}><Copy className="w-3.5 h-3.5 mr-1" /> Copy</Button>
+                    <Button variant="hero" size="sm" className="w-full" onClick={() => setShowTables(!showTables)}>
+                      <TableIcon className="w-3.5 h-3.5 mr-1" /> {showTables ? "Hide Tables" : "Manage Tables"}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  Add tables below first — QRs are only generated for tables that actually exist.
+                </p>
+              )}
             </Card>
 
             {/* Table Management Section */}

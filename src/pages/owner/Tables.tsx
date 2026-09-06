@@ -18,9 +18,12 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { closeTableSession } from "@/services/tableSessionService";
+import { LogOut } from "lucide-react";
 
 type TableRow = Database["public"]["Tables"]["tables"]["Row"];
 type TableStatus = Database["public"]["Enums"]["table_status"];
+type SessionRow = Database["public"]["Tables"]["table_sessions"]["Row"];
 
 const STATUS_LABEL: Record<TableStatus, string> = {
   available: "Available",
@@ -67,6 +70,22 @@ export default function OwnerTables() {
     enabled: !!cafe,
   });
 
+  // Open dining sessions (who's at each table right now)
+  const sessionsQ = useQuery({
+    queryKey: ["table-sessions", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data, error } = await supabase
+        .from("table_sessions")
+        .select("id, table_id, table_no, join_code, opened_at, order_count, state")
+        .eq("cafe_id", cafe.id)
+        .eq("state", "open");
+      if (error) throw error;
+      return (data ?? []) as (SessionRow & { join_code: string })[];
+    },
+    enabled: !!cafe,
+  });
+
   // Real-time updates
   useEffect(() => {
     if (!cafe) return;
@@ -74,9 +93,21 @@ export default function OwnerTables() {
       .channel(`tables:${cafe.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tables", filter: `cafe_id=eq.${cafe.id}` },
         () => qc.invalidateQueries({ queryKey: ["tables", cafe.id] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_sessions", filter: `cafe_id=eq.${cafe.id}` },
+        () => qc.invalidateQueries({ queryKey: ["table-sessions", cafe.id] }))
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [cafe, qc]);
+
+  const closeSession = useMutation({
+    mutationFn: async (sessionId: string) => closeTableSession(sessionId, "owner_closed"),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["table-sessions", cafe?.id] });
+      qc.invalidateQueries({ queryKey: ["tables", cafe?.id] });
+      toast.success("Session closed — table freed");
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to close session"),
+  });
 
   const upsert = useMutation({
     mutationFn: async (input: { id?: string; table_number: string; table_name: string | null; capacity: number; location_description: string | null; notes: string | null }) => {
@@ -147,6 +178,8 @@ export default function OwnerTables() {
   }
 
   const tables = tablesQ.data ?? [];
+  const openSessions = sessionsQ.data ?? [];
+  const sessionFor = (tableId: string) => openSessions.find((s) => s.table_id === tableId);
   const summary: Record<TableStatus, number> = { available: 0, occupied: 0, reserved: 0, cleaning: 0, out_of_service: 0 };
   for (const t of tables) summary[t.status] = (summary[t.status] ?? 0) + 1;
   const totalSeats = tables.reduce((s, t) => s + t.capacity, 0);
@@ -199,6 +232,27 @@ export default function OwnerTables() {
                     {t.location_description && <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {t.location_description}</span>}
                   </div>
                   {t.notes && <p className="text-xs text-muted-foreground mt-1.5">📝 {t.notes}</p>}
+                  {(() => {
+                    const s = sessionFor(t.id);
+                    if (!s) return null;
+                    const mins = Math.max(0, Math.round((Date.now() - new Date(s.opened_at).getTime()) / 60000));
+                    return (
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-accent/25 bg-accent/[0.07] px-2.5 py-2">
+                        <p className="text-[11px] font-semibold text-accent leading-snug">
+                          Dining session{typeof s.join_code === "string" && s.join_code ? <> · code <span className="font-mono tracking-widest">{s.join_code}</span></> : null}
+                          <span className="text-muted-foreground font-medium"> · {s.order_count} {s.order_count === 1 ? "order" : "orders"} · {mins}m</span>
+                        </p>
+                        <button
+                          type="button"
+                          disabled={closeSession.isPending}
+                          onClick={() => closeSession.mutate(s.id)}
+                          className="text-[11px] font-bold px-2 py-1 rounded-md bg-accent/15 text-accent hover:bg-accent/25 transition-colors inline-flex items-center gap-1 shrink-0"
+                        >
+                          <LogOut className="w-3 h-3" /> Close
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button type="button" onClick={() => setEditing(t)}

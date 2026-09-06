@@ -263,18 +263,34 @@ export default function CustomerBook() {
       .finally(() => setLoadingSlots(false));
   }, [cafe, date, persons]);
 
-  // Load available tables for the selected slot + table type
+  // Load available tables for the selected slot + table type. Re-runs on
+  // realtime table-events too: when a dining session closes (table frees)
+  // or opens (table occupied), the picker updates without a manual
+  // refresh — occupancy in booking stays in sync with ordering.
   useEffect(() => {
     if (!cafe || !date || !time) { setAvailableTables([]); return; }
-    setLoadingTables(true);
-    void supabase.rpc("get_available_tables_for_booking", {
-      _cafe_id: cafe.id, _persons: persons, _booking_date: date, _booking_time: time,
-    })
-      .then(({ data, error }) => {
-        if (error) { console.warn("get_available_tables_for_booking", error); return; }
-        setAvailableTables(((data ?? []) as AvailableTable[]).filter(t => tableMatchesType(t, tableType)));
+    let cancelled = false;
+
+    const load = () => {
+      setLoadingTables(true);
+      void supabase.rpc("get_available_tables_for_booking", {
+        _cafe_id: cafe.id, _persons: persons, _booking_date: date, _booking_time: time,
       })
-      .finally(() => setLoadingTables(false));
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (error) { console.warn("get_available_tables_for_booking", error); return; }
+          setAvailableTables(((data ?? []) as AvailableTable[]).filter(t => tableMatchesType(t, tableType)));
+        })
+        .finally(() => { if (!cancelled) setLoadingTables(false); });
+    };
+    load();
+
+    const ch = supabase
+      .channel(`book-tables:${cafe.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tables", filter: `cafe_id=eq.${cafe.id}` }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_sessions", filter: `cafe_id=eq.${cafe.id}` }, load)
+      .subscribe();
+    return () => { cancelled = true; void supabase.removeChannel(ch); };
   }, [cafe, date, time, persons, tableType]);
 
   // A slot is bookable only if it's at least LEAD_MIN away (matches the

@@ -73,15 +73,19 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       return;
     }
     // Fixture order goes under a REAL cafe: the generate_invoice_number
-    // trigger FK-checks cafe_id on insert.
+    // trigger FK-checks cafe_id on insert. table_no references a REAL
+    // table of that cafe — since 20260906120000 the DB rejects orders
+    // for tables that don't exist (the table-ordering P0).
     const { rows: cafes } = await pool.query('select id from public.cafes order by created_at limit 1');
     CAFE_ID = cafes[0].id;
+    const { rows: tbl } = await pool.query(
+      'select table_number from public.tables where cafe_id = $1 order by table_number limit 1', [CAFE_ID]);
     await pool.query('delete from public.orders where id = $1', [ORDER_ID]);
     await pool.query(
       `insert into public.orders (id, cafe_id, customer_name, table_no, source, status,
          payment_status, total_amount, razorpay_order_id, razorpay_payment_id)
-       values ($1, $2, 'p0-tester', 1, 'qr', 'accepted', 'paid', 150.00, 'order_p0', 'pay_p0')`,
-      [ORDER_ID, CAFE_ID],
+       values ($1, $2, 'p0-tester', $3, 'qr', 'accepted', 'paid', 150.00, 'order_p0', 'pay_p0')`,
+      [ORDER_ID, CAFE_ID, tbl[0]?.table_number ?? 'T1'],
     );
   });
 

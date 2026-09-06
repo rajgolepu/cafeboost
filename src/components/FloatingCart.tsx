@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { currencySymbol } from "@/lib/currency";
 import type { Database } from "@/integrations/supabase/types";
+import { getTableSessionState, type TableSessionState } from "@/services/tableSessionService";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
@@ -42,6 +43,7 @@ export function FloatingCart() {
 
   const [activeOrder, setActiveOrder] = useState<OrderRow | null>(null);
   const [orderItems, setOrderItems] = useState<{ name: string; qty: number }[]>([]);
+  const [tableSession, setTableSession] = useState<TableSessionState | null>(null);
 
   // Expose showCart method for external triggers (like reorder)
   useEffect(() => {
@@ -60,6 +62,17 @@ export function FloatingCart() {
   useEffect(() => {
     if (cafe?.table) setTableNo(cafe.table);
   }, [cafe]);
+
+  // Validate the locked table exists and surface the dining session
+  // (join code for members, occupancy for everyone else).
+  useEffect(() => {
+    if (!cafe?.id || !cafe?.table) { setTableSession(null); return; }
+    let cancelled = false;
+    void getTableSessionState(cafe.id, cafe.table)
+      .then((s) => { if (!cancelled) setTableSession(s); })
+      .catch(() => { if (!cancelled) setTableSession(null); });
+    return () => { cancelled = true; };
+  }, [cafe?.id, cafe?.table, user?.id]);
 
   useEffect(() => {
     if (count > prevCount.current) {
@@ -344,9 +357,24 @@ export function FloatingCart() {
             <div className="px-4 pt-3 pb-5 border-t border-border/60 shrink-0 space-y-3 bg-card/80 backdrop-blur-md relative z-10">
               <div className="flex items-center gap-2">
                 {lockedTable ? (
-                  <span className="text-[11px] font-bold bg-accent text-accent-foreground px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
-                    <UtensilsCrossed className="w-3 h-3" /> Dine-in · Table {lockedTable}
-                  </span>
+                  <>
+                    <span className="text-[11px] font-bold bg-accent text-accent-foreground px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                      <UtensilsCrossed className="w-3 h-3" /> Dine-in · Table {lockedTable}
+                    </span>
+                    {tableSession?.join_code && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(tableSession.join_code!);
+                          toast.success("Table code copied — share it with friends at this table");
+                        }}
+                        className="text-[11px] font-bold bg-muted text-foreground px-2.5 py-1.5 rounded-full inline-flex items-center gap-1 hover:bg-muted/70 transition-colors"
+                        title="Copy your table code so friends can join this table"
+                      >
+                        Code {tableSession.join_code}
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <span className="text-[11px] font-bold bg-muted text-muted-foreground px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
                     📦 Takeaway
@@ -422,6 +450,13 @@ export function FloatingCart() {
       return;
     }
     if (placing || !cafe) return;
+    // Final client gate: the scanned table must be one of the cafe's real
+    // tables. The DB rejects invalid tables anyway; this gives the user a
+    // friendly message instead of a 400 toast.
+    if (lockedTable && tableSession && tableSession.exists === false) {
+      toast.error("Table " + lockedTable + " doesn't exist at this cafe. Please scan the cafe QR or ask staff.");
+      return;
+    }
     setPlacing(true);
     try {
       const result = await placeOrder({
