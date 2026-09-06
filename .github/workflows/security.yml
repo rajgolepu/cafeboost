@@ -40,7 +40,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Scan for secrets
+      # 2026-09-06 fix: `base: main, head: HEAD` errors out on pushes TO
+      # main ("BASE and HEAD commits are the same" — TruffleHog refuses an
+      # empty diff), so this job failed on every main push. On main we run
+      # a full-repo scan instead; on other branches/PRs we scan the diff
+      # against main, which is the meaningful check (secrets introduced by
+      # the change).
+      - name: Scan for secrets (full history on main)
+        if: github.ref == 'refs/heads/main'
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: .
+          extra_args: --no-verification
+
+      - name: Scan for secrets (diff on branches/PRs)
+        if: github.ref != 'refs/heads/main'
         uses: trufflesecurity/trufflehog@main
         with:
           path: .
