@@ -9,6 +9,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ConnectivityBanner } from "@/components/ConnectivityBanner";
 import { AuthProvider } from "@/hooks/useAuth";
 import { GuestSessionGuard } from "@/components/GuestSessionGuard";
+import { WorkspaceRouter } from "@/components/WorkspaceRouter";
 import { CartProvider } from "@/lib/cartContext";
 import { FloatingCart } from "@/components/FloatingCart";
 import { PageShell } from "@/components/PageShell";
@@ -95,6 +96,7 @@ const App = () => {
         <HashRouter>
           <AuthProvider>
             <GuestSessionGuard />
+            <WorkspaceRouter />
             <ErrorBoundary>
               <Suspense fallback={<PageShell />}>
                 <Routes>

@@ -9,6 +9,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizePhone, requestOtp, verifyOtp, saveDetails } from "@/services/otp";
+import { getActiveCafe } from "@/lib/cafeContext";
 
 /**
  * Customer auth page (/auth) — PHONE-OTP ONLY.
@@ -26,9 +27,19 @@ type Step = "phone" | "code" | "details";
 
 export default function Auth() {
   const [params] = useSearchParams();
-  const rawReturnTo = params.get("returnTo") || "/discover";
+  // Default post-login destination: if a cafe was already selected (QR
+  // scan or manual pick before login), go straight into it — the user
+  // should never have to pick the cafe again after signing in. Only
+  // fall back to /discover when there's no active cafe.
+  const activeCafe = getActiveCafe();
+  const defaultDest = activeCafe?.id
+    ? activeCafe.table
+      ? "/app/menu"
+      : "/app"
+    : "/discover";
+  const rawReturnTo = params.get("returnTo") || defaultDest;
   // Prevent open redirect: must start with / and not contain protocol-relative URLs
-  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/discover";
+  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : defaultDest;
   const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>("phone");

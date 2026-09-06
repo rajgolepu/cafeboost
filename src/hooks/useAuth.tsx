@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, createContext, type ReactNode 
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setActiveCafe } from "@/lib/cafeContext";
+import { workspaceStorage } from "@/lib/workspace";
 import { logger } from "@/lib/logger";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -37,9 +38,10 @@ const AuthContext = createContext<AuthState | null>(null);
 /**
  * AuthProvider — single source of truth for session, user, profile, and roles.
  *
- * Tab isolation is handled by the Supabase client storage adapter (client.ts).
- * Each tab has its own session bucket keyed by a UUID in sessionStorage.
- * Sign-in/sign-out/refresh in one tab never touches another.
+ * Sessions are SHARED browser-wide (localStorage + BroadcastChannel, see
+ * client.ts) — the same user is recognized in every tab. Per-tab workflow
+ * separation lives in src/lib/workspace.ts (customer vs operator side);
+ * UI state like the active cafe is workspace-scoped, not session-scoped.
  *
  * Auth state machine:
  *  - loading=true: initial load, no user known yet.
@@ -56,14 +58,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [rolesLoaded, setRolesLoaded] = useState(false);
   const [loginSession] = useState<string>(() => {
-    // Persist in sessionStorage so all orders in the same tab/visit share one session ID.
-    // This is what makes "1 visit per session" work correctly.
+    // A visit-id per (workspace, browser): shared by all tabs on the same
+    // side so "1 visit per sitting" works, but an operator tab ordering a
+    // test meal never lands in the customer's visit. localStorage under
+    // the workspace prefix; falls back to a fresh id in private mode.
     try {
-      const KEY = "cafeboost:login-session";
-      const existing = sessionStorage.getItem(KEY);
+      const KEY = "login-session";
+      const existing = workspaceStorage.get(KEY);
       if (existing) return existing;
       const fresh = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-      sessionStorage.setItem(KEY, fresh);
+      workspaceStorage.set(KEY, fresh);
       return fresh;
     } catch {
       return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -97,15 +101,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoles(nextRoles);
     };
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (!mounted.current) return;
       if (!s?.user) {
-        // Signed out: clear everything.
+        // No session in this event. IMPORTANT: with shared sessions +
+        // BroadcastChannel, other tabs may still hold a valid session,
+        // and a tab that never signed in fires INITIAL_SESSION null —
+        // clearing shared state here is what wiped the user's selected
+        // cafe after login. Only an explicit SIGNED_OUT clears it.
         setSession(null);
         setUser(null);
         setProfile(null);
         setRoles([]);
-        setActiveCafe(null);
+        if (event === "SIGNED_OUT") {
+          setActiveCafe(null);
+          workspaceStorage.remove("login-session");
+        }
         setRolesLoaded(true);
         setLoading(false);
       } else {
@@ -183,5 +194,7 @@ export function useAuth(): AuthState {
 
 export async function signOut() {
   await supabase.auth.signOut();
+  // Sign-out is explicit user intent: clear this workspace's cafe + visit.
   setActiveCafe(null);
+  workspaceStorage.remove("login-session");
 }

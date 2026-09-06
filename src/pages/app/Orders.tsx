@@ -264,12 +264,12 @@ export default function CustomerOrders() {
         qty: i.quantity || 1,
       }));
 
-      // Save to localStorage
-      const cartKey = `cafeboost:cart:${cafe.id}`;
-      localStorage.setItem(cartKey, JSON.stringify(cartItems));
+      // Save to the workspace-scoped cart storage (same key shape the
+      // CartProvider reads: `cart:<cafeId>`).
+      workspaceStorage.set(`cart:${cafe.id}`, JSON.stringify(cartItems));
 
       // Set flag to auto-open cart after navigation
-      sessionStorage.setItem("cafeboost:autoOpenCart", "true");
+      sessionStorage.setItem("cafeboost:autoOpenCart", "true"); // per-tab UI hint — session-scoped is correct
 
       // Navigate to menu page
       navigate(`/app/menu?cafe=${cafe.slug}`);

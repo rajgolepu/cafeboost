@@ -12,52 +12,54 @@ function createSupabaseClient() {
   }
 
   /**
-   * Tab-scoped session storage.
+   * Shared session storage (2026-09-06 rework).
    *
-   * Problem: Supabase's default storage key ("supabase-auth-token") is shared
-   * across ALL tabs in the same browser profile. This means:
-   *   - Owner in Tab A + Guest in Tab B → localStorage is the same key → clobber.
-   *   - Token refresh failure in Tab A → clears shared key → Tab B loses session.
-   *   - BroadcastChannel syncing (when enabled) propagates events across tabs.
+   * History: this app previously gave every tab its own UUID-keyed
+   * sessionStorage bucket with BroadcastChannel DISABLED, to stop an
+   * owner + a customer in the same browser from clobbering each other.
+   * Cost: a new tab never saw the existing login — the SAME user was
+   * forced to sign in again on every tab/PWA launch, and cafe
+   * selection was wiped on top (see useAuth cafe-clear bug).
    *
-   * Solution: Each tab gets its own UUID-keyed storage bucket. Only that tab's
-   * bucket is used. Other tabs' buckets are never touched.
+   * New model — "shared session, scoped workflows":
+   *   - ONE session in localStorage (default gotrue behaviour), so
+   *     the same user is recognized instantly in every tab.
+   *   - BroadcastChannel ENABLED so sign-in/out/refresh propagates
+   *     to all tabs live.
+   *   - Different users/workflows in one browser no longer fight over
+   *     auth state; instead they're separated by WORKSPACE
+   *     (src/lib/workspace.ts): each tab is pinned to the customer or
+   *     operator side, and per-workspace UI state (active cafe, cart
+   *     hints, login-session id) is storage-scoped per workspace —
+   *     tabs in the same workspace share it, cross-workspace tabs
+   *     can't see or overwrite each other's.
+   *   - An operator signing IN on a customer-pinned tab (or vice
+   *     versa) is a deliberate session switch, handled by
+   *     SessionSwitchGuard in the app shell.
    *
-   * Mechanism:
-   *   1. Each tab gets a unique TAB_ID (UUID) stored in sessionStorage.
-   *   2. A registry lives in localStorage: { tabId -> session }.
-   *   3. Each tab only reads/writes its own tabId entry.
-   *   4. On sign-in: write to own bucket.
-   *   5. On sign-out: clear own bucket (no effect on other tabs).
-   *   6. On reload: read own bucket from sessionStorage (persists on refresh).
-   *   7. BroadcastChannel is DISABLED — other tabs' events never interfere.
+   * Storage key: the canonical `sb-<project-ref>-auth-token` shape so
+   * tokens from previous deployments under the default key keep
+   * working where the ref matches; derived from the URL host.
    */
 
-  const TAB_ID_KEY = 'cafeboost:auth:tabid';
-  const STORE_VERSION = 'v1';
-
-  function getMyTabId(): string {
+  const storageKey = (() => {
     try {
-      let id = sessionStorage.getItem(TAB_ID_KEY);
-      if (!id) {
-        id = `${STORE_VERSION}:${Date.now()}:${crypto.randomUUID?.() ?? Math.random()}`;
-        sessionStorage.setItem(TAB_ID_KEY, id);
-      }
-      return id;
+      const host = new URL(SUPABASE_URL).hostname.split('.')[0];
+      return `sb-${host}-auth-token`;
     } catch {
-      return `${STORE_VERSION}:ssr:${Date.now()}`;
+      return 'sb-auth-token';
     }
-  }
+  })();
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
-      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
-      storageKey: `sb-${getMyTabId()}-auth-token`,
+      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      storageKey,
       persistSession: true,
       autoRefreshToken: true,
-      // CRITICAL: disable BroadcastChannel so sign-in/sign-out in one tab
-      // NEVER fires events in other tabs.
-      listenToBroadcastChannel: false,
+      // Keep all tabs in sync: sign-in/out/refresh in one tab fires
+      // SIGNED_IN/SIGNED_OUT in every tab at the same time.
+      listenToBroadcastChannel: true,
     },
     realtime: {
       // Explicit heartbeat to detect connection issues faster

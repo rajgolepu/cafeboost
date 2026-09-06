@@ -25,7 +25,11 @@ type CartContextType = {
 
 const CartCtx = createContext<CartContextType | null>(null);
 
-const CART_KEY = (cafeId: string) => `cafeboost:cart:${cafeId}`;
+import { workspaceStorage } from "@/lib/workspace";
+
+// Workspace-scoped: customer tabs share the cart; operator tabs never
+// see or mutate it.
+const CART_KEY = (cafeId: string) => `cart:${cafeId}`;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, profile } = useAuth();
@@ -36,7 +40,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!cafe) { setCart([]); return; }
     try {
-      const raw = localStorage.getItem(CART_KEY(cafe.id));
+      const raw = workspaceStorage.get(CART_KEY(cafe.id));
       if (raw) {
         const parsed = JSON.parse(raw) as Record<string, unknown>[];
         // Ensure price is a number for each item
@@ -50,7 +54,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!cafe) return;
-    try { localStorage.setItem(CART_KEY(cafe.id), JSON.stringify(cart)); } catch { /* ignore */ }
+    try { workspaceStorage.set(CART_KEY(cafe.id), JSON.stringify(cart)); } catch { /* ignore */ }
   }, [cart, cafe]);
 
   const add = (item: MenuItem) => {
