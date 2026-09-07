@@ -95,6 +95,21 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Perf (2026-09-07): the precache shipped EVERY route chunk to
+        // every visitor on first load — including two ~400KB on-demand
+        // chunks a QR-table customer almost never needs together with the
+        // app shell: vendor-charts (owner dashboards only) and
+        // QrScannerDialog (lazy import, opened on tap). Excluded from the
+        // precache and given a runtime CacheFirst rule below so their real
+        // users cache them on first use. First-visit precache drops by
+        // ~810KB (~30%). Route-chunk basenames COLLIDE across audiences
+        // (app/Orders vs owner/Orders both emit Orders-*.js), so nothing
+        // else is excluded — colliding ignores would silently drop
+        // customer chunks from offline support.
+        globIgnores: [
+          '**/vendor-charts-*.js',
+          '**/QrScannerDialog-*.js',
+        ],
         // Delete caches left by pre-VitePWA service workers (the old
         // hand-rolled /sw.js used cafeboost-*-v1 cache names).
         cleanupOutdatedCaches: true,
@@ -103,6 +118,20 @@ export default defineConfig(() => ({
         // /public so it's served at the same origin.
         importScripts: ['/push-handler.js'],
         runtimeCaching: [
+          // Excluded-from-precache chunks: cache on first use instead.
+          // Lazy route imports fetch these only when the dashboard/scan UI
+          // opens; CacheFirst makes the second visit free.
+          {
+            urlPattern: /\/assets\/(vendor-charts|QrScannerDialog)-[^/]+\.js$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'heavy-chunks-cache',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 14 // 2 weeks
+              }
+            }
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
