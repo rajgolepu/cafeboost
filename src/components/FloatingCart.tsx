@@ -6,6 +6,7 @@ import { Trash2, ShoppingBag, X, Lock, Loader2, ChevronUp, Minus, Plus, Utensils
 import { useCart } from "@/lib/cartContext";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
+import { realName } from "@/lib/profileDisplay";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { placeOrder } from "@/services/orderService";
 import { toast } from "sonner";
@@ -430,7 +431,7 @@ export function FloatingCart() {
           cafeId={cafe?.id ?? ""}
           cafeName={cafe?.name ?? "Cafe"}
           amount={paidOrder.total}
-          customerName={profile?.full_name ?? user?.email ?? "Guest"}
+          customerName={realName(profile?.full_name, profile?.phone) ?? "Guest"}
           customerPhone={profile?.phone}
           onPaid={() => {
             setPaidOrder(null);
@@ -462,7 +463,7 @@ export function FloatingCart() {
       const result = await placeOrder({
         cafeId: cafe.id,
         customerUserId: user.id,
-        customerName: profile?.full_name ?? user.email ?? "Guest",
+        customerName: realName(profile?.full_name, profile?.phone) ?? "Guest",
         customerPhone: profile?.phone ?? null,
         cart: cart.map(c => ({ id: c.id, qty: c.qty })),
         source: lockedTable ? "table" : "app",

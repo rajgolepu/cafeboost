@@ -1,6 +1,7 @@
 import { NavLink, useNavigate, useLocation, Outlet } from "react-router-dom";
 import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown } from "lucide-react";
 import { signOut, useAuth } from "@/hooks/useAuth";
+import { realName } from "@/lib/profileDisplay";
 import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -83,7 +84,7 @@ export function CustomerLayout() {
             {user ? (
               <div className="flex items-center gap-1 sm:gap-1.5">
                 <span className="text-xs font-medium text-muted-foreground hidden sm:inline px-1">
-                  {profile?.full_name?.split(" ")[0] ?? "Hello"}
+                  {realName(profile?.full_name, profile?.phone)?.split(" ")[0] ?? "Hello"}
                 </span>
                 <button
                   onClick={onLogout}

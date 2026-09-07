@@ -1,41 +1,61 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn } from "lucide-react";
+import { Loader2, LogIn } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { realName, displayEmail } from "@/lib/profileDisplay";
 
 export default function CustomerProfile() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const [name, setName] = useState(""); const [phone, setPhone] = useState(""); const [birthday, setBirthday] = useState("");
+  const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
+  // The stored email, with the synthetic OTP login address treated as
+  // "not set" — it's auth plumbing, not something the customer gave us.
+  const savedEmail = displayEmail(profile?.email);
+  // Phone-OTP customers can add/edit an email here; legacy email-signup
+  // customers keep a disabled field (their email is the login credential).
+  const emailEditable = !savedEmail;
+
   useEffect(() => {
-    setName(profile?.full_name ?? ""); setPhone(profile?.phone ?? ""); setBirthday(profile?.birthday ?? "");
+    setName(realName(profile?.full_name, profile?.phone) ?? "");
+    setPhone(profile?.phone ?? ""); setBirthday(profile?.birthday ?? "");
+    setEmail(savedEmail ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
   const save = async () => {
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from("profiles").update({
+    const updates: Record<string, string | null> = {
       full_name: name || null, phone: phone || null, birthday: birthday || null,
-    }).eq("user_id", user.id);
+    };
+    // Only the editable (synthetic/empty) email case can be written from
+    // here; never clobber a legacy real login email.
+    if (emailEditable) updates.email = email.trim() || null;
+    const { error } = await supabase.from("profiles").update(updates).eq("user_id", user.id);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Profile updated");
     void refreshProfile();
   };
 
-  if (loading) return <>
-<PageHeader title="Profile" /><PageSkeleton variant="list" rows={3} /></>;
+  if (loading) return (
+    <>
+      <PageHeader title="Profile" />
+      <PageSkeleton variant="list" rows={3} />
+    </>
+  );
 
   // Not signed in — show sign-in prompt instead of empty form.
   if (!user) {
@@ -65,8 +85,15 @@ export default function CustomerProfile() {
     <>
 <PageHeader title="Profile" />
       <Card className="p-6 space-y-4">
-        <div className="space-y-2"><Label>Email</Label><Input value={profile?.email ?? ""} disabled /></div>
-        <div className="space-y-2"><Label>Full name</Label><Input value={name} onChange={e => setName(e.target.value)} maxLength={80} /></div>
+        {emailEditable ? (
+          <div className="space-y-2">
+            <Label>Email <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" autoComplete="email" />
+          </div>
+        ) : (
+          <div className="space-y-2"><Label>Email</Label><Input value={savedEmail ?? ""} disabled /></div>
+        )}
+        <div className="space-y-2"><Label>Full name</Label><Input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="Add your name" /></div>
         <div className="space-y-2"><Label>Phone</Label><Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={40} /></div>
         <div className="space-y-2"><Label>Birthday</Label><Input type="date" value={birthday} onChange={e => setBirthday(e.target.value)} /></div>
         <Button variant="hero" onClick={save} disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}</Button>

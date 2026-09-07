@@ -9,6 +9,7 @@ import { NoCafeSelected } from "@/components/NoCafeSelected";
 import { Gift, ShoppingBag, UtensilsCrossed, CalendarCheck, Star, Sparkles } from "lucide-react";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
+import { realName } from "@/lib/profileDisplay";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cartContext";
 import { useQuery } from "@tanstack/react-query";
@@ -103,7 +104,7 @@ export default function CustomerHome() {
     );
   }
 
-  const firstName = profile?.full_name?.split(" ")[0];
+  const firstName = realName(profile?.full_name, profile?.phone)?.split(" ")[0];
 
   const handleAdd = (f: Featured) => {
     add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, available: true } as MenuItem);

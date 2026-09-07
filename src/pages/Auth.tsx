@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizePhone, requestOtp, verifyOtp, saveDetails } from "@/services/otp";
 import { getActiveCafe } from "@/lib/cafeContext";
+import { useAuth } from "@/hooks/useAuth";
 
 /**
  * Customer auth page (/auth) — PHONE-OTP ONLY.
@@ -27,6 +28,7 @@ type Step = "phone" | "code" | "details";
 
 export default function Auth() {
   const [params] = useSearchParams();
+  const { refreshProfile } = useAuth();
   // Default post-login destination: if a cafe was already selected (QR
   // scan or manual pick before login), go straight into it — the user
   // should never have to pick the cafe again after signing in. Only
@@ -143,6 +145,10 @@ export default function Auth() {
     setBusy(true);
     try {
       await saveDetails({ fullName, email: detailEmail || undefined, birthday: birthday || undefined });
+      // The profile in context was fetched at session bootstrap — i.e. with
+      // the phone-placeholder name. Refresh BEFORE navigating or the next
+      // screen greets the brand-new customer with their phone number.
+      await refreshProfile();
       toast.success("Account created — welcome to CafeBoost!");
       navigate(returnTo);
     } catch (err) {
