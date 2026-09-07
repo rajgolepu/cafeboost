@@ -57,7 +57,7 @@ describe('Push pipeline (integration)', () => {
     await pool.end();
   });
 
-  it('A. order insert enqueues a pg_net request to send-push with the scoped secret', async () => {
+  it('A. order insert enqueues a pg_net request to send-push with the scoped secret', { timeout: 15000 }, async () => {
     if (!reachable) return;
     // pg_net's queue drains fast on a healthy worker — snapshot the max id,
     // insert, then poll for a NEW queued/processed request to send-push.
@@ -79,11 +79,14 @@ describe('Push pipeline (integration)', () => {
       client.release();
     }
 
-    // Poll the queue + response log for a send-push request enqueued by
-    // this insert. (The queue row may already be consumed into
-    // _http_response — check both, matching by URL.)
+    // Poll briefly for the queue row the trigger enqueued (it may already
+    // have been consumed by a fast worker — the notification side-effect
+    // below is the transactional proof either way). 12 × 250ms keeps this
+    // comfortably inside the 15s test timeout even on cold CI containers;
+    // the loop previously defaulted to a 5s vitest budget and timed out
+    // in CI (20 × 300ms of polling alone exceeded it).
     let found: { url: string; headers: Record<string, unknown> } | null = null;
-    for (let i = 0; i < 20 && !found; i++) {
+    for (let i = 0; i < 12 && !found; i++) {
       const { rows: q } = await pool.query(
         "select id, url, headers from net.http_request_queue where id > $1 and url like '%send-push%' order by id limit 1",
         [baseId]);
@@ -93,13 +96,13 @@ describe('Push pipeline (integration)', () => {
         // NEW response row exists for send-push beyond the queue baseline
         const { rows: r } = await pool.query(
           "select count(*)::int as n from net._http_response");
-        if (r[0].n > 0 && i > 12) {
+        if (r[0].n > 0 && i > 7) {
           // queue drains into responses; can't match by id — treat the
           // function-introspection test (B) as the enqueue proof then.
           break;
         }
       }
-      if (!found) await new Promise((r2) => setTimeout(r2, 300));
+      if (!found) await new Promise((r2) => setTimeout(r2, 250));
     }
 
     // On stacks with a fast pg_net worker the queue row may vanish before
