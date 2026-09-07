@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
     }), { status: 200, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[send-push] error", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
+    return new Response(JSON.stringify({ error: "Could not send notification" }), {
       status: 400, headers: { ...cors(req.headers.get("origin")), "Content-Type": "application/json" },
     });
   }
