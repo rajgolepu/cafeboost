@@ -165,4 +165,55 @@ describe('Push pipeline (integration)', () => {
     // Without X-Push-Secret / service key the internal flag must NOT grant access.
     expect([401, 403]).toContain(res.status);
   });
+
+  it('D. send-push payload must not pass route strings as web-push topic (live delivery regression)', async () => {
+    // Regression (found live 2026-09-07): web-push validates `topic` as
+    // URL-safe base64 ≤32 chars. Passing payload.url ('/app/orders/…')
+    // throws 'Unsupported characters set' — EVERY push silently fails.
+    // The fix hashes the url into a safe key; this test pins it by
+    // sending to a well-formed but dead endpoint: a broken topic 500s /
+    // delivers-0-prunes-0 with a delivery-failed warning, while the fixed
+    // function reaches the push service and returns pruned_gone=1 (410).
+    if (!reachable) return;
+    const { rows } = await pool.query("select public._push_edge_url() as base");
+    const base = rows[0].base as string;
+    const isLocal = /kong|localhost|127\.0\.0\.1/.test(base);
+    if (!isLocal) return;
+    const hostBase = base.replace('http://kong:8000', 'http://127.0.0.1:54321').replace('http://kong:', 'http://127.0.0.1:');
+
+    // Valid P-256 keys (fresh throwaway pair) with a nonexistent FCM
+    // endpoint: FCM answers 404/410 and send-push must report it pruned.
+    const { rows: sub } = await pool.query(
+      `insert into public.push_subscriptions (user_id, cafe_id, endpoint, p256dh, auth, user_agent)
+       values ($1, null, 'https://fcm.googleapis.com/fcm/send/vitest-dead-endpoint',
+               'BEAMlka4lNj2EznwhSBFqpsiUstz61kaZIFe98q3N-yAP_qpNBRm7GdCJjfaAu7JRuprCYwlfJkJi4piTn03-vI',
+               '1f5t-gCde8IgHxfgNBQkkw', 'vitest-push-probe')
+       on conflict (user_id, endpoint) do update set user_agent = excluded.user_agent
+       returning id`, [ownerId]);
+
+    // Auth: use the SAME scoped secret the DB triggers use (vault), so the
+    // delivery path (and the topic derivation) actually executes.
+    const { rows: authRows } = await pool.query("select public._get_push_auth() as secret");
+    const secret = authRows[0].secret as string;
+    const res = await fetch(`${hostBase}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Push-Secret': secret },
+      body: JSON.stringify({
+        audience: 'user', user_id: ownerId,
+        title: 'vitest topic regression', body: 'probe',
+        url: '/app/orders/has/slashes', _internal: true,
+      }),
+    });
+    // The pre-fix code 400'd with 'Unsupported characters set' on EVERY
+    // send once topic=payload.url was introduced; the fixed derivation
+    // reaches the push service and prunes the dead probe endpoint (410).
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { attempted?: number; pruned_gone?: number };
+    expect(body.attempted).toBeGreaterThanOrEqual(1);
+    expect(body.pruned_gone).toBeGreaterThanOrEqual(1);
+
+    // Clean up the probe row either way (the function should have pruned it).
+    await pool.query("delete from public.push_subscriptions where user_agent = 'vitest-push-probe'");
+    void sub;
+  });
 });

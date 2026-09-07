@@ -17,6 +17,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { CustomerLayout } from "@/components/CustomerLayout";
 import { preloadAllCustomerChunks } from "@/lib/prefetchers";
+import { installPushKeepAlive } from "@/lib/push";
 
 // Entry routes stay LAZY chunks (Landing pages pull heavy design-system
 // deps — GSAP etc. — that PWA-only users shouldn't download), but their
@@ -87,6 +88,11 @@ const App = () => {
   useEffect(() => {
     preloadAllCustomerChunks();
   }, []);
+
+  // Push keep-alive: heals endpoint/DB drift on load and answers the
+  // service worker's PUSH_RESYNC (fires after pushsubscriptionchange —
+  // the silent push killer when the push service rotates subscriptions).
+  useEffect(() => installPushKeepAlive(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

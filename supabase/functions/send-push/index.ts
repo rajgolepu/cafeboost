@@ -51,6 +51,22 @@ function timingSafeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
+/**
+ * Coalescing topic for web-push. The RFC/impl constrains the value to
+ * URL-safe base64, max 32 chars — route strings ('/app/orders/abc') contain
+ * '/' and FAIL validation (sendNotification throws, nothing is delivered).
+ * Hash the url down to a deterministic 24-char safe key instead.
+ */
+function topicFor(seed: string): string {
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h1 ^= seed.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+  }
+  return "cb" + h1.toString(36).padStart(7, "0") +
+    (seed.length % 1296).toString(36).padStart(4, "0");
+}
+
 interface Body {
   audience: "user" | "cafe";
   user_id?: string;
@@ -152,6 +168,9 @@ Deno.serve(async (req) => {
       title: payload.title,
       body: payload.body,
       url: payload.url ?? "/",
+      // Coalesce repeats about the same destination (order status churn) —
+      // the SW uses this as the notification tag.
+      tag: payload.url ?? payload.title,
       ts: Date.now(),
     });
 
@@ -159,7 +178,19 @@ Deno.serve(async (req) => {
       subs.map((s) => webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         message,
-        { TTL: 60 * 60 * 24 }, // 24h
+        {
+          TTL: 60 * 60 * 24, // 24h
+          // high urgency: Android Doze / iOS delivery priority. Order and
+          // booking alerts are time-sensitive — 'normal' urgency lets the
+          // OS defer them to a maintenance window, which users read as
+          // "push is unreliable".
+          urgency: "high",
+          // Topic lets the device coalesce repeats. web-push validates it
+          // as URL-safe base64 ≤32 chars — a route like '/app/orders/123'
+          // (the '/'!) FAILS that check and throws, so hash the url down
+          // to a safe fixed-length key instead of passing it through.
+          topic: topicFor(payload.url ?? payload.title),
+        },
       ))
     );
 
