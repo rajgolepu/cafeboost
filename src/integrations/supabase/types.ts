@@ -7,6 +7,31 @@ export type Json =
   | Json[]
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       activity_logs: {
@@ -1718,6 +1743,36 @@ export type Database = {
         }
         Relationships: []
       }
+      privacy_requests: {
+        Row: {
+          created_at: string
+          details: string | null
+          handled_at: string | null
+          id: string
+          request_type: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string | null
+          handled_at?: string | null
+          id?: string
+          request_type: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          handled_at?: string | null
+          id?: string
+          request_type?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birthday: string | null
@@ -2319,7 +2374,7 @@ export type Database = {
           join_code: string | null
           last_order_at: string | null
           opened_at: string
-          opened_by: string
+          opened_by: string | null
           order_count: number
           state: string
           table_id: string
@@ -2335,7 +2390,7 @@ export type Database = {
           join_code?: string | null
           last_order_at?: string | null
           opened_at?: string
-          opened_by: string
+          opened_by?: string | null
           order_count?: number
           state?: string
           table_id: string
@@ -2351,7 +2406,7 @@ export type Database = {
           join_code?: string | null
           last_order_at?: string | null
           opened_at?: string
-          opened_by?: string
+          opened_by?: string | null
           order_count?: number
           state?: string
           table_id?: string
@@ -2701,6 +2756,7 @@ export type Database = {
         Args: { _day_key: string; _qh: Json; _slot: string }
         Returns: boolean
       }
+      _push_edge_url: { Args: never; Returns: string }
       _push_function_url: { Args: never; Returns: string }
       _try_close_table_session: {
         Args: { p_closed_by?: string; p_reason?: string; p_table_id: string }
@@ -3137,6 +3193,7 @@ export type Database = {
         Returns: Json
       }
       end_break: { Args: never; Returns: Json }
+      export_my_data: { Args: never; Returns: Json }
       finalize_order_refund: { Args: { _order_id: string }; Returns: Json }
       gen_table_join_code: { Args: never; Returns: string }
       generate_staff_invite: {
@@ -3626,6 +3683,7 @@ export type Database = {
       }
       redeem_reward: { Args: { _reward_id: string }; Returns: Json }
       refresh_cafe_analytics: { Args: never; Returns: undefined }
+      refresh_cafe_analytics_cron: { Args: never; Returns: undefined }
       release_refund_claim: {
         Args: { _amount: number; _order_id: string }
         Returns: undefined
@@ -3848,6 +3906,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [

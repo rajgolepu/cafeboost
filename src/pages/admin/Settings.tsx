@@ -14,6 +14,32 @@ type Setting = {
   description: string | null;
 };
 
+type PrivacyRequest = {
+  id: string;
+  request_type: "withdraw_consent" | "erasure" | "correction" | "export" | "grievance";
+  status: "received" | "in_progress" | "completed" | "rejected";
+  details: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  created_at: string;
+  handled_at: string | null;
+};
+
+const REQUEST_LABELS: Record<PrivacyRequest["request_type"], string> = {
+  withdraw_consent: "Withdraw consent",
+  erasure: "Erase data",
+  correction: "Correction",
+  export: "Data export",
+  grievance: "Grievance",
+};
+
+const STATUS_LABELS: Record<PrivacyRequest["status"], string> = {
+  received: "Received",
+  in_progress: "In progress",
+  completed: "Completed",
+  rejected: "Rejected",
+};
+
 type FieldType = "number" | "email" | "text" | "select";
 
 /**
@@ -98,6 +124,19 @@ export default function AdminSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  // DPDP request queue — withdrawal/erasure/correction/grievance requests
+  // submitted from /privacy land here (see privacy_requests migration).
+  const [requests, setRequests] = useState<PrivacyRequest[]>([]);
+  const [working, setWorking] = useState<string | null>(null);
+
+  const loadRequests = async () => {
+    const { data, error } = await supabase
+      .from("privacy_requests")
+      .select("id, request_type, status, details, customer_name, customer_phone, created_at, handled_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (!error && data) setRequests(data as PrivacyRequest[]);
+  };
 
   useEffect(() => {
     document.title = "Platform settings — CafeBoost Admin";
@@ -121,6 +160,7 @@ export default function AdminSettings() {
       }
       setLoading(false);
     })();
+    void loadRequests();
     return () => { cancelled = true; };
   }, []);
 
@@ -140,6 +180,18 @@ export default function AdminSettings() {
     if (error) { toast.error(error.message); return; }
     toast.success(`${cfg.label} saved`);
     setSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value } : s)));
+  };
+
+  const resolveRequest = async (id: string, status: "completed" | "rejected" | "in_progress") => {
+    setWorking(id);
+    const { error } = await supabase
+      .from("privacy_requests")
+      .update({ status, handled_at: status === "in_progress" ? null : new Date().toISOString() })
+      .eq("id", id);
+    setWorking(null);
+    if (error) { toast.error(error.message); return; }
+    setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    toast.success(`Request marked ${STATUS_LABELS[status].toLowerCase()}`);
   };
 
   if (loading) {
@@ -190,6 +242,51 @@ export default function AdminSettings() {
             );
           })}
         </div>
+      </Card>
+
+      <Card className="p-6 max-w-3xl mt-6">
+        <h3 className="text-base font-bold mb-1">Privacy &amp; data requests</h3>
+        <p className="text-xs text-muted-foreground mb-4">
+          Withdrawal, erasure, correction and grievance requests from the customer
+          privacy page. Aim to acknowledge quickly and resolve within 30 days (per our
+          published promise; DPDP Rules 2025 caps grievance response at 90 days from
+          ~May 2027 commencement).
+        </p>
+        {requests.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">No privacy requests yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {requests.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">
+                    {REQUEST_LABELS[r.request_type]}
+                    <span className="text-muted-foreground font-normal"> — {r.customer_name ?? "Customer"}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {r.customer_phone ?? ""} · {new Date(r.created_at).toLocaleDateString()} ·{" "}
+                    <span className={r.status === "completed" ? "text-accent" : r.status === "rejected" ? "text-destructive" : ""}>
+                      {STATUS_LABELS[r.status]}
+                    </span>
+                  </p>
+                </div>
+                {r.status === "received" || r.status === "in_progress" ? (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void resolveRequest(r.id, "in_progress")} disabled={working === r.id}>
+                      Start
+                    </Button>
+                    <Button variant="hero" size="sm" onClick={() => void resolveRequest(r.id, "completed")} disabled={working === r.id}>
+                      Resolve
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void resolveRequest(r.id, "rejected")} disabled={working === r.id}>
+                      Reject
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
     </SuperAdminLayout>
   );

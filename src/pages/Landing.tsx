@@ -751,6 +751,8 @@ export default function Landing() {
               <ScrollToSection targetId="pricing" className="hover:text-accent transition-colors">Pricing</ScrollToSection>
               <ScrollToSection targetId="testimonials" className="hover:text-accent transition-colors">Customers</ScrollToSection>
               <a href="mailto:hello@cafeboost.app" className="hover:text-accent transition-colors">Contact</a>
+              <Link to="/privacy" className="hover:text-accent transition-colors">Privacy</Link>
+              <Link to="/terms" className="hover:text-accent transition-colors">Terms</Link>
             </nav>
             <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">
               <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost</p>

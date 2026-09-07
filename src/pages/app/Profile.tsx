@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, LogIn } from "lucide-react";
+import { Loader2, LogIn, Download, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -19,6 +19,28 @@ export default function CustomerProfile() {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
+  const [exporting, setExporting] = useState(false);
+
+  // DPDP self-service: one-tap copy of everything we hold about this
+  // customer (see export_my_data SQL + /privacy).
+  const downloadMyData = async () => {
+    if (!user) return;
+    setExporting(true);
+    const { data, error } = await supabase.rpc("export_my_data");
+    setExporting(false);
+    if (error || (data as { error?: string } | null)?.error) {
+      toast.error("Could not export your data — please try again.");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cafeboost-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Your data has been downloaded");
+  };
 
   // The stored email, with the synthetic OTP login address treated as
   // "not set" — it's auth plumbing, not something the customer gave us.
@@ -102,6 +124,26 @@ export default function CustomerProfile() {
       <div className="mt-4">
         <PushNotificationToggle label="Order updates" />
       </div>
+
+      <Card className="p-5 mt-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-accent" />
+          <h3 className="text-sm font-bold">Privacy &amp; your data</h3>
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Get a copy of everything we hold about you, withdraw consent, or ask us to
+          erase your account — any of it, anytime.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={downloadMyData} disabled={exporting}>
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Download my data
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate("/privacy")}>
+            Manage privacy
+          </Button>
+        </div>
+      </Card>
     </>
   );
 }

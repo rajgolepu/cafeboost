@@ -65,6 +65,8 @@ const CustomerBookings = lazy(() => import("./pages/app/Bookings"));
 const CustomerInvoice = lazy(() => import("./pages/app/Invoice"));
 const CustomerCart = lazy(() => import("./pages/app/Cart"));
 const CustomerFavorites = lazy(() => import("./pages/app/Favorites"));
+const PrivacyPage = lazy(() => import("./pages/Privacy"));
+const TermsPage = lazy(() => import("./pages/Terms"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient({
@@ -113,6 +115,8 @@ const App = () => {
                   <Route path="/auth" element={<Auth />} />
                   <Route path="/staff/join" element={<StaffJoin />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="/privacy" element={<PrivacyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
                   <Route path="/discover" element={<Discover />} />
                   <Route path="/cafe/:slug" element={<CafePublic />} />
                   <Route path="/cafe/:slug/table/:tableNo" element={<CafePublic />} />

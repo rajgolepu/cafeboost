@@ -621,6 +621,8 @@ export default function CustomerLanding() {
               <Link to="/discover" className="hover:text-accent transition-colors">Find a cafe</Link>
               <Link to="/for-cafes" className="hover:text-accent transition-colors">For cafes</Link>
               <Link to="/auth" className="hover:text-accent transition-colors">Sign in</Link>
+              <Link to="/privacy" className="hover:text-accent transition-colors">Privacy</Link>
+              <Link to="/terms" className="hover:text-accent transition-colors">Terms</Link>
             </nav>
             <div className="mt-2 w-full pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-center gap-3">
               <p className="text-xs text-muted-foreground font-semibold">© 2026 CafeBoost</p>
