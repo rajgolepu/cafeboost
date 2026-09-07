@@ -14,6 +14,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
+import type { PoolClient, QueryResultRow } from 'pg';
 
 const DB_URL =
   process.env.CAFEBOOST_TEST_DB_URL ||
@@ -21,11 +22,26 @@ const DB_URL =
 
 const pool = new Pool({ connectionString: DB_URL, connectionTimeoutMillis: 4000 });
 
-/** In-transaction simulate of a PostgREST caller (role + JWT claims).
- * MUST be called inside an explicit BEGIN…COMMIT/ROLLBACK so the
- * transaction-local settings can't leak to later tests on the same
- * pooled connection. */
-async function asUser(client: any, uid: string | null) {
+type Row = Record<string, unknown>;
+
+/**
+ * Run queries as a simulated PostgREST caller. Role + JWT claims are
+ * set transaction-local inside an explicit BEGIN so they can never leak
+ * to later tests reusing the same pooled connection.
+ */
+async function asCaller<T>(client: PoolClient, fn: () => Promise<T>): Promise<T> {
+  await client.query('begin');
+  try {
+    const out = await fn();
+    await client.query('rollback');
+    return out;
+  } catch (e) {
+    await client.query('rollback').catch(() => undefined);
+    throw e;
+  }
+}
+
+async function setAuthenticated(client: PoolClient, uid: string | null) {
   await client.query("select set_config('role', 'authenticated', true)");
   await client.query("select set_config('request.jwt.claim.role', 'authenticated', true)");
   await client.query(
@@ -34,7 +50,7 @@ async function asUser(client: any, uid: string | null) {
   );
 }
 
-async function asAnon(client: any) {
+async function setAnon(client: PoolClient) {
   await client.query("select set_config('role', 'anon', true)");
   await client.query("select set_config('request.jwt.claim.role', 'anon', true)");
   await client.query("select set_config('request.jwt.claims', '', true)");
@@ -61,8 +77,8 @@ describe('DPDP privacy groundwork (integration)', () => {
        where role = 'customer' and user_id in (select id from auth.users)
        order by created_at limit 2`,
     );
-    requesterId = customers[0]?.user_id ?? '';
-    otherCustomerId = customers[1]?.user_id ?? '';
+    requesterId = (customers[0] as Row).user_id as string;
+    otherCustomerId = (customers[1] as Row)?.user_id as string;
   });
 
   afterAll(async () => {
@@ -79,7 +95,7 @@ describe('DPDP privacy groundwork (integration)', () => {
         `select has_function_privilege($1, 'public.export_my_data()', 'EXECUTE') as ok`,
         [role],
       );
-      expect(rows[0].ok, `${role} can execute`).toBe(true);
+      expect((rows[0] as Row).ok, `${role} can execute`).toBe(true);
     }
   });
 
@@ -87,11 +103,12 @@ describe('DPDP privacy groundwork (integration)', () => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const client = await pool.connect();
     try {
-      await client.query('begin');
-      await asAnon(client);
-      const { rows } = await client.query('select public.export_my_data() as r');
-      expect(rows[0].r.error).toBe('Access denied');
-      await client.query('rollback');
+      const rows = await asCaller(client, async () => {
+        await setAnon(client);
+        const r = await client.query('select public.export_my_data() as r');
+        return r.rows;
+      });
+      expect((rows[0] as { r: { error?: string } }).r.error).toBe('Access denied');
     } finally {
       client.release();
     }
@@ -102,19 +119,23 @@ describe('DPDP privacy groundwork (integration)', () => {
     if (!requesterId) return ctx.skip('no seeded customer with auth user');
     const client = await pool.connect();
     try {
-      await client.query('begin');
-      await asUser(client, requesterId);
-      const { rows } = await client.query('select public.export_my_data() as r');
-      const r = rows[0].r;
+      const result = await asCaller(client, async () => {
+        await setAuthenticated(client, requesterId);
+        const r = await client.query('select public.export_my_data() as r');
+        const mine = await client.query<QueryResultRow>(
+          'select id::text from public.orders where customer_user_id = $1', [requesterId],
+        );
+        return { export: (r.rows[0] as { r: Row }).r, mine: mine.rows as Row[] };
+      });
+      const r = result.export;
       expect(r.error).toBeUndefined();
-      expect(r.profile.user_id).toBe(requesterId);
+      const profile = r.profile as { user_id: string } | null;
+      expect(profile?.user_id).toBe(requesterId);
       // every order in the export must belong to the caller
-      const { rows: mine } = await client.query(
-        'select id::text from public.orders where customer_user_id = $1', [requesterId],
-      );
-      const mineIds = new Set(mine.map((m: any) => m.id));
-      for (const o of r.orders) expect(mineIds.has(o.id)).toBe(true);
-      await client.query('rollback');
+      const mineIds = new Set(result.mine.map((m) => m.id as string));
+      for (const o of (r.orders ?? []) as { id: string }[]) {
+        expect(mineIds.has(o.id)).toBe(true);
+      }
     } finally {
       client.release();
     }
@@ -126,52 +147,63 @@ describe('DPDP privacy groundwork (integration)', () => {
     const { rows } = await pool.query(
       `select relrowsecurity as rls from pg_class where oid = 'public.privacy_requests'::regclass`,
     );
-    expect(rows[0].rls).toBe(true);
+    expect((rows[0] as Row).rls).toBe(true);
   });
 
-  it('customer can submit + read own request; others see nothing; anon sees nothing', async (ctx) => {
+  it('customer can submit + read own request; others/anon see nothing; no submitting for others', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     if (!requesterId) return ctx.skip('no seeded customer with auth user');
 
-    // submit as requester (RLS WITH CHECK user_id = auth.uid())
-    const c1 = await pool.connect();
+    const client = await pool.connect();
     try {
-      await c1.query('begin');
-      await asUser(c1, requesterId);
-      const { rows: ins } = await c1.query(
+      // submit as requester (RLS WITH CHECK user_id = auth.uid())
+      await client.query('begin');
+      await setAuthenticated(client, requesterId);
+      const { rows: ins } = await client.query(
         `insert into public.privacy_requests (user_id, request_type, customer_name, customer_phone)
          values ($1, 'grievance', 'DPDP Tester', $2) returning id`,
         [requesterId, PHONE],
       );
-      const reqId = ins[0].id;
+      const reqId = (ins[0] as Row).id as string;
+      await client.query('commit');
 
-      // requester reads own row
-      const { rows: own } = await c1.query('select id from public.privacy_requests');
-      expect(own.some((x: any) => x.id === reqId)).toBe(true);
+      // requester reads own row; a different customer and anon see zero;
+      // requester cannot submit a request for someone else.
+      const checks = await asCaller(client, async () => {
+        await setAuthenticated(client, requesterId);
+        const own = await client.query('select id from public.privacy_requests');
+        const ownVisible = (own.rows as Row[]).some((x) => x.id === reqId);
 
-      // a different customer sees zero rows
-      if (otherCustomerId) {
-        await asUser(c1, otherCustomerId);
-        const { rows: otherView } = await c1.query('select id from public.privacy_requests');
-        expect(otherView.length).toBe(0);
-      }
+        let otherVisible: number | null = null;
+        if (otherCustomerId) {
+          await setAuthenticated(client, otherCustomerId);
+          const otherView = await client.query('select id from public.privacy_requests');
+          otherVisible = otherView.rows.length;
+        }
 
-      // anonymous sees zero rows
-      await asAnon(c1);
-      const { rows: anonView } = await c1.query('select id from public.privacy_requests');
-      expect(anonView.length).toBe(0);
+        await setAnon(client);
+        const anonView = await client.query('select id from public.privacy_requests');
+        const anonVisible = anonView.rows.length;
 
-      // requester cannot submit FOR someone else
-      await asUser(c1, requesterId);
-      const hijack = await c1.query(
-        `insert into public.privacy_requests (user_id, request_type)
-         values ($1, 'correction')`,
-        [otherCustomerId],
-      ).then(() => 'inserted').catch((e: any) => e.message);
-      expect(hijack).toMatch(/row-level security/i);
-      await c1.query('rollback');
+        await setAuthenticated(client, requesterId);
+        let hijack: string = 'inserted';
+        try {
+          await client.query(
+            `insert into public.privacy_requests (user_id, request_type) values ($1, 'correction')`,
+            [otherCustomerId],
+          );
+        } catch (e) {
+          hijack = (e as Error).message;
+        }
+        return { ownVisible, otherVisible, anonVisible, hijack };
+      });
+
+      expect(checks.ownVisible).toBe(true);
+      if (checks.otherVisible !== null) expect(checks.otherVisible).toBe(0);
+      expect(checks.anonVisible).toBe(0);
+      expect(checks.hijack).toMatch(/row-level security/i);
     } finally {
-      c1.release();
+      client.release();
     }
   });
 });
