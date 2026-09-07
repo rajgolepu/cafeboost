@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CafeBoost — Developer Documentation</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 15px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0b0d10; color: #d7dce3;
+  }
+  a { color: #7dd3fc; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { display: grid; grid-template-columns: 280px minmax(0,1fr); min-height: 100vh; }
+  aside { border-right: 1px solid #1c2230; padding: 28px 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { font-weight: 800; font-size: 18px; color: #fff; margin-bottom: 4px; }
+  .brand span { color: #f59e0b; }
+  .tagline { font-size: 12px; color: #8b95a5; margin-bottom: 26px; }
+  nav h3 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8b95a5; margin: 22px 0 8px; }
+  nav ul { list-style: none; padding: 0; margin: 0; }
+  nav li { padding: 4px 0 4px 14px; border-left: 2px solid transparent; font-size: 13.5px; }
+  nav li:hover { border-left-color: #f59e0b; }
+  nav li.cur { border-left-color: #f59e0b; color: #fff; }
+  main { padding: 40px 52px 80px; max-width: 880px; }
+  h1 { font-size: 30px; color: #fff; letter-spacing: -.02em; }
+  h2 { font-size: 20px; color: #fff; margin-top: 40px; padding-bottom: 6px; border-bottom: 1px solid #1c2230; }
+  h3 { font-size: 15px; color: #fbbf24; margin-top: 28px; }
+  code { background: #161b24; border: 1px solid #232b3a; padding: 1.5px 6px; border-radius: 5px; font-size: 85%; color: #a5f3fc; }
+  pre { background: #161b24; border: 1px solid #232b3a; border-radius: 10px; padding: 16px; overflow-x: auto; }
+  pre code { background: none; border: none; padding: 0; color: #c8d3e0; font-size: 12.5px; }
+  blockquote { border-left: 3px solid #f59e0b; margin: 0; padding: 2px 0 2px 18px; color: #a8b3c4; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13.5px; }
+  th, td { border: 1px solid #232b3a; padding: 7px 11px; text-align: left; }
+  th { background: #141923; color: #fff; }
+  tr:nth-child(even) td { background: #10151d; }
+  .meta { color: #8b95a5; font-size: 13px; margin-top: -8px; }
+  .cardgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap: 14px; margin: 22px 0; }
+  .card { background: #10151d; border: 1px solid #1c2230; border-radius: 12px; padding: 16px 18px; }
+  .card b { color: #fff; display: block; margin-bottom: 4px; }
+  .card p { margin: 0; font-size: 13px; color: #9aa5b5; }
+  .hint { background: #17140d; border: 1px solid #3f2d0a; border-radius: 10px; padding: 12px 16px; font-size: 13.5px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } aside { position: static; height: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+  <div class="brand">Cafe<span>Boost</span> · DevDocs</div>
+  <div class="tagline">Single source of truth · in-repo · local only</div>
+  <nav id="nav"></nav>
+</aside>
+<main id="main"><p>Loading…</p></main>
+</div>
+
+<script src="marked.min.js"></script>
+<script>
+// The docs corpus is declared here (path → title/section). Content is
+// fetched from the repo's markdown files, rendered client-side, and
+// cross-file relative links are rewritten so the site stays in sync
+// with the docs/ directory without a build step. Rendering is handled
+// by marked (vendored above, MIT) — a hand-rolled parser proved too
+// fragile for heterogeneous real-world docs (tables inside lists,
+// multi-line blockquotes, bold inside links).
+const DOCS = [
+  { slug: "start",      title: "Start here",            file: null, section: "Orientation" },
+  { slug: "product",    title: "Product map",           file: "PRODUCT_MAP.md", section: "Orientation" },
+  { slug: "devsetup",   title: "Local dev setup",       file: "DEVSETUP.md", section: "Orientation" },
+  { slug: "engref",     title: "Engineering reference", file: "ENGINEERING_REFERENCE.md", section: "Reference" },
+  { slug: "decisions",  title: "Decision register",    file: "DECISIONS.md", section: "Reference" },
+  { slug: "schema",     title: "Schema notes",         file: "schema/ARCHITECTURE.md", section: "Reference" },
+  { slug: "adrs",       title: "Older ADRs",           file: "ARCHITECTURE.md", section: "Reference" },
+  { slug: "audit",      title: "Full product audit",   file: "FULL_PRODUCT_AUDIT_2026-09.md", section: "State of the product" },
+  { slug: "legal",      title: "Legal compliance",      file: "LEGAL_COMPLIANCE_2026-09.md", section: "State of the product" },
+  { slug: "onboarding", title: "Onboarding",           file: "ONBOARDING.md", section: "State of the product" },
+  { slug: "roadmap",    title: "Roadmap",               file: "ROADMAP.md", section: "State of the product" },
+  { slug: "sandbox",    title: "Sandbox / dev container", file: "SANDBOX.md", section: "Extras" },
+  { slug: "freshdb",    title: "Fresh-DB audit",        file: "FRESH_DB_AUDIT.md", section: "Extras" },
+];
+
+// Heading offset: shift doc h1/h2/h3 down one level so a doc's h1
+// doesn't visually compete with the site title styling (h1 → h2 etc.).
+// Replace in REVERSE level order — otherwise the h1→h2 output gets
+// re-replaced by the subsequent h2→h3 pass (a real bug this caught).
+function shiftHeadings(html) {
+  return html
+    .replace(/<h3>/g, "<h4>").replace(/<\/h3>/g, "</h4>")
+    .replace(/<h2>/g, "<h3>").replace(/<\/h2>/g, "</h3>")
+    .replace(/<h1>/g, "<h2>").replace(/<\/h1>/g, "</h2>");
+}
+
+const esc = (s) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const slugFile = (slug) => DOCS.find(d => d.slug === slug)?.file;
+
+// Rendering: marked (vendored) + a link post-processor that maps docs'
+// relative markdown links to in-site pages. marked handles tables,
+// nested lists, blockquotes, inline code — no hand-rolled parser.
+function render(md, slug) {
+  const body = marked.parse(md, { gfm: true, breaks: false });
+  // Rewrite relative .md hrefs to #site-slugs (marked escapes attributes,
+  // so match the escaped href attribute value).
+  const map = new Map(DOCS.filter(d => d.file).map(d => [d.file, d.slug]));
+  return body.replace(/href="([^"]+)"/g, (m0, href) => {
+    let target = href;
+    for (const [file, fileSlug] of map) {
+      if (target === file || target.endsWith("/" + file) ||
+          target === "../" + file || target === "./" + file) {
+        return `href="#${fileSlug}"`;
+      }
+    }
+    return m0;
+  });
+}
+
+const HOME = `
+<p class="meta">Generated from the repo docs · no build step · <code>npm run docs</code></p>
+
+<h2>What this is</h2>
+<p>CafeBoost is a B2B2C SaaS for cafes: a customer PWA (QR ordering, bookings,
+loyalty, GST invoices), a kitchen display system, and owner/staff/admin
+dashboards on one multi-tenant Supabase backend.</p>
+
+<div class="cardgrid">
+  <div class="card"><b>New here?</b><p>Start with the <a href="#product">product map</a>, then run <a href="#devsetup">local dev setup</a>. Expect your first PR within a day.</p></div>
+  <div class="card"><b>Changing code?</b><p>The <a href="#engref">engineering reference</a> covers every domain: auth, ordering, KDS, payments, notifications — with cautions that have all bitten us once.</p></div>
+  <div class="card"><b>Why is it built this way?</b><p>The <a href="#decisions">decision register</a> records the non-obvious calls: session slots, synthetic OTP emails, crash-safe ACLs, split SMS codes.</p></div>
+  <div class="card"><b>Is it ready to launch?</b><p>Current state: <a href="#audit">product audit</a> (overall ≈6.5/10 and climbing) and <a href="#legal">legal compliance</a> (DPDP groundwork shipped; owner/legal items listed inside).</p></div>
+</div>
+
+<h2>Serve locally</h2>
+<pre><code>npm run docs
+# → http://127.0.0.1:8090  (docs only; the app itself is npm run dev)</code></pre>
+<p>This site is generated from <code>docs/</code> markdown at fetch time — edit the
+markdown, refresh the page. It is local-only by design (no hosting, not in
+the deployed bundle).</p>
+
+<h2>The ten-minute orientation</h2>
+<ol>
+  <li>Four fronts: customer PWA <code>/app</code>, owner dashboard <code>/owner</code>, staff <code>/staff</code>, kitchen <code>/kds</code>.</li>
+  <li>Three auth modes: customers phone-OTP, owners/staff email, KDS devices pairing codes (no login).</li>
+  <li>Multi-tenancy is enforced in the database (RLS on <code>cafe_id</code>) — never bypass it in client code.</li>
+  <li>Money writes flow through SECURITY DEFINER RPCs, never client INSERTs.</li>
+  <li>Before committing: <code>npm run typecheck &amp;&amp; npm run lint &amp;&amp; npm run test</code> (lefthook enforces it).</li>
+  <li>Non-negotiable platform quirks live in AGENTS.md and the <a href="#engref">reference §8</a> — e.g. REVOKE-only functions segfault the whole DB cluster.</li>
+</ol>`;
+
+function buildNav() {
+  const nav = document.getElementById("nav");
+  let html = "", section = "";
+  for (const d of DOCS) {
+    if (d.section !== section) {
+      if (section) html += "</ul>";
+      section = d.section;
+      html += `<h3>${section}</h3><ul>`;
+    }
+    html += `<li data-slug="${d.slug}"><a href="#${d.slug}">${d.title}</a></li>`;
+  }
+  html += "</ul>";
+  nav.innerHTML = html;
+}
+
+async function loadPage() {
+  const slug = (location.hash || "#start").slice(1);
+  const doc = DOCS.find(d => d.slug === slug) ?? DOCS[0];
+  document.querySelectorAll("nav li").forEach(li => li.classList.toggle("cur", li.dataset.slug === doc.slug));
+  const main = document.getElementById("main");
+  main.innerHTML = "<p>Loading…</p>";
+  if (!doc.file) { main.innerHTML = HOME; return; } // HOME is ready HTML
+  try {
+    const res = await fetch("docs/" + doc.file);
+    if (!res.ok) throw new Error(res.status);
+    const md = await res.text();
+    main.innerHTML = shiftHeadings(render(md, doc.slug));
+  } catch (e) {
+    main.innerHTML = `<h1>${doc.title}</h1><p class="hint">Could not load <code>docs/${doc.file}</code> — is the server running from the repo root? (${e})</p>`;
+  }
+}
+
+buildNav();
+addEventListener("hashchange", loadPage);
+loadPage();
+</script>
+</body>
+</html>

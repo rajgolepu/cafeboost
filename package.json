@@ -26,7 +26,8 @@
     "supabase:pull": "npx supabase db pull",
     "supabase:reset": "npx supabase db reset",
     "supabase:generate-types": "npx supabase gen types typescript --local > src/integrations/supabase/types.ts",
-    "supabase:studio": "npx supabase studio"
+    "supabase:studio": "npx supabase studio",
+    "docs": "node docs/devsite/serve.cjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
