@@ -384,16 +384,16 @@ export default function CustomerOrders() {
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-between mb-4 px-1">
+                  <div className="flex items-start justify-between gap-1 mb-4 px-1" role="list" aria-label="Order status">
                     {TIMELINE.map((step, i) => {
                       const reached = i <= idx;
                       const Icon = step.icon;
                       return (
-                        <div key={step.key} className="flex flex-col items-center min-w-0 flex-1 px-0.5">
+                        <div key={step.key} role="listitem" className="flex flex-col items-center min-w-0 px-0.5" style={{ width: `${100 / TIMELINE.length}%` }}>
                           <div className={`w-8 h-8 rounded-full grid place-items-center shrink-0 ${reached ? "bg-accent text-accent-foreground shadow-lg shadow-accent/20" : "bg-muted text-muted-foreground"}`}>
                             <Icon className="w-4 h-4" />
                           </div>
-                          <span className={`text-[11px] mt-1 font-bold uppercase whitespace-nowrap text-center ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
+                          <span className={`mt-1 font-bold uppercase text-center text-[9.5px] sm:text-[10px] md:text-[11px] leading-tight tracking-tight ${reached ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</span>
                         </div>
                       );
                     })}
