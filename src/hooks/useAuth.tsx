@@ -3,7 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { currentSlotUserId, ownSlotHasSession, mostRecentLiveUserId } from "@/integrations/supabase/sessionSlots";
 import { setActiveCafe } from "@/lib/cafeContext";
-import { workspaceStorage } from "@/lib/workspace";
+import { currentWorkspace, workspaceStorage } from "@/lib/workspace";
 import { logger } from "@/lib/logger";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -40,10 +40,12 @@ const AuthContext = createContext<AuthState | null>(null);
  * AuthProvider — single source of truth for session, user, profile, and roles.
  *
  * Sessions use per-identity SLOTS (see sessionSlots.ts): every login gets
- * its own physical storage slot, every tab binds to exactly one, and a new
- * tab inherits the most recent live slot — so the same user is recognized
- * in every tab, while two DIFFERENT identities in two tabs can never
- * overwrite or corrupt each other. supabase-js's cross-tab BroadcastChannel
+ * its own physical storage slot, every tab binds to exactly one, and slot
+ * INHERITANCE is side-aware — a new tab on a customer route inherits the
+ * most recent CUSTOMER login, a new tab on an operator route the most
+ * recent OPERATOR login, and with no live login on its side it starts
+ * anonymous. Two different identities in two tabs can never overwrite or
+ * silently adopt each other. supabase-js's cross-tab BroadcastChannel
  * carries foreign sessions, so every auth event is identity-checked below
  * before it's allowed to touch this tab's state.
  *
@@ -152,15 +154,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // disabled in this version). Without this guard, a customer signing in
       // on Tab 2 instantly re-authenticates the OWNER's Tab 1 as the
       // customer, and every action afterwards runs as the wrong user.
-      //   - A session event for a DIFFERENT user than this tab's slot is a
-      //     foreign login → ignore. (An anonymous tab follows only the most
-      //     recent live login — same rule a fresh tab inherits by.)
+      //   - A session event for THIS tab's own slot identity (or, on an
+      //     anonymous tab, for the most recent live login ON THE SAME SIDE
+      //     of the product) is followed.
+      //   - Anything else — including an owner's broadcast reaching a fresh
+      //     customer tab (the 2026-09-08 leak: "Find cafes" → cafe → greeted
+      //     as the owner) — is foreign and ignored. With no same-side
+      //     anchor an anonymous tab adopts NOBODY.
       //   - A sign-out/null event only applies if THIS tab's own slot no
       //     longer holds a session (another identity's sign-out must not
       //     kill ours; our own sign-out removed the slot first).
       if (s?.user) {
-        const anchorId = currentSlotUserId() ?? mostRecentLiveUserId();
-        if (anchorId && s.user.id !== anchorId) return;
+        const anchorId = currentSlotUserId() ?? mostRecentLiveUserId(currentWorkspace());
+        if (!anchorId || s.user.id !== anchorId) return;
       } else if (ownSlotHasSession()) {
         return;
       }

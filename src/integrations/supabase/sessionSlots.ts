@@ -19,8 +19,14 @@
  *     identities in two tabs can never overwrite each other's session.
  *   - A NEW identity signing in on a tab allocates a FRESH slot and rebinds
  *     the tab (the previous identity's slot is left untouched).
- *   - A NEW TAB inherits the MOST RECENTLY ACTIVE live slot — the same user
- *     opening a second tab is recognized instantly, exactly like before.
+ *   - A NEW TAB inherits the most recently active live login ON THE SIDE OF
+ *     THE PRODUCT IT ENTERS (customer routes vs operator routes — the slot
+ *     registry stamps each login with the workspace it was created on).
+ *     Inheritance used to be browser-wide "most recent", which silently
+ *     authenticated a fresh "Find cafes" tab as the OWNER: the customer app
+ *     greeted "Demo ☕" and showed the owner's orders (reproduced 2026-09-08).
+ *     With no live login on its side, a new tab starts ANONYMOUS (fresh empty
+ *     slot) — never the other side's identity.
  *   - The shared BroadcastChannel can't be disabled (no option in the
  *     installed supabase-js) and its messages carry foreign sessions, so
  *     useAuth GUARDS every event: a session whose user differs from this
@@ -28,9 +34,11 @@
  *     THIS tab's own slot no longer holds a session.
  *
  * The registry (`cafeboost:session-slots`) holds only
- * { id, userId, lastActiveAt } — no tokens, no PII beyond the gotrue user id
- * (which the session keys already contain).
+ * { id, userId, lastActiveAt, workspace } — no tokens, no PII beyond the
+ * gotrue user id (which the session keys already contain).
  */
+
+import { currentWorkspace, workspaceForPath, type Workspace } from "@/lib/workspace";
 
 export const BASE_STORAGE_KEY = (() => {
   const SUPABASE_URL =
@@ -49,7 +57,7 @@ const REGISTRY_KEY = "cafeboost:session-slots";
 const TAB_BINDING_KEY = "cafeboost:tab-session-slot";
 const SLOT_KEY_PREFIX = "cafeboost:slot:";
 
-export type SessionSlot = { id: string; userId: string | null; lastActiveAt: number };
+export type SessionSlot = { id: string; userId: string | null; lastActiveAt: number; workspace?: Workspace };
 
 function local(): Storage | null {
   try { return window.localStorage; } catch { return null; }
@@ -111,6 +119,22 @@ function bindTab(slotId: string): void {
   session()?.setItem(TAB_BINDING_KEY, slotId);
 }
 
+/**
+ * Can a slot be inherited by a tab entering `side`?
+ * Unstamped slots are sessions written before 2026-09-08 (one shared
+ * session world) — treat them as operator logins: a customer-side tab must
+ * NEVER silently adopt one (that is the reported bug class: an owner signed
+ * in on /for-cafes/auth, and a new "Find cafes" tab ran as that owner).
+ */
+function slotFitsSide(slot: SessionSlot, side: Workspace): boolean {
+  if (slot.workspace === side) return true;
+  return slot.workspace == null && side === "operator";
+}
+
+function currentRouteHash(): string {
+  try { return window.location?.hash ?? ""; } catch { return ""; }
+}
+
 let bootstrapped = false;
 
 /** Resolve this tab's slot binding (idempotent, synchronous). */
@@ -118,13 +142,40 @@ function ensureBootstrap(): void {
   if (bootstrapped) return;
   bootstrapped = true;
   bootstrapRegistry();
-  const bound = session()?.getItem(TAB_BINDING_KEY);
+  const bound = session()?.getItem(TAB_BINDING_KEY) ?? null;
   const live = liveSlots();
-  if (bound && live.some((s) => s.id === bound)) return;
-  // A new (or reset) tab inherits the most recently active live login —
-  // the "same user recognized in every tab" behaviour.
-  const mostRecent = [...live].sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
-  bindTab(mostRecent?.id ?? "primary");
+
+  // Which SIDE of the product is this tab entering? Read from the URL hash
+  // (available synchronously at the client's first storage access — the
+  // workspace-pin effect may not have run yet). Neutral routes (the landing
+  // page "/") keep whatever binding exists and otherwise default to customer.
+  const hashSide = workspaceForPath(currentRouteHash());
+  const side: Workspace = hashSide ?? currentWorkspace();
+
+  const boundSlot = bound ? live.find((s) => s.id === bound) : undefined;
+  if (boundSlot) {
+    // Keep an existing binding — but on a definite-side route, RE-VALIDATE
+    // it: a binding to the other side's identity (e.g. a pre-fix customer
+    // tab still bound to the owner's slot) must be released on reload, or
+    // the owner's details keep rendering on the customer side forever.
+    if (hashSide === null || slotFitsSide(boundSlot, side)) return;
+  }
+
+  // Inherit the most recent live login FROM THIS SIDE ONLY. The old
+  // browser-wide rule is what auto-logged a fresh customer tab in as the
+  // owner (reproduced 2026-09-08): customer tabs inherit customer logins,
+  // operator tabs inherit operator logins.
+  const candidates = live.filter((s) => slotFitsSide(s, side));
+  const mostRecent = [...candidates].sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
+  if (mostRecent) {
+    bindTab(mostRecent.id);
+    return;
+  }
+
+  // No live login on this side: start anonymous. Bind a FRESH registry-less
+  // slot id so the storage adapter reads NO session — never the other
+  // side's. A later sign-in on this tab allocates a real slot as usual.
+  bindTab(newSlotId());
 }
 
 /** The session slot this tab is bound to. */
@@ -140,13 +191,17 @@ export function currentSlotUserId(): string | null {
 }
 
 /**
- * The gotrue user id of the MOST RECENTLY ACTIVE LIVE login — what a fresh
- * tab would inherit. Anonymous tabs use this to decide whether a broadcast
+ * The gotrue user id of the MOST RECENTLY ACTIVE LIVE login on a side of
+ * the product. Anonymous tabs use this to decide whether a broadcast
  * sign-in event is "the login this tab is following" (adopt it — a second
- * tab of the same user) or a foreign identity on another tab (ignore it).
+ * tab of the same user on the same side) or a foreign login (ignore it).
+ * SIDE-SCOPED since 2026-09-08: with no live login on this tab's side it
+ * returns null — an anonymous customer tab must adopt NO ONE, never the
+ * browser-wide most recent (that fallback is how an owner's broadcast
+ * session leaked into a fresh customer tab).
  */
-export function mostRecentLiveUserId(): string | null {
-  const live = liveSlots();
+export function mostRecentLiveUserId(side?: Workspace): string | null {
+  const live = liveSlots().filter((s) => side == null || slotFitsSide(s, side));
   const recent = [...live].sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
   return recent?.userId ?? null;
 }
@@ -217,7 +272,7 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
           // existing identity's session: allocate a fresh slot, carry the
           // tab's in-flight code-verifier over, rebind, and persist there.
           const id = newSlotId();
-          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now() });
+          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: currentWorkspace() });
           writeRegistry(registry);
           bindTab(id);
           ls.setItem(physicalKey(id), value);
@@ -232,7 +287,7 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
           // other tabs may still be bound to it and would silently adopt
           // this user's session on reload. Fresh slot instead.
           const id = newSlotId();
-          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now() });
+          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: currentWorkspace() });
           writeRegistry(registry);
           bindTab(id);
           ls.setItem(physicalKey(id), value);
@@ -242,8 +297,11 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
         ls.setItem(physicalKey(slotId), value);
         if (incomingUserId && slot) {
           // Empty (never-signed-in or seeded) slot adopting its first user.
+          // Stamp the side too — unstamped slots inherit as operator-only
+          // (see slotFitsSide); a first-ever customer login must be marked.
           slot.userId = incomingUserId;
           slot.lastActiveAt = Date.now();
+          if (!slot.workspace) slot.workspace = currentWorkspace();
           writeRegistry(registry);
         }
         return;

@@ -45,10 +45,12 @@ export function WorkspaceRouter() {
       return;
     }
     if (ws === "customer" && isOperator) {
-      // An owner/staff session on the customer side is LEGITIMATE for
-      // test-ordering — the owner may absolutely scan their own QR and
-      // order (Auth.tsx only hard-stops owner PHONE logins, which are
-      // rare). No action needed.
+      // An owner crossing INTO the customer side in this same tab (explicit
+      // link / scanned QR) keeps their session until the tab reloads —
+      // legitimate for test-ordering. But the identity never LEAKS across
+      // tabs: slot inheritance is side-aware (sessionSlots.ts), so a NEW
+      // tab (or a reload of this one) on a customer route starts anonymous,
+      // never silently signed in as the owner.
       return;
     }
   }, [loading, rolesLoaded, user, ws, hasRole]);
