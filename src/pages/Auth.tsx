@@ -58,7 +58,15 @@ export default function Auth() {
 
   useEffect(() => { document.title = "Sign in — CafeBoost"; }, []);
 
-  // Auto-redirect already-signed-in customers to the returnTo destination.
+  // Auto-redirect already-signed-in CUSTOMERS to the returnTo destination.
+  // Owners/staff are NOT redirected: /auth is the customer sign-in, and with
+  // per-identity session slots a new tab inherits the most recent live
+  // session — which may be an owner from another tab. Hijacking them to
+  // /dashboard here made it impossible to sign in as a customer without
+  // first signing out (and the sign-in attempt would corrupt the other
+  // tab's session, the exact multi-tab bug this must never regress to).
+  // Owners who land here keep the phone form; if their phone maps to an
+  // owner account, the verify step below stops them explicitly.
   useEffect(() => {
     let cancel = false;
     void supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -66,13 +74,13 @@ export default function Auth() {
       const { data: hasOwner } = await supabase.rpc("has_role", {
         _user_id: session.user.id, _role: "owner",
       });
-      if (cancel) return;
+      if (cancel || hasOwner) return;
       let dest = returnTo;
       try {
         const stashed = sessionStorage.getItem("cafeboost:postAuthReturnTo");
         if (stashed) { dest = stashed; sessionStorage.removeItem("cafeboost:postAuthReturnTo"); }
       } catch { /* ignore */ }
-      navigate(hasOwner ? "/dashboard" : dest, { replace: true });
+      navigate(dest, { replace: true });
     });
     return () => { cancel = true; };
   }, [navigate, returnTo]);

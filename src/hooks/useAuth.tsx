@@ -80,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
   const mounted = useRef(true);
+  const rolesSeq = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -88,23 +89,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // loading spinner forever: race a timeout and always reset the
     // loading/rolesLoaded flags in `finally`.
     const PROFILE_FETCH_TIMEOUT_MS = 10_000;
-    const fetchProfileAndRoles = async (userId: string) => {
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("profile fetch timed out")), PROFILE_FETCH_TIMEOUT_MS),
-      );
-      const query = (async () => {
-        const [{ data: prof }, { data: roleRows }] = await Promise.all([
-          supabase.from("profiles").select(PROFILE_COLS).eq("user_id", userId).maybeSingle(),
-          supabase.from("user_roles").select("role").eq("user_id", userId),
-        ]);
-        return { prof, roleRows };
-      })();
 
-      const { prof, roleRows } = await Promise.race([query, timeout]);
-      if (!mounted.current) return;
+    // Async-clobber guard: several fetches race during sign-in flows (auth
+    // events + explicit refreshes). Only the most recently ISSUED fetch may
+    // write — a stale one resolving late must never overwrite a newer,
+    // more-correct result (e.g. the post-promotion owner refresh being
+    // clobbered back to pre-promotion roles, which bounced fresh owners
+    // to /discover — reproduced + logged 2026-09-08).
+    //
+    // Zero-row retry: the first fetch after a reload can race the client's
+    // session hydration (queries fired from inside onAuthStateChange may go
+    // out with anon headers — the documented supabase-js gotcha). Under the
+    // Own-roles RLS policy that silently returns NO roles. Every auth user
+    // has at least a 'customer' user_roles row (handle_new_user trigger), so
+    // a zero-row read for a signed-in user is never legitimate — force
+    // hydration (getSession) and retry instead of applying it.
+    //
+    // Returns TRUE iff this fetch's write was applied. Callers must only
+    // flip rolesLoaded on true (or on error) — a superseded fetch resolving
+    // early used to set rolesLoaded=true while the winner was still in
+    // flight, so RequireRole saw "loaded, no roles" and bounced the owner
+    // to /discover on every dashboard reload (reproduced + logged).
+    const fetchProfileAndRoles = async (userId: string): Promise<boolean> => {
+      const seq = ++rolesSeq.current;
+      const attempt = async () => {
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("profile fetch timed out")), PROFILE_FETCH_TIMEOUT_MS),
+        );
+        const query = (async () => {
+          const [{ data: prof }, { data: roleRows }] = await Promise.all([
+            supabase.from("profiles").select(PROFILE_COLS).eq("user_id", userId).maybeSingle(),
+            supabase.from("user_roles").select("role").eq("user_id", userId),
+          ]);
+          return { prof, roleRows };
+        })();
+        return Promise.race([query, timeout]);
+      };
+
+      let { prof, roleRows } = await attempt();
+      const empty = !prof && (roleRows ?? []).length === 0;
+      if (empty) {
+        for (let i = 0; i < 2; i++) {
+          await supabase.auth.getSession(); // force full session hydration
+          await new Promise((r) => setTimeout(r, 150));
+          if (!mounted.current || seq !== rolesSeq.current) return false;
+          ({ prof, roleRows } = await attempt());
+          if (prof || (roleRows ?? []).length > 0) break;
+        }
+      }
+      if (!mounted.current || seq !== rolesSeq.current) return false;
       setProfile((prof as Profile | null) ?? null);
-      const nextRoles = (roleRows ?? []).map((r) => r.role).filter(isAppRole);
-      setRoles(nextRoles);
+      setRoles((roleRows ?? []).map((r) => r.role).filter(isAppRole));
+      return true;
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
@@ -150,10 +186,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(s.user);
         setRolesLoaded(false);
         fetchProfileAndRoles(s.user.id)
+          .then((applied) => {
+            // Only the fetch that actually WROTE its result may declare roles
+            // loaded — a superseded fetch resolving early set rolesLoaded=true
+            // while the winner was in flight (the reload bounce bug).
+            if (mounted.current && applied) {
+              setRolesLoaded(true);
+              setLoading(false);
+            }
+          })
           .catch((error) => {
             logger.error("useAuth", "Failed to load profile and roles", error);
-          })
-          .finally(() => {
             if (mounted.current) {
               setRolesLoaded(true);
               setLoading(false);
@@ -168,11 +211,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
       try {
         if (s?.user) {
-          await fetchProfileAndRoles(s.user.id);
+          // Same applied-based rule as the event caller above: a superseded
+          // fetch must not flip rolesLoaded while the winner is still in
+          // flight — that was the dashboard-reload bounce. The fetch that
+          // actually writes owns the flag.
+          const applied = await fetchProfileAndRoles(s.user.id);
+          if (mounted.current && applied) {
+            setRolesLoaded(true);
+            setLoading(false);
+          }
+        } else {
+          // Anonymous tab — nothing to fetch, resolve immediately.
+          setRolesLoaded(true);
+          setLoading(false);
         }
       } catch (error) {
         logger.error("useAuth", "Failed to load profile and roles", error);
-      } finally {
         if (mounted.current) {
           setRolesLoaded(true);
           setLoading(false);
@@ -187,18 +241,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshProfile = async () => {
-    const currentUser = user ?? (await supabase.auth.getSession()).data.session?.user ?? null;
+    // ALWAYS read the live session — never the `user` closure. A fresh tab
+    // inherits the most recent live identity (session slots), so the closure
+    // captured at render time can be a DIFFERENT user than the one who just
+    // signed in. Querying the old user's roles while authenticated as the
+    // new one returns zero rows under RLS (Own roles policy), which
+    // clobbered the context to roles:[] and bounced brand-new owners to
+    // /discover (reproduced 2026-09-08).
+    const currentUser = (await supabase.auth.getSession()).data.session?.user ?? null;
     if (!currentUser) return;
+    const seq = ++rolesSeq.current;
     try {
-      const [{ data: prof }, { data: roleRows }] = await Promise.all([
-        supabase.from("profiles").select(PROFILE_COLS).eq("user_id", currentUser.id).maybeSingle(),
-        supabase.from("user_roles").select("role").eq("user_id", currentUser.id),
-      ]);
+      const attempt = async () =>
+        Promise.all([
+          supabase.from("profiles").select(PROFILE_COLS).eq("user_id", currentUser.id).maybeSingle(),
+          supabase.from("user_roles").select("role").eq("user_id", currentUser.id),
+        ]) as Promise<[{ data: unknown }, { data: { role: string }[] | null }]>;
+      let [{ data: prof }, { data: roleRows }] = await attempt();
+      // Zero-row read for a signed-in user = the request went out with anon
+      // headers (session hydration race) — retry, never apply it (see the
+      // fetchProfileAndRoles note for the full story).
+      if (!prof && (roleRows ?? []).length === 0) {
+        for (let i = 0; i < 2; i++) {
+          await new Promise((r) => setTimeout(r, 150));
+          if (!mounted.current || seq !== rolesSeq.current) return;
+          [{ data: prof }, { data: roleRows }] = await attempt();
+          if (prof || (roleRows ?? []).length > 0) break;
+        }
+      }
+      if (!mounted.current || seq !== rolesSeq.current) return;
       setUser(currentUser);
       setProfile((prof as Profile | null) ?? null);
       setRoles((roleRows ?? []).map((r) => r.role).filter(isAppRole));
+      // When this refresh supersedes an event-driven fetch (e.g. OwnerAuth
+      // signup: SIGNED_IN fires, then refreshProfile right after the
+      // become_cafe_owner grant), the superseded caller's `.then` saw
+      // applied=false and flipped nothing — this write OWNS the flags now.
+      setRolesLoaded(true);
+      setLoading(false);
     } catch (error) {
       logger.error("useAuth", "Failed to refresh profile", error);
+      // Only error-out of the flag wait when no newer fetch owns it; a stale
+      // failure flipping the flags early would bounce RequireRole mid-load.
+      if (mounted.current && seq === rolesSeq.current) {
+        setRolesLoaded(true);
+        setLoading(false);
+      }
     }
   };
 
