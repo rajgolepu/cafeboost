@@ -546,10 +546,11 @@ describe('Full product audit (integration)', () => {
       expect(o.rows[0].n).toBe(0);
       const b = await c.query('select count(*)::int as n from public.bookings where cafe_id = $1', [cafeId]);
       expect(b.rows[0].n).toBe(0);
-      // tables are deliberately public-read (booking availability needs it);
-      // the isolation guarantee is that they cannot be MODIFIED.
+      // v2: tables are NO LONGER public-read (v1's USING true policy dropped).
+      // Booking availability flows through get_available_tables_for_booking,
+      // so raw floor state isn't exposed — a foreign owner sees NOTHING.
       const t = await c.query('select count(*)::int as n from public.tables where cafe_id = $1', [cafeId]);
-      expect(t.rows[0].n).toBe(4);
+      expect(t.rows[0].n).toBe(0);
       const u = await c.query('update public.menu_items set name = $$hacked$$ where id = $1', [latteId]);
       expect(u.rowCount).toBe(0);
     });

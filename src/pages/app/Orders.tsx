@@ -35,9 +35,6 @@ type Order = OrderRow & {
   refund_workflow_status?: 'none' | 'requested' | 'refunded' | 'rejected';
   refund_rejection_reason?: string | null;
   priority?: 'low' | 'normal' | 'high' | 'vip';
-  split_parent_id?: string | null;
-  split_sequence?: number | null;
-  split_total_count?: number | null;
 };
 type OrderItem = { id: string; order_id: string; name: string; price: number; quantity: number; menu_item_id: string | null };
 
@@ -326,16 +323,8 @@ export default function CustomerOrders() {
                         {getPriorityBadge(o.priority).label}
                       </span>
                     )}
-                    {o.split_parent_id && (
-                      <span className="text-xs bg-success/15 text-success px-2 py-1 rounded-full font-medium flex items-center gap-1">
-                        Split
-                      </span>
-                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString()}</p>
-                  {o.split_total_count && o.split_total_count > 1 && (
-                    <p className="text-xs text-green-600 mt-1">Part {o.split_sequence} of {o.split_total_count}</p>
-                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-bold text-accent">{fmtMoney(o.total_amount, o.cafe?.currency)}</p>

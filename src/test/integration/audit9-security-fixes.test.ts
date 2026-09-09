@@ -176,40 +176,41 @@ describe('2026-09 audit security fixes (integration)', () => {
   });
 
   // ─── B. Timer tenancy ────────────────────────────────────────────────
-  it('B1: foreign signed-in user cannot start/pause/resume another cafe order timer', async (ctx) => {
-    if (!reachable) return ctx.skip('no local Supabase DB');
-    const order = await pool.query(
-      `insert into public.orders (cafe_id, customer_name, source, status, payment_status, payment_method,
-        total_amount, subtotal, tax_amount)
-       values ($1, 'Audit9 Timer', 'app', 'accepted', 'paid', 'upi', 50.00, 45.00, 5.00) returning id`,
-      [cafeId],
-    );
-    const id = order.rows[0].id;
-    try {
-      for (const fn of ['select public.start_order_timer($1, 5)', 'select public.pause_order_timer($1)', 'select public.resume_order_timer($1)']) {
-        const msg = await rpcAsUser(fn, [id], foreignUserId);
-        expect(msg, `${fn} must be tenancy-guarded`).toMatch(/Not authorised/i);
-      }
-      // The cafe OWNER still can.
-      await asUser(ownerId, async (c) => {
-        await c.query('select public.start_order_timer($1, 5)', [id]);
-      });
-      const timer = await pool.query(
-        'select timer_started_at is not null as started from public.orders where id = $1', [id],
-      );
-      expect(timer.rows[0].started).toBe(true);
-    } finally {
-      await pool.query('delete from public.orders where id = $1', [id]);
-    }
-  });
-
-  it('B2: the stale one-arg get_order_timer_status is dropped', async (ctx) => {
+  // v2: the entire order-timer RPC surface (start/pause/resume_order_timer,
+  // get_order_timer_status, set_order_eta, the timer columns) was DROPPED —
+  // verified zero frontend callers before removal. Dropped beats guarded:
+  // there is nothing left to probe or to forget a guard on. The regression
+  // tests below pin the absence.
+  it('B1: the v1 order-timer RPC surface is fully absent (dropped in v2)', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB');
     const res = await pool.query(
-      `select count(*)::int as n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
-       where ns.nspname = 'public' and p.proname = 'get_order_timer_status'`,
+      `select coalesce(string_agg(p.proname, ',' order by p.proname), '') as fns
+       from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+       where ns.nspname = 'public' and p.proname in (
+         'start_order_timer','pause_order_timer','resume_order_timer',
+         'get_order_timer_status','set_order_eta')`,
     );
-    expect(res.rows[0].n).toBe(1); // only the fixed two-arg version remains
+    expect(res.rows[0].fns).toBe('');
+    // ...and no timer columns linger on orders.
+    const cols = await pool.query(
+      `select coalesce(string_agg(column_name, ',' order by column_name), '') as cols
+       from information_schema.columns
+       where table_schema = 'public' and table_name = 'orders'
+         and column_name like '%timer%'`,
+    );
+    expect(cols.rows[0].cols).toBe('');
+  });
+
+  it('B2: orders carries no timer state columns (dropped in v2)', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB');
+    const res = await pool.query(
+      `select column_name from information_schema.columns
+       where table_schema = 'public' and table_name = 'orders'`,
+    );
+    const names = res.rows.map((r) => r.column_name as string);
+    for (const gone of ['timer_started_at', 'timer_paused_at', 'timer_accumulated_seconds', 'eta_minutes']) {
+      expect(names, `orders.${gone} must not exist in v2`).not.toContain(gone);
+    }
   });
 
   // ─── C. KDS token lifetime ───────────────────────────────────────────

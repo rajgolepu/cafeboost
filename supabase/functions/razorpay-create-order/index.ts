@@ -1,15 +1,17 @@
 // Creates a Razorpay order for a given cafe order. Returns the Razorpay
 // order id + key id for the client to launch checkout.
+//
+// v2: keys resolve PER-CAFE (owner-configured account first, platform
+// keys as fallback) — the returned key_id is whichever account will
+// actually settle the payment, so checkout always launches against the
+// right merchant.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isUuid } from "../_shared/http.ts";
+import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   try {
-    const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
-    const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
-    if (!KEY_ID || !KEY_SECRET) throw new Error("Razorpay keys not configured");
-
     const authHeader = req.headers.get("Authorization") ?? "";
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -39,17 +41,20 @@ Deno.serve(async (req) => {
       return json({ error: "Order already paid" }, 409, req.headers.get("origin"));
     }
 
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const keys = await keysForCafe(admin, order.cafe_id);
+    if (!keys) throw new Error("Razorpay keys not configured");
+
     // If we already have a razorpay order id, reuse it (strip internal fields from response)
     if (order.razorpay_order_id) {
       const { customer_user_id: _, ...safeOrder } = order;
-      return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order: safeOrder }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ key_id: keys.keyId, razorpay_order_id: order.razorpay_order_id, amount: Math.round(Number(order.total_amount) * 100), order: safeOrder }), { headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" } });
     }
 
     const amountPaise = Math.round(Number(order.total_amount) * 100);
-    const auth = btoa(`${KEY_ID}:${KEY_SECRET}`);
     const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
       method: "POST",
-      headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+      headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
       body: JSON.stringify({
         amount: amountPaise,
         currency: "INR",
@@ -61,7 +66,6 @@ Deno.serve(async (req) => {
     if (!rzpRes.ok) throw new Error(rzpJson?.error?.description || "Razorpay error");
 
     // Save razorpay_order_id back via service role (RLS would block update on most fields)
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     await admin.from("orders").update({ razorpay_order_id: rzpJson.id }).eq("id", order.id);
     await admin.from("payment_attempts").insert({
       order_id: order.id, cafe_id: order.cafe_id, event: "order.created",
@@ -69,7 +73,7 @@ Deno.serve(async (req) => {
     });
 
     const { customer_user_id: _, ...safeOrder } = order;
-    return new Response(JSON.stringify({ key_id: KEY_ID, razorpay_order_id: rzpJson.id, amount: amountPaise, order: safeOrder }), {
+    return new Response(JSON.stringify({ key_id: keys.keyId, razorpay_order_id: rzpJson.id, amount: amountPaise, order: safeOrder }), {
       headers: { ...corsHeaders(req.headers.get("origin")), "Content-Type": "application/json" },
     });
   } catch (e) {

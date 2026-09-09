@@ -59,12 +59,12 @@ src/
   integrations/supabase/  # supabase client + generated types.ts
   test/             # mocks, function tests, e2e specs
 supabase/
-  migrations/       # 73 SQL migrations (source of truth for schema)
-  migrations_archive/  # archived/old migrations — do NOT edit
-  functions/        # 8 Deno edge functions (see below)
+  migrations/       # 13 v2 migrations (2026-09-10) — the ENTIRE schema
+  migrations_v1_archive/  # v1's 90 migrations — frozen, do NOT edit
+  functions/        # 10 Deno edge functions (see below)
   config.toml       # Supabase local config (note project_id points at a
                     # reference prod project — harmless for local dev)
-docs/               # ARCHITECTURE.md, ONBOARDING.md, ROADMAP.md, SANDBOX.md, schema/
+docs/               # ARCHITECTURE.md, ONBOARDING.md, BACKEND_V2.md, schema/
 ```
 
 ## Common Commands
@@ -114,14 +114,21 @@ npm run supabase:studio        # open local Studio
 Located in `supabase/functions/`. All Razorpay flows are server-side here so the
 secret key never touches the browser:
 
-- `razorpay-create-order` — create a payment order
-- `razorpay-create-subscription` — subscription signup
-- `razorpay-verify` — verify payment signature
-- `razorpay-refund` — refund
-- `razorpay-webhook` — payment webhook handler
+- `razorpay-create-order` — create a payment order (**per-cafe keys** via
+  `_shared/razorpayKeys.ts`: cafe's own account first, platform fallback)
+- `razorpay-create-subscription` — subscription signup (platform keys —
+  SaaS is always platform-billed)
+- `razorpay-verify` — verify payment signature (same resolved account that
+  created the order verifies + re-fetches it)
+- `razorpay-refund` — refund (issued by the account that took the payment)
+- `razorpay-webhook` — payment webhook (HMAC vs the cafe's webhook secret
+  when configured, else platform's)
 - `razorpay-subscription-webhook` — subscription lifecycle webhook
+  (insert-first idempotency via `billing_events` UNIQUE
+  (razorpay_payment_id, event_type), compensation delete on failure)
 - `send-email` — transactional email
-- `send-push` — push notifications (VAPID)
+- `send-push` — push notifications (VAPID; `PUSH_INTERNAL_SECRET` does NOT
+  default to the service-role key — unset = X-Push-Secret path disabled)
 - `otp-send` — issue a phone-OTP login code (rate-limited service-role RPC:
   5 sends/60s per phone, 30/hour per device fingerprint; swappable SMS
   adapter: console / android-sms-gateway; see `supabase/functions/_shared/sms.ts`)
@@ -133,6 +140,10 @@ secret key never touches the browser:
   be used in `verifyOtp`, or gotrue 403s with "Email link is invalid or has
   expired". Also returns `needs_details` for first-time users (details step:
   name required, email/DOB optional).
+
+`_shared/` also has `tenancy.ts` (caller auth + ownership/staff checks —
+the single source; do not hand-roll copies in functions) and
+`razorpayKeys.ts` (the per-cafe key resolver).
 
 > Customer auth (`/auth`) is **phone-OTP only** since 2026-09-05 — email
 > signup/login/magic links were removed for customers. Owners and staff
@@ -157,17 +168,36 @@ secret key never touches the browser:
 
 ## Conventions & Gotchas
 
-- **Multi-tenancy is DB-enforced.** Row Level Security policies in migrations
-  gate every table by `cafe_id`. Don't bypass RLS in client code.
-- **Subscription gating** lives in SQL, not just UI — check the relevant
-  migration before assuming a feature is free/paid.
+- **Backend v2 (2026-09-09, branch `backend-v2`):** the entire database
+  layer was rewritten from scratch — 13 migrations in
+  `supabase/migrations/` (20260910000001–13) replace v1's 90 (archived in
+  `migrations_v1_archive/`). Read `docs/BACKEND_V2.md` for the full
+  decision log. The canonical authorization model is exactly three
+  sources: `cafes.owner_user_id` (owner), `cafe_staff status='active'`
+  (staff), `user_roles` (platform). `profiles.role` is a trigger-maintained
+  display cache — NEVER read it for authorization. `profiles.id` is
+  GENERATED from `user_id`. `customer_favorites.customer_id` is renamed
+  `customer_user_id` (RPC arg stays `p_customer_id`).
+- **Per-cafe payments:** `cafe_payment_accounts` holds each cafe's own
+  Razorpay keys (RPC-only access, secrets never returned; owner UI in
+  Settings → Payments). Edge functions resolve cafe keys → platform
+  fallback. SaaS subscriptions always bill platform keys.
+- **Multi-tenancy is DB-enforced.** RLS policies use the shared
+  predicates (`is_cafe_owner` / `is_active_cafe_staff` / `has_cafe_staff_role`)
+  — do not hand-roll inline-EXISTS variants. Money tables (`orders`,
+  `order_items`, `payment_attempts`) are SELECT-only for humans; all
+  mutations go through guarded RPCs.
+- **Subscription gating** lives in SQL (`can_accept_orders` +
+  `can_accept_bookings` triggers), not just UI.
 - **types.ts is generated**, not hand-written. After schema changes run
   `supabase:generate-types` and never edit it by hand.
 - **Tailwind + Radix** is the styling baseline; new primitives go in
   `components/ui`, composite/reusable pieces in `components/design-system`.
 - **Animations:** prefer Framer Motion for component transitions, GSAP for
   complex timeline/timeline-driven sequences (see `design-system/MotionContainer`).
-- **Do not edit `supabase/migrations_archive/`** — it is frozen history.
+- **Do not edit `supabase/migrations_v1_archive/`** — it is frozen history.
+  (v1's active migrations now live there; the active set is the 13 v2
+  files in `supabase/migrations/`.)
 - **`config.toml` project_id** references a production project ID; it's a
   harmless default for local dev but don't treat it as your deploy target.
 - **NEVER ship a REVOKE-only function (P0, 2026-09-05).** The bundled
@@ -211,12 +241,16 @@ secret key never touches the browser:
 
 ## Current Branch State
 
-- Active branch: **`develop`** — production-readiness line ahead of `main`
-  (audit fixes, security hardening, CI/pipeline safety; see
-  `docs/FULL_PRODUCT_AUDIT_2026-09.md` + its Appendix A fix log).
+- Active branch: **`backend-v2`** — the database was rebuilt from scratch in
+  13 fresh migrations (`supabase/migrations/2026091000000[1-9]*`,
+  `2026091000001[0-3]*`); v1's 90 migrations are frozen in
+  `supabase/migrations_v1_archive/`. Local-only — NOT pushed; the decision log
+  (canonical tenancy model, every drop/rename/fix, per-cafe payments, cutover
+  options) is `docs/BACKEND_V2.md`.
 - Local dev DB can be reseeded with `supabase/seed.sql` (demo owner
-  `demo@cafeboost.test` / `demo1234`, Brew & Bite cafe with menu) via
-  `npm run supabase:reset`.
+  `demo@cafeboost.test` / `demo1234`, super-admin `admin@cafeboost.test` /
+  `admin1234`, Brew & Bite cafe with menu) via `npm run supabase:reset`;
+  demo analytics via `scripts/seed-demo-analytics.sql`.
 - **plpgsql gotcha:** in SECURITY DEFINER RPCs, `RAISE` rolls back everything
   the function did — including audit/attempt-log INSERTs. Log-then-fail flows
   must return in-band `{"error": ...}` instead of RAISE (see

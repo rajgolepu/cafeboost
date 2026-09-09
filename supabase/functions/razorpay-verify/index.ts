@@ -12,8 +12,14 @@
 //     `order_id` must match, its status must be `captured`, and the API's
 //     amount (not the client's, not the DB row's) is what we pass to the
 //     `record_payment_capture` RPC for validation against the order total.
+//
+// v2: keys resolve PER-CAFE (owner-configured account first, platform
+// fallback). The signature and the payment re-fetch both use the SAME
+// resolved account that created the Razorpay order — a mixed-account
+// verification would always fail.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isNonEmptyString, isUuid } from "../_shared/http.ts";
+import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -43,12 +49,10 @@ interface RazorpayPayment {
 
 async function fetchRazorpayPayment(
   paymentId: string,
-  keyId: string,
-  keySecret: string,
+  authHeader: string,
 ): Promise<RazorpayPayment> {
-  const auth = btoa(`${keyId}:${keySecret}`);
   const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
-    headers: { Authorization: `Basic ${auth}` },
+    headers: { Authorization: authHeader },
   });
   if (!res.ok) {
     throw new Error(`payment fetch failed (${res.status})`);
@@ -59,10 +63,6 @@ async function fetchRazorpayPayment(
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   try {
-    const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
-    const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
-    if (!KEY_ID || !KEY_SECRET) throw new Error("Razorpay keys not configured");
-
     // Authenticate the caller
     const authHeader = req.headers.get("Authorization") ?? "";
     const supabase = createClient(
@@ -81,13 +81,6 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid parameters" }, 400, req.headers.get("origin"));
     }
 
-    // Verify checkout signature
-    const signedBody = razorpay_order_id + "|" + razorpay_payment_id;
-    const expected = await hmacSha256Hex(KEY_SECRET, signedBody);
-    if (!timingSafeEqual(razorpay_signature, expected)) {
-      return json({ error: "Invalid signature" }, 401, req.headers.get("origin"));
-    }
-
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     // Fetch order; verify ownership AND that this Razorpay order belongs to it
@@ -104,10 +97,23 @@ Deno.serve(async (req) => {
       return json({ error: "Payment does not belong to this order" }, 400, req.headers.get("origin"));
     }
 
+    // Resolve the keys that own this order's payment — the cafe's account
+    // when configured, else platform. Same account must verify the
+    // signature AND re-fetch the payment.
+    const keys = await keysForCafe(admin, order.cafe_id);
+    if (!keys) throw new Error("Razorpay keys not configured");
+
+    // Verify checkout signature
+    const signedBody = razorpay_order_id + "|" + razorpay_payment_id;
+    const expected = await hmacSha256Hex(keys.keySecret, signedBody);
+    if (!timingSafeEqual(razorpay_signature, expected)) {
+      return json({ error: "Invalid signature" }, 401, req.headers.get("origin"));
+    }
+
     // Re-fetch the payment from Razorpay: prove it exists, was captured,
     // and belongs to this exact Razorpay order. Use the API amount (never
     // client input, never the DB row) for the amount-mismatch check in the RPC.
-    const payment = await fetchRazorpayPayment(razorpay_payment_id, KEY_ID, KEY_SECRET);
+    const payment = await fetchRazorpayPayment(razorpay_payment_id, rzpAuthHeader(keys));
     if (payment.order_id !== razorpay_order_id) {
       return json({ error: "Payment does not belong to this order" }, 400, req.headers.get("origin"));
     }

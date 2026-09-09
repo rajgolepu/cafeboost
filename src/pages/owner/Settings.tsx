@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Copy, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, Bell } from "lucide-react";
+import { Copy, CreditCard, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, Bell } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
@@ -125,6 +125,67 @@ export default function OwnerSettings() {
   const revokeDevice = async (id: string) => {
     setRevokeId(id);
   };
+
+  // ── Payments (per-cafe Razorpay account) ───────────────────────────────
+  // Food money settles directly in the cafe's own Razorpay account when
+  // configured; without it, the platform account is the fallback. Secrets
+  // are write-only: get_cafe_payment_account returns just the public key id
+  // and configured state — never the secret or webhook secret.
+  interface PaymentAccount {
+    configured: boolean;
+    key_id?: string;
+    has_webhook_secret?: boolean;
+    configured_at?: string;
+  }
+  const [payAcct, setPayAcct] = useState<PaymentAccount | null>(null);
+  const [payLoading, setPayLoading] = useState(true);
+  const [rzpKeyId, setRzpKeyId] = useState("");
+  const [rzpKeySecret, setRzpKeySecret] = useState("");
+  const [rzpWebhookSecret, setRzpWebhookSecret] = useState("");
+  const [paySaving, setPaySaving] = useState(false);
+  const [payClearing, setPayClearing] = useState(false);
+
+  useEffect(() => {
+    let cancel = false;
+    setPayLoading(true);
+    void supabase.rpc("get_cafe_payment_account").then(({ data, error }) => {
+      if (cancel) return;
+      setPayLoading(false);
+      if (error) { toast.error(error.message); return; }
+      setPayAcct((data ?? { configured: false }) as PaymentAccount);
+    });
+    return () => { cancel = true; };
+  }, [paySaving, payClearing]);
+
+  const savePaymentAccount = async () => {
+    if (!rzpKeyId.trim() || !rzpKeySecret.trim()) {
+      toast.error("Key id and key secret are both required");
+      return;
+    }
+    setPaySaving(true);
+    const { data, error } = await supabase.rpc("set_cafe_payment_account", {
+      _razorpay_key_id: rzpKeyId.trim(),
+      _razorpay_key_secret: rzpKeySecret.trim(),
+      _razorpay_webhook_secret: rzpWebhookSecret.trim() || null,
+    });
+    setPaySaving(false);
+    if (error) { toast.error(error.message); return; }
+    const r = data as { error?: string; configured?: boolean };
+    if (r?.error) { toast.error(r.error); return; }
+    setRzpKeyId(""); setRzpKeySecret(""); setRzpWebhookSecret("");
+    toast.success("Payment account saved — payments now settle to your Razorpay account");
+  };
+
+  const clearPaymentAccount = async () => {
+    setPayClearing(true);
+    const { error } = await supabase.rpc("set_cafe_payment_account", {
+      _razorpay_key_id: null, _razorpay_key_secret: null, _razorpay_webhook_secret: null,
+    });
+    setPayClearing(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Payment account removed — payments now use the platform account");
+  };
+
   const handleRevokeConfirm = async () => {
     if (!revokeId) return;
     const { error } = await supabase.from("kds_devices").delete().eq("id", revokeId);
@@ -172,6 +233,7 @@ export default function OwnerSettings() {
         <TabsTrigger value="general"><Store className="w-4 h-4 mr-1.5" /> General</TabsTrigger>
         <TabsTrigger value="features"><Settings2 className="w-4 h-4 mr-1.5" /> Features</TabsTrigger>
         <TabsTrigger value="kds"><Wifi className="w-4 h-4 mr-1.5" /> KDS</TabsTrigger>
+        <TabsTrigger value="payments"><CreditCard className="w-4 h-4 mr-1.5" /> Payments</TabsTrigger>
         <TabsTrigger value="notifications"><Bell className="w-4 h-4 mr-1.5" /> Notifications</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -330,6 +392,70 @@ export default function OwnerSettings() {
             </div>
           </>
         )}
+      </Card>
+      </TabsContent>
+      <TabsContent value="payments">
+      <Card className="p-6 space-y-5">
+        <div>
+          <h2 className="text-xl font-bold flex items-center gap-2"><CreditCard className="w-5 h-5" /> Payment account</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Connect your own Razorpay account and online payments for your cafe settle directly to you.
+            Without one, payments run through CafeBoost's account as a fallback.
+            Your CafeBoost subscription is always billed by CafeBoost.
+          </p>
+        </div>
+
+        {payLoading ? (
+          <div className="grid place-items-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div>
+        ) : payAcct?.configured ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-border p-4 space-y-2">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">Currently connected</p>
+              <p className="font-mono text-sm break-all">{payAcct.key_id ?? "—"}</p>
+              <p className="text-[11px] text-muted-foreground">
+                Webhook secret: {payAcct.has_webhook_secret ? "set" : "not set"}
+                {payAcct.configured_at ? ` · connected ${new Date(payAcct.configured_at).toLocaleDateString()}` : ""}
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Enter new values below to replace the keys. Secrets are write-only — they can never be read back.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-sm">
+            <p className="font-semibold">No cafe account connected</p>
+            <p className="text-muted-foreground">Online payments currently use the platform's Razorpay account.</p>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="rzp_key_id">Razorpay Key ID</Label>
+            <Input id="rzp_key_id" placeholder="rzp_live_xxxxxxxx" value={rzpKeyId} onChange={(e) => setRzpKeyId(e.target.value.trim())} autoComplete="off" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rzp_key_secret">Key Secret</Label>
+            <Input id="rzp_key_secret" type="password" placeholder={payAcct?.configured ? "Enter to replace" : "rzp_live_secret"} value={rzpKeySecret} onChange={(e) => setRzpKeySecret(e.target.value)} autoComplete="new-password" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rzp_wh_secret">Webhook Secret <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Input id="rzp_wh_secret" type="password" placeholder="For your own webhook endpoint" value={rzpWebhookSecret} onChange={(e) => setRzpWebhookSecret(e.target.value)} autoComplete="new-password" />
+            <p className="text-xs text-muted-foreground">
+              Razorpay Dashboard → Settings → Webhooks. Point it at the CafeBoost payment webhook and paste the signing secret here.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Button variant="hero" onClick={savePaymentAccount} disabled={paySaving || (!rzpKeyId && !rzpKeySecret)}>
+            {paySaving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : payAcct?.configured ? "Replace keys" : "Connect account"}
+          </Button>
+          {payAcct?.configured && (
+            <Button variant="ghost" onClick={clearPaymentAccount} disabled={payClearing}>
+              {payClearing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Disconnect"}
+            </Button>
+          )}
+        </div>
       </Card>
       </TabsContent>
       <TabsContent value="notifications">

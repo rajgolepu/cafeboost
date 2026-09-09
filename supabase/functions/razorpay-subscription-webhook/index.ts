@@ -13,6 +13,21 @@
 //
 //   Validates HMAC SHA-256 signature with constant-time comparison.
 //
+// Idempotency (v2, closes P1.2):
+//   INSERT-FIRST CLAIM. The billing_events row is inserted with ON CONFLICT
+//   (razorpay_payment_id, event_type) DO NOTHING RETURNING id:
+//     - Row returned  = first delivery of this payment event → run the
+//       state machine. If the state machine then fails, the claim row is
+//       DELETED (compensation) so Razorpay's retry processes fully — a
+//       plain log-first without compensation would permanently swallow the
+//       transition on a mid-flow DB error.
+//     - No row        = Razorpay retry of an event we already processed →
+//       return ok without touching cafe_subscriptions.
+//   Events with no payment id (activated/halted/cancelled/completed) never
+//   conflict (NULLs are distinct in the unique index) → they always
+//   process. That's correct: lifecycle transitions are naturally
+//   idempotent and must never be skipped on retry.
+//
 // Razorpay docs:
 //   https://razorpay.com/docs/api/payments/webhooks/
 //   https://razorpay.com/docs/payments/subscriptions/webhook-events/
@@ -92,102 +107,122 @@ Deno.serve(async (req) => {
       if (data) { cafeSubId = data.id; cafeId = data.cafe_id; }
     }
 
-    switch (evt.event) {
-      case "subscription.activated": {
-        if (cafeSubId) {
-          // Recover the chosen plan id from the Razorpay subscription's notes.
-          // We stash it there in razorpay-create-subscription so the activation
-          // can restore it to our DB without re-querying Razorpay.
-          const internalPlanId = sub?.notes?.internal_plan_id ?? null;
-          // Price lock (2026-09 audit P2.4): prefer the price the owner agreed
-          // to at checkout time, stashed in notes at subscription creation.
-          // Only fall back to the CURRENT plan price for legacy subscriptions
-          // created before the notes field existed.
-          const agreedPriceRaw = sub?.notes?.agreed_price_monthly_inr;
-          let lockedPriceInr: number | null = null;
-          if (agreedPriceRaw !== undefined && agreedPriceRaw !== null && !Number.isNaN(Number(agreedPriceRaw))) {
-            lockedPriceInr = Number(agreedPriceRaw);
-          } else if (internalPlanId) {
-            const { data: pl } = await admin
-              .from("subscription_plans")
-              .select("price_monthly_inr")
-              .eq("id", internalPlanId)
-              .maybeSingle();
-            lockedPriceInr = pl?.price_monthly_inr ?? null;
+    // ── Insert-first claim (idempotency gate) ──────────────────────────
+    // ignoreDuplicates + select(): [row] when we claimed the event,
+    // [] when a (payment_id, event_type) row already exists (Razorpay
+    // retry). Non-payment events carry NULL payment_id and never conflict.
+    const { data: claimed, error: claimError } = await admin
+      .from("billing_events")
+      .upsert({
+        cafe_id: cafeId,
+        subscription_id: cafeSubId,
+        event_type: evt.event,
+        amount_inr: payment?.amount ? Math.round(payment.amount / 100) : null,
+        razorpay_payment_id: payment?.id ?? null,
+        razorpay_subscription_id: subId ?? null,
+        raw: evt,
+      }, { onConflict: "razorpay_payment_id,event_type", ignoreDuplicates: true })
+      .select("id");
+
+    if (claimError) throw claimError;
+    const isFirstDelivery = Array.isArray(claimed) && claimed.length > 0;
+
+    if (isFirstDelivery) {
+      try {
+        switch (evt.event) {
+          case "subscription.activated": {
+            if (cafeSubId) {
+              // Recover the chosen plan id from the Razorpay subscription's notes.
+              // We stash it there in razorpay-create-subscription so the activation
+              // can restore it to our DB without re-querying Razorpay.
+              const internalPlanId = sub?.notes?.internal_plan_id ?? null;
+              // Price lock (2026-09 audit P2.4): prefer the price the owner agreed
+              // to at checkout time, stashed in notes at subscription creation.
+              // Only fall back to the CURRENT plan price for legacy subscriptions
+              // created before the notes field existed.
+              const agreedPriceRaw = sub?.notes?.agreed_price_monthly_inr;
+              let lockedPriceInr: number | null = null;
+              if (agreedPriceRaw !== undefined && agreedPriceRaw !== null && !Number.isNaN(Number(agreedPriceRaw))) {
+                lockedPriceInr = Number(agreedPriceRaw);
+              } else if (internalPlanId) {
+                const { data: pl } = await admin
+                  .from("subscription_plans")
+                  .select("price_monthly_inr")
+                  .eq("id", internalPlanId)
+                  .maybeSingle();
+                lockedPriceInr = pl?.price_monthly_inr ?? null;
+              }
+
+              await admin
+                .from("cafe_subscriptions")
+                .update({
+                  status: "active",
+                  plan_id: internalPlanId,
+                  subscribed_price_monthly_inr: lockedPriceInr,
+                  current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
+                  current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
+                  past_due_since: null,
+                  cancelled_at: null,
+                  razorpay_customer_id: sub?.customer_id ?? null,
+                })
+                .eq("id", cafeSubId);
+            }
+            break;
           }
 
-          await admin
-            .from("cafe_subscriptions")
-            .update({
-              status: "active",
-              plan_id: internalPlanId,
-              subscribed_price_monthly_inr: lockedPriceInr,
-              current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
-              current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
-              past_due_since: null,
-              cancelled_at: null,
-              razorpay_customer_id: sub?.customer_id ?? null,
-            })
-            .eq("id", cafeSubId);
-        }
-        break;
-      }
+          case "subscription.charged": {
+            if (cafeSubId) {
+              // Don't override 'paused' — a super-admin pause is intentional and
+              // should not be undone by an auto-renewal charge.
+              await admin
+                .from("cafe_subscriptions")
+                .update({
+                  status: "active",
+                  past_due_since: null,
+                  current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
+                  current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
+                })
+                .eq("id", cafeSubId)
+                .neq("status", "paused");
+            }
+            break;
+          }
 
-      case "subscription.charged": {
-        if (cafeSubId) {
-          // Don't override 'paused' — a super-admin pause is intentional and
-          // should not be undone by an auto-renewal charge.
-          await admin
-            .from("cafe_subscriptions")
-            .update({
-              status: "active",
-              past_due_since: null,
-              current_period_start: sub?.current_start ? new Date(sub.current_start * 1000).toISOString() : null,
-              current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
-            })
-            .eq("id", cafeSubId)
-            .neq("status", "paused");
-        }
-        break;
-      }
+          case "subscription.halted": {
+            if (cafeSubId) {
+              await admin
+                .from("cafe_subscriptions")
+                .update({ status: "past_due", past_due_since: new Date().toISOString() })
+                .eq("id", cafeSubId);
+            }
+            break;
+          }
 
-      case "subscription.halted": {
-        if (cafeSubId) {
-          await admin
-            .from("cafe_subscriptions")
-            .update({ status: "past_due", past_due_since: new Date().toISOString() })
-            .eq("id", cafeSubId);
-        }
-        break;
-      }
+          case "subscription.pending": {
+            console.log("[razorpay-subscription-webhook] subscription.pending — no status change", { subId, cafeSubId });
+            break;
+          }
 
-      case "subscription.pending": {
-        console.log("[razorpay-subscription-webhook] subscription.pending — no status change", { subId, cafeSubId });
-        break;
-      }
-
-      case "subscription.completed":
-      case "subscription.cancelled": {
-        if (cafeSubId) {
-          await admin
-            .from("cafe_subscriptions")
-            .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
-            .eq("id", cafeSubId);
+          case "subscription.completed":
+          case "subscription.cancelled": {
+            if (cafeSubId) {
+              await admin
+                .from("cafe_subscriptions")
+                .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+                .eq("id", cafeSubId);
+            }
+            break;
+          }
         }
-        break;
+      } catch (stateErr) {
+        // Compensation: the claim row must not survive a failed first
+        // delivery, or Razorpay's retry would see it as a duplicate and
+        // skip the state machine — permanently losing the transition.
+        await admin.from("billing_events").delete().eq("id", claimed![0].id)
+          .catch((e: unknown) => console.error("billing_events compensation delete failed:", e));
+        throw stateErr;
       }
     }
-
-    // Always log the event for audit (idempotent — duplicates ignored via unique index)
-    await admin.from("billing_events").upsert({
-      cafe_id: cafeId,
-      subscription_id: cafeSubId,
-      event_type: evt.event,
-      amount_inr: payment?.amount ? Math.round(payment.amount / 100) : null,
-      razorpay_payment_id: payment?.id ?? null,
-      razorpay_subscription_id: subId ?? null,
-      raw: evt,
-    }, { onConflict: "razorpay_payment_id,event_type", ignoreDuplicates: true });
 
     return new Response("ok");
   } catch (e) {

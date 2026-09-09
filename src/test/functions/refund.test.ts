@@ -47,6 +47,24 @@ const mockSupabase = {
     return Promise.resolve({ data: null, error: null });
   }),
   maybeSingle: vi.fn().mockImplementation(function() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const table = (this as any)._table;
+    // tenancy.userOwnsCafe reads cafes.owner_user_id
+    if (table === 'cafes') {
+      return Promise.resolve({
+        data: { owner_user_id: 'owner_123' },
+        error: null
+      });
+    }
+    // keysForCafe reads cafe_payment_accounts; null = no per-cafe account →
+    // platform keys fallback
+    if (table === 'cafe_payment_accounts') {
+      return Promise.resolve({ data: null, error: null });
+    }
+    // tenancy.staffRoleAtCafe reads cafe_staff; null = not staff
+    if (table === 'cafe_staff') {
+      return Promise.resolve({ data: null, error: null });
+    }
     return Promise.resolve({ data: null, error: null });
   }),
   rpc: vi.fn().mockImplementation((name: string) => {

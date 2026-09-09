@@ -53,12 +53,12 @@ export class CustomerFavoritesService {
         const { data, error } = await supabase
             .from('customer_favorites')
             .upsert({
-                customer_id: userId,
+                customer_user_id: userId,
                 cafe_id: cafeId,
                 menu_item_id: menuItemId,
                 notes: notes || null,
                 added_at: new Date().toISOString()
-            }, { onConflict: 'customer_id,cafe_id,menu_item_id', ignoreDuplicates: true })
+            }, { onConflict: 'customer_user_id,cafe_id,menu_item_id', ignoreDuplicates: true })
             .select()
             .single();
 
@@ -97,7 +97,7 @@ export class CustomerFavoritesService {
         const { error } = await supabase
             .from('customer_favorites')
             .delete()
-            .eq('customer_id', userId)
+            .eq('customer_user_id', userId)
             .eq('cafe_id', cafeId)
             .eq('menu_item_id', menuItemId);
 
@@ -119,7 +119,7 @@ export class CustomerFavoritesService {
         const { data, error } = await supabase
             .from('customer_favorites')
             .select('id')
-            .eq('customer_id', userId)
+            .eq('customer_user_id', userId)
             .eq('cafe_id', cafeId)
             .eq('menu_item_id', menuItemId)
             .single();
@@ -163,7 +163,7 @@ export class CustomerFavoritesService {
         const { count, error } = await supabase
             .from('customer_favorites')
             .select('*', { count: 'exact', head: true })
-            .eq('customer_id', userId)
+            .eq('customer_user_id', userId)
             .eq('cafe_id', cafeId);
 
         if (error) {

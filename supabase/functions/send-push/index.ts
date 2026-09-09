@@ -110,10 +110,15 @@ Deno.serve(async (req) => {
     // functions). Identified by _internal=true in body and either:
     // 1. Authorization header carrying the service role key, OR
     // 2. X-Push-Secret header matching the PUSH_INTERNAL_SECRET env var
+    //
+    // v2: NO default to the service-role key. The old default meant anyone
+    // who ever saw the (shared) SR key — including every pg_net trigger
+    // config — could invoke pushes directly; an unset secret now means the
+    // X-Push-Secret path is DISABLED (Bearer-SR still works).
     const authHeader = req.headers.get("Authorization") ?? "";
     const pushSecret = req.headers.get("X-Push-Secret") ?? "";
     const SR_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const PUSH_SECRET = Deno.env.get("PUSH_INTERNAL_SECRET") ?? SR_KEY;
+    const PUSH_SECRET = Deno.env.get("PUSH_INTERNAL_SECRET") ?? "";
     const isInternal = payload._internal === true && (
       (SR_KEY.length > 0 && timingSafeEqual(authHeader, `Bearer ${SR_KEY}`)) ||
       (pushSecret.length > 0 && PUSH_SECRET.length > 0 && timingSafeEqual(pushSecret, PUSH_SECRET))

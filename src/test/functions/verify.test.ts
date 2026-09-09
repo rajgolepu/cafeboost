@@ -38,6 +38,9 @@ const currentOrder: {
 
 const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
 const single = vi.fn().mockImplementation(async () => ({ data: currentOrder, error: null }));
+// keysForCafe resolves per-cafe Razorpay accounts via maybeSingle; null
+// data = no cafe account → platform keys (RAZORPAY_KEY_ID/SECRET).
+const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
 
 function builder(): Record<string, ReturnType<typeof vi.fn>> {
   const o: Record<string, ReturnType<typeof vi.fn>> = {};
@@ -45,6 +48,7 @@ function builder(): Record<string, ReturnType<typeof vi.fn>> {
     o[m] = vi.fn().mockReturnValue(o);
   }
   o.single = single;
+  o.maybeSingle = maybeSingle;
   return o;
 }
 

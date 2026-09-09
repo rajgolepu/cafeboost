@@ -1,5 +1,6 @@
-// Owner-initiated refund. Verifies caller is cafe owner, calls Razorpay
-// refund API, then updates the order via SECURITY DEFINER RPC.
+// Owner-initiated refund. Verifies caller is cafe owner (or manager-level
+// active staff), calls Razorpay refund API, then updates the order via
+// SECURITY DEFINER RPC.
 //
 // 2026-09 audit fix (P0.3 refund TOCTOU double-spend): the old flow read
 // refunded_amount, checked the cap, and called Razorpay with no lock — two
@@ -10,19 +11,18 @@
 //      release_refund_claim to give the reservation back.
 //   3. record_payment_refund finalises (attaches refund id, flips status on
 //      full refund) without re-adding the already-reserved amount.
+//
+// v2: keys resolve PER-CAFE (owner-configured account first, platform
+// fallback) — refunds are issued by the SAME Razorpay account that took
+// the payment, which is the only account that can refund it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isUuid } from "../_shared/http.ts";
-
-function cors(origin: string | null) {
-  return corsHeaders(origin);
-}
+import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
+import { canManageOrdersFor } from "../_shared/tenancy.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req.headers.get("origin")) });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   try {
-    const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID")!;
-    const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET")!;
-    if (!KEY_ID || !KEY_SECRET) throw new Error("Razorpay keys not configured");
     const authHeader = req.headers.get("Authorization") ?? "";
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -44,18 +44,8 @@ Deno.serve(async (req) => {
     const { data: order } = await admin
       .from("orders").select("id, cafe_id, razorpay_payment_id, payment_status").eq("id", order_id).single();
     if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
-    const { data: cafe } = await admin.from("cafes").select("owner_user_id").eq("id", order.cafe_id).single();
-    if (cafe?.owner_user_id !== user.id) {
-      const { data: staff } = await admin
-        .from("cafe_staff")
-        .select("role")
-        .eq("cafe_id", order.cafe_id)
-        .eq("user_id", user.id)
-        .eq("status", "active")
-        .maybeSingle();
-      if (!staff || !["manager", "owner"].includes(staff.role)) {
-        return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
-      }
+    if (!await canManageOrdersFor(admin, user.id, order.cafe_id)) {
+      return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
     }
 
     // Authorisation + cap check + reservation in one atomic step. The RPC
@@ -72,15 +62,19 @@ Deno.serve(async (req) => {
       return json({ error: msg }, status, req.headers.get("origin"));
     }
 
+    // Refunds run against the account that took the payment — the cafe's
+    // own keys when configured, else platform.
+    const keys = await keysForCafe(admin, order.cafe_id);
+    if (!keys) throw new Error("Razorpay keys not configured");
+
     const refundAmount = Math.round(Number(claim.claim_amount) * 100);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
       await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount });
       return json({ error: "Invalid claim amount" }, 400, req.headers.get("origin"));
     }
-    const auth = btoa(`${KEY_ID}:${KEY_SECRET}`);
     const r = await fetch(`https://api.razorpay.com/v1/payments/${claim.payment_id}/refund`, {
       method: "POST",
-      headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+      headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
       body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order_id } }),
     });
     const j = await r.json();

@@ -46,7 +46,7 @@ export default function CustomerHome() {
     queryFn: async () => {
       if (!cafe || !user) return [];
       const { data } = await supabase.from("customer_favorites").select("menu_items(id, name, price, description, category)")
-        .eq("cafe_id", cafe.id).eq("customer_id", user.id).limit(6);
+        .eq("cafe_id", cafe.id).eq("customer_user_id", user.id).limit(6);
       return (data?.map(d => d.menu_items).filter(Boolean) as Featured[]) || [];
     },
     enabled: !!cafe && !!user,

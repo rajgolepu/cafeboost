@@ -35,7 +35,7 @@ export default function CustomerMenu() {
   // Fetch favorites for this cafe
   useEffect(() => {
     if (!user || !cafe) return;
-    void supabase.from("customer_favorites").select("menu_item_id").eq("customer_id", user.id).eq("cafe_id", cafe.id)
+    void supabase.from("customer_favorites").select("menu_item_id").eq("customer_user_id", user.id).eq("cafe_id", cafe.id)
       .then(({ data }) => { if (data) setFavoriteIds(new Set(data.map(f => f.menu_item_id))); });
   }, [user, cafe]);
 
@@ -46,7 +46,7 @@ export default function CustomerMenu() {
     }
     const isFav = favoriteIds.has(itemId);
     if (isFav) {
-      const { error } = await supabase.from("customer_favorites").delete().eq("customer_id", user.id).eq("cafe_id", cafe.id).eq("menu_item_id", itemId);
+      const { error } = await supabase.from("customer_favorites").delete().eq("customer_user_id", user.id).eq("cafe_id", cafe.id).eq("menu_item_id", itemId);
       if (error) {
         toast.error("Failed to update favorites");
         return;
@@ -54,7 +54,7 @@ export default function CustomerMenu() {
       setFavoriteIds(prev => { const next = new Set(prev); next.delete(itemId); return next; });
       toast.success("Removed from favorites");
     } else {
-      const { error } = await supabase.from("customer_favorites").insert({ customer_id: user.id, cafe_id: cafe.id, menu_item_id: itemId });
+      const { error } = await supabase.from("customer_favorites").insert({ customer_user_id: user.id, cafe_id: cafe.id, menu_item_id: itemId });
       if (error) {
         toast.error("Failed to update favorites");
         return;
