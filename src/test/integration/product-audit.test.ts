@@ -113,6 +113,10 @@ describe('Full product audit (integration)', () => {
       await pool.query('delete from public.staff_shifts where user_id = $1', [u]);
       await pool.query('delete from public.user_roles where user_id = $1', [u]);
       await pool.query('delete from public.profiles where user_id = $1', [u]);
+      // Clear the join-limiter's attempt rows — repeated suite runs write a
+      // failed-join attempt per run (invalid-code test) and eventually trip
+      // the 15-min lockout (product working as designed).
+      await pool.query("delete from public.kds_pairing_attempts where identifier = 'staff:' || $1::text", [u]);
       await pool.query('delete from auth.users where id = $1', [u]);
     }
     await pool.query(
@@ -471,6 +475,11 @@ describe('Full product audit (integration)', () => {
   it('KDS: wrong PIN rejected, right PIN pairs, device scoped to its cafe only', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     await asUser(ownerId, (c) => c.query("select kds_set_credentials($1,'AUDIT-KDS','4321')", [cafeId]));
+
+    // Clear this run's pairing-limiter rows — every suite run writes one
+    // failed attempt for this fixed identifier and the 15-min lockout
+    // eventually trips (product working as designed).
+    await pool.query("delete from public.kds_pairing_attempts where identifier = 'audit-runner-1'");
 
     // Wrong PIN returns in-band {"error": ...} (2026-09 fix: RAISE rolled
     // back the attempt log, silently disabling the brute-force limiter).

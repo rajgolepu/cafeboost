@@ -39,9 +39,15 @@ const currentOrder: {
 
 const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
 const single = vi.fn().mockImplementation(async () => ({ data: currentOrder, error: null }));
-// keysForCafe reads cafe_payment_accounts; null = no per-cafe account →
-// platform keys (RAZORPAY_KEY_ID) fallback.
-const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+// keysForCafe reads cafe_payment_accounts. Per-cafe ONLY since 2026-09-10
+// (no platform fallback for food money): null row → 409 "online payments
+// not available". Tests that want a successful order provide a row.
+const cafeAccount = {
+  razorpay_key_id: 'cafe_key_id',
+  razorpay_key_secret: 'cafe_key_secret',
+  razorpay_webhook_secret: 'cafe_wh_secret',
+};
+const maybeSingle = vi.fn().mockResolvedValue({ data: cafeAccount, error: null });
 
 function builder(): Record<string, ReturnType<typeof vi.fn>> {
   const o: Record<string, ReturnType<typeof vi.fn>> = {};
@@ -98,7 +104,7 @@ describe('Razorpay Create Order Edge Function', () => {
 
     expect(res.status).toBe(200);
     expect(json.razorpay_order_id).toBe('rzp_ord_123');
-    expect(json.key_id).toBe('test_key_id'); // platform fallback keys
+    expect(json.key_id).toBe('cafe_key_id'); // the cafe's own account
     expect(fetch).toHaveBeenCalledWith('https://api.razorpay.com/v1/orders', expect.objectContaining({
       method: 'POST'
     }));

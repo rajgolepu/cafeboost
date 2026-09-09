@@ -83,10 +83,19 @@ export default function StaffDashboard() {
     return (orders as OrderRow[]).filter((o) => allowed.includes(o.status));
   }, [orders, role]);
 
+  // In-flight guard for advance actions — same rationale as the owner board:
+  // a double-tap must not double-fire the RPC.
+  const [advancing, setAdvancing] = useState<Record<string, boolean>>({});
   const advance = async (order: OrderRow, next: Status) => {
-    const { error } = await supabase.rpc("advance_order_workflow", { _order_id: order.id, _next_status: next });
-    if (error) toast.error(error.message); else toast.success(`Order → ${next}`);
-    invalidate();
+    if (advancing[order.id]) return;
+    setAdvancing((m) => ({ ...m, [order.id]: true }));
+    try {
+      const { error } = await supabase.rpc("advance_order_workflow", { _order_id: order.id, _next_status: next });
+      if (error) toast.error(error.message); else toast.success(`Order → ${next}`);
+      invalidate();
+    } finally {
+      setAdvancing((m) => { const n = { ...m }; delete n[order.id]; return n; });
+    }
   };
   const cancel = async (id: string) => {
     setCancelDialog({ open: true, orderId: id });
@@ -168,7 +177,7 @@ export default function StaffDashboard() {
       <div className="flex gap-2 justify-end flex-wrap">
         <Button variant="ghost" size="sm" onClick={() => cancel(o.id)}><X className="w-3 h-3 mr-1" /> Cancel</Button>
         {o.status === "placed" && (
-          <Button variant="hero" size="sm" onClick={() => advance(o, "accepted")}><ClipboardCheck className="w-3 h-3 mr-1" /> Accept &amp; send to kitchen</Button>
+          <Button variant="hero" size="sm" onClick={() => advance(o, "accepted")} disabled={!!advancing[o.id]}><ClipboardCheck className="w-3 h-3 mr-1" /> Accept &amp; send to kitchen</Button>
         )}
         {o.payment_status === "pending" && cafe && (
           <PayWithUpiButton
@@ -192,7 +201,7 @@ export default function StaffDashboard() {
             variant="hero"
             size="sm"
             onClick={() => advance(o, "completed")}
-            disabled={o.payment_status !== "paid"}
+            disabled={o.payment_status !== "paid" || !!advancing[o.id]}
             title={o.payment_status !== "paid" ? "Collect payment before completing" : ""}
           >
             <ClipboardCheck className="w-3 h-3 mr-1" /> Complete

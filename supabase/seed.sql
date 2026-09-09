@@ -185,3 +185,14 @@ WHERE NOT EXISTS (
   SELECT 1 FROM public.loyalty_rewards r
   WHERE r.cafe_id = c.id AND r.title = v.title
 );
+
+-- ─── 8. Policy documents (consent system, migration 14) ──────────────────
+-- Version 1 of both policies, effective 2026-09-10. The signup checkbox
+-- records acceptance of these versions into user_consents via record_consent.
+-- requires_reacceptance=true on a FUTURE version forces re-acceptance;
+-- version 1 has nobody to force (it's the baseline).
+INSERT INTO public.policy_documents (policy_type, version, title, effective_date, requires_reacceptance)
+VALUES
+  ('terms',  1, 'CafeBoost Terms of Use',          '2026-09-10', false),
+  ('privacy', 1, 'CafeBoost Privacy Policy',       '2026-09-10', false)
+ON CONFLICT (policy_type, version) DO NOTHING;

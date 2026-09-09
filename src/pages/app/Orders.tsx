@@ -149,6 +149,26 @@ export default function CustomerOrders() {
     void queryClient.invalidateQueries({ queryKey: ["customer-orders", user?.id] });
   }, 500);
 
+  // Per-cafe online-payment availability (cafes without their own Razorpay
+  // account offer Pay-at-Counter only). Resolved once per distinct cafe in
+  // the list; undefined = still resolving (buttons render, worst case the
+  // dialog falls back to counter-only).
+  const distinctCafeIds = Array.from(new Set(orders.map((o) => o.cafe_id))).filter(Boolean) as string[];
+  const [onlineByCafe, setOnlineByCafe] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(
+      distinctCafeIds.map(async (cid) => {
+        const { data } = await supabase.rpc("get_cafe_payment_options", { _cafe_id: cid });
+        return [cid, (data as { online_payments?: boolean } | null)?.online_payments === true] as const;
+      }),
+    ).then((entries) => {
+      if (!cancelled) setOnlineByCafe(Object.fromEntries(entries));
+    }).catch(() => { /* fall back to counter-only rendering */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders.length, JSON.stringify(distinctCafeIds)]);
+
   // Realtime: refresh the list the moment the kitchen or cafe changes any of
   // this customer's orders (same channel pattern as FloatingCart). When an
   // order flips to ready/accepted we ALSO fire a native system notification
@@ -181,6 +201,15 @@ export default function CustomerOrders() {
               url: "/app/orders",
               tag: `order-accepted-${next.id}`,
             });
+          }
+          // Patch the row directly from the event — the status badge flips
+          // within the realtime round trip (~100ms) instead of waiting for
+          // the debounced refetch below (~700ms+). The refetch still runs
+          // as a repair pass for joined data.
+          if (next?.id) {
+            queryClient.setQueryData<Order[]>(["customer-orders", user?.id], (old) =>
+              old?.map((o: Order) => (o.id === next.id ? { ...o, ...next } : o)),
+            );
           }
         }
         invalidate();
@@ -404,12 +433,21 @@ export default function CustomerOrders() {
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                {!isPaid && o.status !== 'cancelled' && o.payment_method !== 'cash' && (
+                {!isPaid && o.status !== 'cancelled' && o.payment_method !== 'cash' && onlineByCafe[o.cafe_id] !== false && (
                   <Button variant="hero" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
                     <Smartphone className="w-3 h-3" /> Pay {fmtMoney(o.total_amount, o.cafe?.currency)}
                   </Button>
                 )}
                 {!isPaid && o.payment_method === 'cash' && o.status !== 'cancelled' && (
+                  onlineByCafe[o.cafe_id]
+                    ? <Button variant="outline" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
+                        <Smartphone className="w-3 h-3" /> Pay online instead
+                      </Button>
+                    : <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
+                        <Banknote className="w-3 h-3" /> Pay at counter
+                      </div>
+                )}
+                {!isPaid && o.payment_method !== 'cash' && onlineByCafe[o.cafe_id] === false && o.status !== 'cancelled' && (
                   <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
                     <Banknote className="w-3 h-3" /> Pay at counter
                   </div>
@@ -441,6 +479,7 @@ export default function CustomerOrders() {
           amount={paymentOrder.total_amount}
           customerName={paymentOrder.customer_name}
           customerPhone={paymentOrder.customer_phone}
+          onlinePayments={onlineByCafe[paymentOrder.cafe_id] === true}
           onPaid={() => { setPaymentOrder(null); invalidate(); }}
         />
       )}

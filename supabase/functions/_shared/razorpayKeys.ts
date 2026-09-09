@@ -1,20 +1,22 @@
 // ═══════════════════════════════════════════════════════════════════════
-// Shared: per-cafe Razorpay key resolution (v2).
+// Shared: per-cafe Razorpay key resolution (v2.1).
 //
-// Resolution order for FOOD-MONEY flows (create-order / verify / refund /
-// payment webhook):
-//   1. The cafe's own `cafe_payment_accounts` row (owner-configured keys —
-//      money settles in the cafe's Razorpay account).
-//   2. Platform keys (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) as fallback —
-//      cafes without their own account still collect payments.
+// FOOD-MONEY flows (create-order / verify / refund / payment webhook)
+// resolve ONLY the cafe's own `cafe_payment_accounts` row. There is NO
+// platform fallback for food money (2026-09-10 decision): a cafe that has
+// not configured its own Razorpay account simply does not offer online
+// payment — customers see "Pay at Counter" only. This keeps the cafe as
+// merchant of record (cleanest GST / Consumer-Rules position) and means the
+// platform never touches food money.
 //
 // SaaS SUBSCRIPTIONS are always platform-billed (razorpay-create-
-// subscription + subscription-webhook never look here) — the platform's
-// own revenue must not depend on a cafe's key configuration.
+// subscription + subscription-webhook use RAZORPAY_KEY_ID /
+// RAZORPAY_KEY_SECRET directly and never look here) — the platform's own
+// revenue must not depend on a cafe's key configuration.
 //
-// Webhook secret resolution mirrors the keys: the cafe's configured
-// webhook secret when the event's order belongs to a configured cafe,
-// else the platform's RAZORPAY_WEBHOOK_SECRET.
+// Webhook secrets are also strictly per-cafe for food payments: the secret
+// configured in the cafe's own Razorpay dashboard. No platform fallback —
+// a webhook we cannot verify under the right cafe's secret is rejected.
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -22,9 +24,9 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 export interface RazorpayKeys {
   keyId: string;
   keySecret: string;
-  /** true = cafe's own account, false = platform fallback */
+  /** Always true for food-money flows now (per-cafe only). */
   perCafe: boolean;
-  /** Present when perCafe — the cafe's webhook secret, else null. */
+  /** The cafe's webhook secret, or null when the cafe hasn't configured one. */
   webhookSecret: string | null;
 }
 
@@ -34,12 +36,9 @@ interface CafePaymentAccountRow {
   razorpay_webhook_secret: string | null;
 }
 
-function platformKeys(): RazorpayKeys | null {
-  const keyId = Deno.env.get("RAZORPAY_KEY_ID");
-  const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!keyId || !keySecret) return null;
-  return { keyId, keySecret, perCafe: false, webhookSecret: null };
-}
+/** The error every food-money resolver returns when the cafe has no account. */
+export const NO_CAFE_ACCOUNT =
+  "Online payments are not available at this cafe. Please pay at the counter.";
 
 /** Basic auth header value for Razorpay API calls. */
 export function rzpAuthHeader(keys: RazorpayKeys): string {
@@ -47,8 +46,9 @@ export function rzpAuthHeader(keys: RazorpayKeys): string {
 }
 
 /**
- * Resolve keys for a cafe. Returns the cafe's own account when configured,
- * else platform keys, else null (keys not configured anywhere).
+ * Resolve keys for a cafe — ONLY the cafe's own configured account.
+ * Returns null when the cafe has no (fully) configured account: callers
+ * must refuse the operation; there is no platform fallback for food money.
  */
 export async function keysForCafe(
   admin: SupabaseClient,
@@ -68,13 +68,13 @@ export async function keysForCafe(
       webhookSecret: row.razorpay_webhook_secret ?? null,
     };
   }
-  return platformKeys();
+  return null;
 }
 
 /**
  * Resolve keys for an order (food-money flows). Looks the order up to find
  * its cafe, then applies keysForCafe. Returns null when the order doesn't
- * exist or no keys resolve.
+ * exist or the cafe has no configured account.
  */
 export async function keysForOrder(
   admin: SupabaseClient,
@@ -97,7 +97,8 @@ export async function keysForOrder(
  * razorpay_payment_id (refund events) — this helper resolves whichever way
  * works and returns the keys + cafe id.
  *
- * Returns null when no order (and thus no cafe) can be identified.
+ * Returns null when no order (and thus no cafe) can be identified, or when
+ * the cafe has no configured account (an unprocessable event: reject it).
  */
 export async function keysForWebhookOrder(
   admin: SupabaseClient,
@@ -123,27 +124,48 @@ export async function keysForWebhookOrder(
 
   const keys = await keysForCafe(admin, cafeId);
   if (!keys) return null;
-  return { keys, cafeId, orderId: orderId as string };
+  return { keys, cafeId: cafeId, orderId: orderId as string };
 }
 
 /**
- * The webhook secret a payment webhook should verify its HMAC against.
- * Tries the cafe's secret first (when the order's cafe has one configured),
- * then falls back to the platform secret. Returns null when nothing is
- * configured — callers must reject, never skip verification.
- *
- * The lookup repeats what keysForWebhookOrder does; for a cafe WITHOUT
- * per-cafe keys, keys.webhookSecret is null and the platform secret is the
- * answer. For a cafe WITH per-cafe keys but no per-cafe webhook secret
- * configured, the platform secret is the answer too (the owner hasn't
- * set up a separate webhook).
+ * The webhook secret a FOOD payment webhook verifies its HMAC against:
+ * strictly the cafe's own configured secret. No platform fallback — an
+ * event from an account we cannot verify under the right secret is
+ * rejected, never trusted.
  */
 export async function webhookSecretFor(
-  admin: SupabaseClient,
+  _admin: SupabaseClient,
   keys: RazorpayKeys,
 ): Promise<string | null> {
-  if (keys.perCafe && keys.webhookSecret) return keys.webhookSecret;
-  return Deno.env.get("RAZORPAY_WEBHOOK_SECRET") ?? null;
+  return keys.webhookSecret;
+}
+
+/**
+ * Refund a captured Razorpay payment in full (same account that took it).
+ * Used by the double-payment guard: when a customer pays online for an
+ * order that was already paid (e.g. cash collected at the counter while
+ * they were in the UPI sheet), the online payment is auto-refunded.
+ *
+ * Throws on API failure — callers decide whether to surface or log.
+ * Returns the Razorpay refund id.
+ */
+export async function refundPayment(
+  keys: RazorpayKeys,
+  razorpayPaymentId: string,
+): Promise<string> {
+  const res = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}/refund`,
+    {
+      method: "POST",
+      headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+  );
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.id) {
+    throw new Error(`refund failed (${res.status})`);
+  }
+  return body.id as string;
 }
 
 // Re-export for callers that only need a client.

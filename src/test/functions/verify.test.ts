@@ -38,9 +38,13 @@ const currentOrder: {
 
 const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
 const single = vi.fn().mockImplementation(async () => ({ data: currentOrder, error: null }));
-// keysForCafe resolves per-cafe Razorpay accounts via maybeSingle; null
-// data = no cafe account → platform keys (RAZORPAY_KEY_ID/SECRET).
-const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+// keysForCafe resolves per-cafe Razorpay accounts via maybeSingle. Per-cafe
+// ONLY since 2026-09-10 (no platform fallback): tests provide the cafe's
+// account row by default; a null row means "no online payments at this cafe".
+const maybeSingle = vi.fn().mockResolvedValue({
+  data: { razorpay_key_id: 'cafe_key', razorpay_key_secret: 'cafe_secret', razorpay_webhook_secret: 'cafe_wh' },
+  error: null,
+});
 
 function builder(): Record<string, ReturnType<typeof vi.fn>> {
   const o: Record<string, ReturnType<typeof vi.fn>> = {};
@@ -137,7 +141,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
   });
 
   it('accepts a genuine checkout and records the API-returned amount', async () => {
-    const sig = await sign('test_secret', 'order_B_rzp|pay_B');
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
     const { res, body } = await callVerify({
       rzpOrderId: 'order_B_rzp',
       rzpPaymentId: 'pay_B',
@@ -163,7 +167,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
     // signature against their ₹1000 order B. Signature is VALID — only the
     // rzp-order-id ↔ DB-order binding check stops it.
     currentOrder.razorpay_order_id = 'order_B_rzp';
-    const sig = await sign('test_secret', 'order_A|pay_A'); // genuine Razorpay signature
+    const sig = await sign('cafe_secret', 'order_A|pay_A'); // genuine Razorpay signature
     const { res, body } = await callVerify({
       rzpOrderId: 'order_A',
       rzpPaymentId: 'pay_A',
@@ -178,7 +182,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
 
   it('rejects when the payment was never captured at Razorpay', async () => {
     apiPayment.status = 'authorized';
-    const sig = await sign('test_secret', 'order_B_rzp|pay_B');
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
     const { res, body } = await callVerify({
       rzpOrderId: 'order_B_rzp',
       rzpPaymentId: 'pay_B',
@@ -193,7 +197,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
 
   it('rejects when the payment belongs to a different Razorpay order', async () => {
     apiPayment.order_id = 'order_SOMEONE_ELSE';
-    const sig = await sign('test_secret', 'order_B_rzp|pay_B');
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
     const { res } = await callVerify({
       rzpOrderId: 'order_B_rzp',
       rzpPaymentId: 'pay_B',
@@ -222,7 +226,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
     // API says ₹10 was captured, DB order is ₹1000 → RPC must reject.
     apiPayment.amount = 1000; // ₹10 in paise
     rpc.mockResolvedValue({ data: null, error: { message: 'Payment amount mismatch' } });
-    const sig = await sign('test_secret', 'order_B_rzp|pay_B');
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
     const { res, body } = await callVerify({
       rzpOrderId: 'order_B_rzp',
       rzpPaymentId: 'pay_B',
@@ -236,7 +240,7 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
   });
 
   it('rejects non-uuid order ids without touching the DB', async () => {
-    const sig = await sign('test_secret', 'order_B_rzp|pay_B');
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { Authorization: 'Bearer user_jwt', 'Content-Type': 'application/json' },
@@ -250,5 +254,54 @@ describe('Razorpay Verify Edge Function (payment integrity)', () => {
     const res = await handler(req);
     expect(res.status).toBe(400);
     expect(mockSupabase.from).not.toHaveBeenCalled();
+  });
+
+  it('auto-refunds when cash was already collected at the counter (double-payment guard)', async () => {
+    // record_payment_capture returns already_paid_cash → the SAME account
+    // that took the payment must refund it in full + a log row + a clear
+    // message to the customer. Never a silent "already paid".
+    rpc.mockResolvedValue({ data: { id: currentOrder.id, already_paid: true, already_paid_cash: true }, error: null });
+    // Payment re-fetch ok; the refund endpoint returns a refund id.
+    fetchMock.mockImplementation(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes('/refund')) return { ok: true, status: 200, json: async () => ({ id: 'rfnd_123' }) };
+      return { ok: true, status: 200, json: async () => apiPayment };
+    });
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
+    const { res, body } = await callVerify({
+      rzpOrderId: 'order_B_rzp',
+      rzpPaymentId: 'pay_B',
+      signature: sig,
+      orderId: '00000000-0000-0000-0000-00000000000B',
+    });
+
+    expect(res.status).toBe(409);
+    expect(body.error).toMatch(/already paid at the counter/i);
+    expect(body.error).toMatch(/refund/i);
+    // Refund issued against the cafe's own account, for the captured payment.
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.razorpay.com/v1/payments/pay_B/refund',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    // Audit row for the double-payment auto-refund.
+    expect(mockSupabase.from).toHaveBeenCalledWith('payment_attempts');
+  });
+
+  it('surfaces 409 when the cafe has no configured payment account (no platform fallback)', async () => {
+    // Food-money keys are PER-CAFE ONLY: no cafe_payment_accounts row means
+    // this order cannot be verified at all — never silently fall back to
+    // platform keys that would settle the money in the wrong account.
+    maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    const sig = await sign('cafe_secret', 'order_B_rzp|pay_B');
+    const { res, body } = await callVerify({
+      rzpOrderId: 'order_B_rzp',
+      rzpPaymentId: 'pay_B',
+      signature: sig,
+      orderId: '00000000-0000-0000-0000-00000000000B',
+    });
+
+    expect(res.status).toBe(409);
+    expect(body.error).toMatch(/pay at the counter/i);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

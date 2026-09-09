@@ -62,6 +62,11 @@ describe('KDS pairing + staff join (integration)', () => {
     ownerId = 'aaaaaaaa-0000-0000-0000-000000000001';
     staffId = 'bbbbbbbb-0000-0000-0000-000000000002';
     await pool.query('delete from public.cafe_staff where user_id = $1', [staffId]);
+    // Clear the join-limiter's attempt rows for our fixed test user ids —
+    // repeated suite runs accumulate failed joins and trip the 15-min
+    // lockout, which is the PRODUCT working as designed (bad-code test
+    // writes an attempt row on every run).
+    await pool.query("delete from public.kds_pairing_attempts where identifier = 'staff:' || $1", [staffId]);
     await pool.query('delete from auth.users where id = any($1)', [[ownerId, staffId]]);
     await pool.query(
       "insert into auth.users (id, email, raw_user_meta_data) values ($1,'owner@it.test','{}'),($2,'staff@it.test','{}')",

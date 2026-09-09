@@ -56,10 +56,18 @@ const mockSupabase = {
         error: null
       });
     }
-    // keysForCafe reads cafe_payment_accounts; null = no per-cafe account →
-    // platform keys fallback
+    // keysForCafe reads cafe_payment_accounts — per-cafe ONLY since
+    // 2026-09-10 (no platform fallback for food money). An online-paid
+    // order can only have been paid by the cafe's own account.
     if (table === 'cafe_payment_accounts') {
-      return Promise.resolve({ data: null, error: null });
+      return Promise.resolve({
+        data: {
+          razorpay_key_id: 'cafe_key_id',
+          razorpay_key_secret: 'cafe_key_secret',
+          razorpay_webhook_secret: 'cafe_wh_secret',
+        },
+        error: null
+      });
     }
     // tenancy.staffRoleAtCafe reads cafe_staff; null = not staff
     if (table === 'cafe_staff') {

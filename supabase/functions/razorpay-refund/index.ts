@@ -62,10 +62,12 @@ Deno.serve(async (req) => {
       return json({ error: msg }, status, req.headers.get("origin"));
     }
 
-    // Refunds run against the account that took the payment — the cafe's
-    // own keys when configured, else platform.
+    // Refunds run against the account that took the payment — strictly
+    // the cafe's own keys (no platform fallback for food money). An order
+    // paid online can only have been paid by the cafe's account, so this
+    // always resolves for refundable orders.
     const keys = await keysForCafe(admin, order.cafe_id);
-    if (!keys) throw new Error("Razorpay keys not configured");
+    if (!keys) throw new Error("No payment account configured for this cafe");
 
     const refundAmount = Math.round(Number(claim.claim_amount) * 100);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0) {

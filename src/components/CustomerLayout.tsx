@@ -9,7 +9,7 @@ import { prefetchers, type PrefetchKey } from "@/lib/prefetchers";
 import { PageSkeleton } from "./PageSkeleton";
 import { SmoothLink } from "@/hooks/useSmoothNavigate";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import type { MouseEvent, TouchEvent } from "react";
 
 const nav = [
@@ -41,6 +41,9 @@ export function CustomerLayout() {
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
+      {/* PolicyReacceptance moved to the app shell (App.tsx) so the
+          re-acceptance sheet also reaches logged-in customers on routes
+          outside this layout (discover, cafe public pages). */}
       {/* EDGE-TO-EDGE SCROLL: header and nav are fixed on top of the body.
           Body itself is the scroll container — content can extend full
           viewport and scroll behind the (opaque) bars for the immersive

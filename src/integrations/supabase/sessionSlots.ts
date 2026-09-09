@@ -135,6 +135,18 @@ function currentRouteHash(): string {
   try { return window.location?.hash ?? ""; } catch { return ""; }
 }
 
+/**
+ * Which SIDE a login performed right now belongs to. MUST match the side
+ * resolution in ensureBootstrap (route hash first, workspace pin second) —
+ * the inheritance check on reload re-validates the binding by ROUTE side, so
+ * a login stamped with the tab's STALE pin (e.g. a tab first used on operator
+ * routes, then signing in at /auth) would be rejected as "the other side's
+ * identity" and the session silently dropped on reload (reproduced 2026-09-09).
+ */
+function loginWorkspace(): Workspace {
+  return workspaceForPath(currentRouteHash()) ?? currentWorkspace();
+}
+
 let bootstrapped = false;
 
 /** Resolve this tab's slot binding (idempotent, synchronous). */
@@ -272,7 +284,7 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
           // existing identity's session: allocate a fresh slot, carry the
           // tab's in-flight code-verifier over, rebind, and persist there.
           const id = newSlotId();
-          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: currentWorkspace() });
+          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: loginWorkspace() });
           writeRegistry(registry);
           bindTab(id);
           ls.setItem(physicalKey(id), value);
@@ -287,7 +299,7 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
           // other tabs may still be bound to it and would silently adopt
           // this user's session on reload. Fresh slot instead.
           const id = newSlotId();
-          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: currentWorkspace() });
+          registry.push({ id, userId: incomingUserId, lastActiveAt: Date.now(), workspace: loginWorkspace() });
           writeRegistry(registry);
           bindTab(id);
           ls.setItem(physicalKey(id), value);
@@ -301,7 +313,7 @@ export function createSlotStorage(): Pick<Storage, "getItem" | "setItem" | "remo
           // (see slotFitsSide); a first-ever customer login must be marked.
           slot.userId = incomingUserId;
           slot.lastActiveAt = Date.now();
-          if (!slot.workspace) slot.workspace = currentWorkspace();
+          if (!slot.workspace) slot.workspace = loginWorkspace();
           writeRegistry(registry);
         }
         return;

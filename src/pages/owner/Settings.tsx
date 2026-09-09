@@ -127,10 +127,12 @@ export default function OwnerSettings() {
   };
 
   // ── Payments (per-cafe Razorpay account) ───────────────────────────────
-  // Food money settles directly in the cafe's own Razorpay account when
-  // configured; without it, the platform account is the fallback. Secrets
-  // are write-only: get_cafe_payment_account returns just the public key id
-  // and configured state — never the secret or webhook secret.
+  // Food money settles ONLY in the cafe's own Razorpay account (v2.1, no
+  // platform fallback). Connecting the account flips
+  // cafes.online_payments_enabled via trigger — customers then see the
+  // online payment option. Secrets are write-only: get_cafe_payment_account
+  // returns just the public key id and configured state — never the secret
+  // or webhook secret.
   interface PaymentAccount {
     configured: boolean;
     key_id?: string;
@@ -183,7 +185,7 @@ export default function OwnerSettings() {
     });
     setPayClearing(false);
     if (error) { toast.error(error.message); return; }
-    toast.success("Payment account removed — payments now use the platform account");
+    toast.success("Payment account removed — customers now see Pay at Counter only");
   };
 
   const handleRevokeConfirm = async () => {
@@ -400,8 +402,8 @@ export default function OwnerSettings() {
           <h2 className="text-xl font-bold flex items-center gap-2"><CreditCard className="w-5 h-5" /> Payment account</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Connect your own Razorpay account and online payments for your cafe settle directly to you.
-            Without one, payments run through CafeBoost's account as a fallback.
-            Your CafeBoost subscription is always billed by CafeBoost.
+            Until you connect one, customers see only <strong>Pay at Counter</strong> — the platform
+            never collects your food money. Your CafeBoost subscription is always billed by CafeBoost.
           </p>
         </div>
 
@@ -424,7 +426,7 @@ export default function OwnerSettings() {
         ) : (
           <div className="rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-sm">
             <p className="font-semibold">No cafe account connected</p>
-            <p className="text-muted-foreground">Online payments currently use the platform's Razorpay account.</p>
+            <p className="text-muted-foreground">Customers can only pay at the counter right now. Connect your Razorpay keys to offer online payment.</p>
           </div>
         )}
 

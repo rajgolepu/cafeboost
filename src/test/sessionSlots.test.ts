@@ -278,5 +278,39 @@ describe("session slot allocator", () => {
     expect(cust.currentSlotUserId()).toBeNull();
   });
 
+  it("a customer login on a tab STALE-PINNED operator stamps CUSTOMER (route side wins over the pin)", async () => {
+    // Reproduces the 2026-09-09 live bug: a tab first used on operator routes
+    // (sessionStorage pin = operator, by design never re-pinned) later signs
+    // in a CUSTOMER at /auth. The new slot used to be stamped with the stale
+    // pin (operator), so on reload — which re-validates the binding by ROUTE
+    // side — the login was rejected as "the other side's identity" and the
+    // tab silently went anonymous. The stamp must follow the route.
+    sessionStore.clear();
+    enterVia("#/for-cafes/auth"); // operator pin from an earlier visit
+    sessionStore.setItem("cafeboost:workspace", "operator");
+    // Tab now navigates to the customer side and logs in there. The pin
+    // STAYS operator (that is the bug scenario — first pin wins).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).window.location.hash = "#/auth";
+    const s = mod.createSlotStorage();
+    s.setItem(mod.BASE_STORAGE_KEY, sessionFor(CUSTOMER));
+    expect(mod.currentSlotUserId()).toBe(CUSTOMER);
+
+    // The slot was stamped by the ROUTE the login happened on, not the pin.
+    const registry = JSON.parse(local.getItem("cafeboost:session-slots") || "[]");
+    const custSlot = registry.find((r: { userId: string | null }) => r.userId === CUSTOMER);
+    expect(custSlot.workspace).toBe("customer");
+
+    // The session survives (binding re-validated by ROUTE side on reload —
+    // an operator-stamped customer login would have been dropped here).
+    expect(mod.ownSlotHasSession()).toBe(true);
+
+    // A fresh customer tab inherits it; an operator tab still doesn't.
+    const app2 = await newTab("#/app");
+    expect(app2.currentSlotUserId()).toBe(CUSTOMER);
+    const op = await newTab("#/for-cafes/auth");
+    expect(op.currentSlotUserId()).toBeNull();
+  });
+
   void BASE;
 });

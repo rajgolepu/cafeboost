@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { normalizePhone, requestOtp, verifyOtp, saveDetails } from "@/services/otp";
 import { getActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
+import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
 
 /**
  * Customer auth page (/auth) — PHONE-OTP ONLY.
@@ -51,10 +52,11 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null);
   const [resendSeconds, setResendSeconds] = useState(0);
 
-  // Step 3 (first-time users): basic details.
+  // Step 3 (first-time users): basic details + policy consent.
   const [fullName, setFullName] = useState("");
   const [detailEmail, setDetailEmail] = useState("");
   const [birthday, setBirthday] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => { document.title = "Sign in — CafeBoost"; }, []);
 
@@ -150,9 +152,18 @@ export default function Auth() {
     if (!fullName.trim()) { setError("Tell us your name — cafes use it for orders and bookings."); return; }
     if (detailEmail.trim() && !/^\S+@\S+\.\S+$/.test(detailEmail.trim())) { setError("Enter a valid email, or leave it blank."); return; }
     if (birthday && new Date(birthday) > new Date()) { setError("Birthday can't be in the future."); return; }
+    if (!agreed) { setError("Please accept the Terms & Conditions and Privacy Policy to continue."); return; }
     setBusy(true);
     try {
       await saveDetails({ fullName, email: detailEmail || undefined, birthday: birthday || undefined });
+      // Persist the policy acceptance against THIS account + the exact
+      // versions shown. Failure to record is a real error — surface it.
+      try {
+        await recordConsent("signup");
+      } catch (consentErr) {
+        console.error("consent recording failed", consentErr);
+        toast.error("Account created, but we couldn't record your policy acceptance. Please try again from your profile.");
+      }
       // The profile in context was fetched at session bootstrap — i.e. with
       // the phone-placeholder name. Refresh BEFORE navigating or the next
       // screen greets the brand-new customer with their phone number.
@@ -292,13 +303,19 @@ export default function Auth() {
                   />
                 </div>
               </div>
+              <ConsentCheckbox checked={agreed} onChange={setAgreed} />
               {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2 font-medium">{error}</p>}
-              <Button type="submit" variant="hero" className="w-full" size="lg" disabled={busy}>
+              <Button type="submit" variant="hero" className="w-full" size="lg" disabled={busy || !agreed}>
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Start ordering"}
               </Button>
               <button
                 type="button"
-                onClick={() => { toast.success("Welcome to CafeBoost!"); navigate(returnTo); }}
+                onClick={() => {
+                  if (!agreed) { setError("Please accept the Terms & Conditions and Privacy Policy to continue."); return; }
+                  void recordConsent("signup").catch(() => { toast.error("We couldn't record your policy acceptance — please try again."); return; });
+                  toast.success("Welcome to CafeBoost!");
+                  navigate(returnTo);
+                }}
                 className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
               >
                 Skip for now

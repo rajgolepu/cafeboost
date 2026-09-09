@@ -10,6 +10,9 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["src/test/e2e/**", "node_modules/**"],
+    // Integration suites run against one local Postgres; hook cleanup under
+    // full-suite parallelism can exceed the 10s default on a busy DB.
+    hookTimeout: 60_000,
   },
   resolve: {
     alias: {

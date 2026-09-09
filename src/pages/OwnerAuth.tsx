@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { slugify } from "@/lib/validation";
 import { useAuth } from "@/hooks/useAuth";
+import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
 
 type Mode = "signin" | "signup" | "forgot";
 type SignupStep = 1 | 2;
@@ -28,6 +29,7 @@ export default function OwnerAuth() {
   const [error, setError] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
   const [canRetryPromotion, setCanRetryPromotion] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const navigate = useNavigate();
   const { refreshProfile } = useAuth();
 
@@ -99,6 +101,11 @@ export default function OwnerAuth() {
         // Step 2: Create account, then sign in, then create cafe
         if (!cafeName.trim() || !cafeSlug.trim()) {
           setError("Please enter your cafe name and slug");
+          setLoading(false);
+          return;
+        }
+        if (!agreed) {
+          setError("Please accept the Terms & Conditions and Privacy Policy to continue.");
           setLoading(false);
           return;
         }
@@ -206,6 +213,15 @@ export default function OwnerAuth() {
           setCanRetryPromotion(true);
           setLoading(false);
           return;
+        }
+
+        // Record the policy acceptance against this account + exact
+        // versions shown on the signup form. Best-effort AFTER the critical
+        // path — a failure must not block cafe creation, but is logged.
+        try {
+          await recordConsent("owner_signup");
+        } catch (consentErr) {
+          console.error("[ConsentRecording]", consentErr);
         }
 
         // Refresh auth state so RequireRole sees the new 'owner' role
@@ -354,6 +370,7 @@ export default function OwnerAuth() {
                         <Label htmlFor="cafe_desc">Description</Label>
                         <Input id="cafe_desc" value={cafeDescription} onChange={(e) => setCafeDescription(e.target.value)} placeholder="Specialty coffee in the heart of the city" maxLength={200} />
                       </div>
+                      <ConsentCheckbox checked={agreed} onChange={setAgreed} />
                     </>
                   )}
 
@@ -363,12 +380,14 @@ export default function OwnerAuth() {
                       setLoading(true); setError(null);
                       const { error: retryErr } = await supabase.rpc("become_cafe_owner");
                       if (retryErr) { setError("Still couldn't complete owner setup. Please contact support."); setLoading(false); }
-                      else { setCanRetryPromotion(false); toast.success("Cafe created! Let's set up your menu and QR codes."); navigate("/dashboard", { replace: true }); }
+                      else {
+                        try { await recordConsent("owner_signup"); } catch { /* best-effort */ }
+                        setCanRetryPromotion(false); toast.success("Cafe created! Let's set up your menu and QR codes."); navigate("/dashboard", { replace: true }); }
                     }} disabled={loading}>
                       {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Retry owner setup"}
                     </Button>
                   )}
-                  <Button type="submit" variant="hero" className="w-full" size="lg" disabled={loading}>
+                  <Button type="submit" variant="hero" className="w-full" size="lg" disabled={loading || (mode === "signup" && signupStep === 2 && !agreed)}>
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> :
                       signupStep === 1 ? <><ArrowRight className="w-4 h-4 mr-1" /> Continue</> : <><Rocket className="w-4 h-4 mr-1" /> Launch my cafe</>}
                   </Button>

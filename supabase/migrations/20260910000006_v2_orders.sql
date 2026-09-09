@@ -374,6 +374,14 @@ security definer
 set search_path to 'public', 'extensions'
 as $$
 begin
+  -- Whitelist: only the methods the UI can genuinely choose. Prevents a
+  -- hostile client from stamping arbitrary strings onto an order row.
+  if _method not in ('cash', 'upi', 'card') then
+    raise exception 'Unsupported payment method';
+  end if;
+  -- Customer sets intent only — never marks paid. Cash → UPI switching
+  -- (customer changes their mind after choosing Pay at Counter) is exactly
+  -- this call: method flips while payment_status stays 'pending'.
   update public.orders set payment_method = _method, updated_at = now()
   where id = _order_id and customer_user_id = auth.uid() and payment_status != 'paid';
 end $$;
@@ -563,7 +571,19 @@ begin
 
   select * into _o from public.orders where id = _order_id for update;
   if not found then raise exception 'Order not found'; end if;
-  if _o.payment_status = 'paid' then return jsonb_build_object('id', _o.id, 'already_paid', true); end if;
+
+  if _o.payment_status = 'paid' then
+    -- DOUBLE-PAYMENT GUARD: cash was already collected at the counter
+    -- (mark_order_paid sets payment_method='cash' + paid_at) while the
+    -- customer was completing an online payment. Surface it distinctly so
+    -- the edge function can auto-refund the online payment — the customer
+    -- must never be charged twice for one order.
+    if _o.payment_method = 'cash' and _o.paid_at is not null then
+      return jsonb_build_object('id', _o.id, 'already_paid', true, 'already_paid_cash', true);
+    end if;
+    -- Otherwise a genuine idempotent replay (webhook/verify race) — safe.
+    return jsonb_build_object('id', _o.id, 'already_paid', true);
+  end if;
 
   -- Amount sanity check (tolerance ₹1 = 100 paise). total_amount is INR.
   if _paid_amount_paise is not null then

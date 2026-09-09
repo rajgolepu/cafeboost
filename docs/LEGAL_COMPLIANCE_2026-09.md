@@ -77,11 +77,14 @@ that every obligation is mapped against:
 - **Cafe owners/staff:** email login, cafe profile (name/address/phone/
   GSTIN/tax rate), menu data, staff accounts, subscription + billing
   events.
-- **Payments:** Razorpay. **A single platform-level Razorpay account
-  (RAZORPAY_KEY_ID/SECRET env, one key pair) creates orders for all
-  cafes' food payments** — verified in `razorpay-create-order`. Cafes do
-  NOT have individual Razorpay accounts in the current model. This single
-  fact drives the GST "e-commerce operator" analysis in §3.
+- **Payments:** Razorpay. **Per-cafe accounts (2026-09-10): each cafe that
+  offers online payment has its own Razorpay account
+  (`cafe_payment_accounts`, owner-configured in Settings → Payments,
+  secrets write-only, never returned by any API). Food money settles cafe ↔
+  customer directly; the platform account is used ONLY for SaaS
+  subscriptions. Cafes without a configured account offer Pay-at-Counter
+  only. A double-payment guard auto-refunds an online payment when the
+  counter collected cash first.**
 - **Retention:** OTP security logs purged after 1 day (in `otp_create_request`).
   Invoices/orders retained indefinitely by default; `cafes.data_retention_days`
   exists (default 365) but is a per-cafe setting, not a platform erasure job.
@@ -111,7 +114,7 @@ correction, erasure, grievance, breach response.
 | # | Obligation (Act s. / Rule) | Category | Status / what exists |
 |---|---|---|---|
 | 1 | Notice to Data Principal (s.5; Rule 3 itemized description + purposes) | **Implemented** | `/privacy` page: itemized "data we collect and why" list covering phone, name/email/birthday, orders/bookings/loyalty, push subscription, security logs — written to the Rule 3 shape now so no rewrite at May 2027 commencement. `[V]` |
-| 2 | Consent + withdrawal as easy as giving (s.6) | **Implemented (product), Needs policy polish** | Consent is given through use (ordering/booking); withdrawal = "Withdraw consent" button on `/privacy` → tracked request. Not yet a pre-ticked granular consent manager (not required by the Act until Rule 4 consent-manager ecosystem commences ≈Nov 2026). |
+| 2 | Consent + withdrawal as easy as giving (s.6) | **Implemented (product), consent now RECORDED** | Signup records explicit acceptance of the current Terms + Privacy versions (`user_consents` table, `record_consent` RPC, version + surface + timestamp; materially-updated versions flagged `requires_reacceptance` trigger an in-app re-acceptance sheet exactly once). Withdrawal = "Withdraw consent" button on `/privacy` → tracked request. Consent-manager interoperability (Rule 4) commences ≈Nov 2026 — not required before then. |
 | 3 | Right to correction/completion (s.12) | **Implemented** | Profile is customer-editable (`/app/profile`); correction requests tracked in `privacy_requests`. |
 | 4 | Right to erasure (s.12) | **Implemented (request path), professional confirmation for tax retention** | "Erase my data" request lands in super-admin queue; page honestly discloses completed-order/invoice retention may be legally required. **[P/U]** Exact GST retention periods for invoices — confirm with accountant. |
 | 5 | Right to access/port data (s.11) | **Implemented** | `export_my_data()` RPC + one-tap "Download my data" (Profile + /privacy). Returns machine-readable JSON of profile/orders/items/bookings/loyalty. |
@@ -147,29 +150,25 @@ states) threshold `[P/U]` — below threshold, registration is optional but
 B2B customers cannot claim ITC from an unregistered vendor, so registering
 voluntarily is common for SaaS. **Owner decision + CA confirmation.**
 
-**(b) Food orders through the platform (the hard one).** Current model
-from code: **one platform Razorpay account collects food-order payments
-on behalf of cafes.** That makes CafeBoost look like an **e-commerce
-operator (ECO)** under the CGST Act, with the classic consequences as
-generally understood `[P/U]`:
+**(b) Food orders through the platform (the hard one).** RESOLVED IN CODE
+2026-09-10 (backend-v2 migration 14): **food payments now run ONLY through
+each cafe's own Razorpay account** — `cafe_payment_accounts` (owner-configured,
+write-only secrets); the platform-key fallback for food money was removed
+from the edge resolvers. A cafe without a configured account offers
+Pay-at-Counter only (customer UI + edge function both enforce it). CafeBoost
+never touches food money. This is the "Route out" recommended below, now
+implemented — the cafe is the merchant of record for its food sales and
+CafeBoost is only a SaaS vendor to the cafe.
 
-- **s.9(5)**: ECO is liable to pay GST on *restaurant service* supplied
-  through it — BUT after **Notification 76/2020-CGST(R)** `[P/U]` this
-  applies only where the *restaurant is unregistered*; since
-  **Notification 17/2022-CGST(R)** `[P/U]` the restaurant itself pays
-  GST on supplies through ECO when the ECO notifies the supplier.
-- **s.52 TCS**: ECO must collect tax at source on net taxable supplies
-  facilitated through it and file GSTR-8 `[P/U]`. TCS on restaurant
-  services via ECO has been the area of repeated notification changes
-  (17/2022 was later superseded/modified `[U]`) — **do not file anything
-  based on this paragraph.**
-- **Route out (recommended, needs CA sign-off):** if CafeBoost moves food
-  payments to **each cafe's own Razorpay account** (cafe = merchant of
-  record, platform never touches the money) and charges the cafe a SaaS
-  fee, CafeBoost arguably stops being an ECO for food orders and is
-  only a SaaS vendor — the materially simpler GST position. The code
-  already stores per-cafe `razorpay_key_id`/`razorpay_mode` on `cafes`
-  (currently unused), so this is a product decision, not a rebuild.
+Remaining [P/U] as generally understood (CA sign-off still required):
+
+- **s.9(5)**: where the platform collects payment, the ECO can be liable for
+  GST on restaurant service supplied through it. With per-cafe accounts the
+  platform does NOT collect food money — materially weaker ECO exposure.
+- **s.52 TCS**: TCS applies to ECOs facilitating taxable supplies. On the
+  per-cafe model CafeBoost does not collect the consideration — **confirm
+  with a CA that no TCS/GSTR-8 obligation follows** the SaaS-only position.
+- **Do not file anything based on this section without CA confirmation.**
 
 **What exists in the product:** GSTIN + tax-rate capture per cafe
 (owner Settings), proper GST invoice rendering with CGST/SGST split and
@@ -180,8 +179,9 @@ Invoice serial-format/e-invoicing threshold compliance `[U]` — CA item.
 | GST item | Category |
 |---|---|
 | Per-cafe GSTIN/tax-rate capture + split invoice rendering | **Implemented** |
+| Per-cafe payment accounts (cafe = merchant of record for food money) | **Implemented (2026-09-10)** — closes the ECO payment-collection exposure |
 | Platform's own GST registration (SaaS revenue) | **Needs owner decision + CA** |
-| ECO analysis (s.9(5)/s.52) + possibly restructure payments to per-cafe accounts | **Needs professional/legal confirmation — recommended action in §5** |
+| Residual ECO analysis (TCS/GSTR-8 applicability of the SaaS-only position) | **Needs professional/legal confirmation** |
 
 ---
 
@@ -194,10 +194,11 @@ include entity disclosures (legal name, principal address, contact),
 pre-purchase seller details on marketplaces, a grievance officer with
 acknowledgment ~48h and resolution ~1 month, no platform cancellation
 charges, and (2021 amendment) food-delivery platforms displaying
-FSSAI licence/hygiene ratings/delivery timelines. Whether a QR-ordering
-SaaS where the *cafe* runs the storefront is a "marketplace e-commerce
-entity" or merely software used by the cafe **depends on the payment
-collection model** — same fork as GST §3(b).
+FSSAI licence/hygiene ratings/delivery timelines. With the per-cafe
+payment model (implemented 2026-09-10) CafeBoost does not collect food
+money, which supports the "software used by the cafe" position —
+**whether that fully removes marketplace-entity duties still needs
+lawyer confirmation.**
 
 | Item | Category |
 |---|---|
@@ -227,12 +228,11 @@ Needs implementation (display cafe licence when ECO position settled).**
    contact person/email that must appear on /privacy + /terms (DPDP
    notice + E-Commerce entity disclosure). Current placeholder:
    "CafeBoost / hello@cafeboost.app".
-2. **GST engagement:** engage a CA. Decide (a) platform GST registration
-   timing, (b) the payments-model fork: **single platform Razorpay
-   account (ECO exposure)** vs **per-cafe accounts (cafe = merchant)**.
-   Recommend per-cafe — cleaner on GST, TCS, Consumer Rules, refunds and
-   money-laundering exposure; code supports it via existing per-cafe
-   key fields.
+2. **GST engagement:** engage a CA. The payments-model fork is RESOLVED in
+   code (per-cafe accounts, platform never touches food money — see §1/§3).
+   Remaining for the CA: (a) platform GST registration timing for SaaS
+   revenue, (b) confirm the SaaS-only position carries no residual TCS/
+   GSTR-8 obligation.
 3. **Processor contracts:** DPDP processor terms with Supabase, Razorpay,
    Resend, SMS provider, Vercel, Sentry (standard vendor DPAs mostly
    exist — collect + review).
@@ -264,5 +264,25 @@ Commit 8a2ba8a + 9787d5a (branch `feat/production-hardening`):
 - Live-verified end to end: page render, request submit → DB row →
   admin queue → resolve persists, export download, anon rejection.
 
-**Explicitly NOT claimed:** legal compliance. The implemented pieces are
-product groundwork; the §6 owner/legal items are open.
+## 8. Shipped 2026-09-10 (branch `backend-v2`, consent + per-cafe payments)
+
+- `policy_documents` + `user_consents` (migration 14): signup records the
+  exact accepted versions; `pending_reacceptance()` surfaces materially
+  updated versions (`requires_reacceptance=true`) as a one-time in-app
+  sheet — never a nag on every visit.
+- Minimal consent UI (`ConsentCheckbox`) on customer signup (details step)
+  and owner signup (step 2): "I agree to the Terms & Conditions and Privacy
+  Policy" with clickable links to the full documents; submit is disabled
+  until checked. No legal text dumped into the forms.
+- Per-cafe payments (migration 14 + edge changes): `cafes.online_payments_enabled`
+  trigger-synced from `cafe_payment_accounts`; food-money resolvers are
+  per-cafe ONLY; customer UI shows Pay-at-Counter only for unconfigured
+  cafes; `set_cafe_payment_account` hardened (row lock, secret-length
+  sanity, audit rows in `security_audit_log`); double-payment auto-refund
+  when counter cash and an online payment race.
+- Terms v1.1 / Privacy updated: per-cafe payment wording, consent-record
+  disclosure. Policy version 1 seeded (`2026-09-10`).
+
+**Explicitly NOT claimed:** legal compliance. The §6 owner/legal items are
+open (entity identity, CA confirmation of the GST position, processor
+contracts, breach runbook, DLT SMS sender, erasure-vs-tax-retention answer).

@@ -1,14 +1,17 @@
 // Razorpay webhook receiver. Verifies HMAC SHA-256 signature, then marks
 // orders paid / refunded via SECURITY DEFINER RPCs.
 //
-// v2 per-cafe accounts: the HMAC secret is the ORDER'S CAFE's webhook
-// secret when that cafe has its own Razorpay account configured, else the
-// platform's RAZORPAY_WEBHOOK_SECRET. Resolving which secret to use needs
-// the cafe id, which comes from the (untrusted) body — that's still safe:
-// a forged body naming another cafe's order gets verified against THAT
-// cafe's secret, which the forger cannot sign. Fail closed throughout.
+// v2.1 per-cafe accounts: the HMAC secret is STRICTLY the order's cafe's
+// own webhook secret — the one configured in that cafe's Razorpay
+// dashboard (and stored in its cafe_payment_accounts row). There is no
+// platform fallback for food-payment events (2026-09-10): an event whose
+// cafe has no configured account, or whose secret doesn't verify, is
+// rejected. Resolving which secret to use needs the cafe id, which comes
+// from the (untrusted) body — that's still safe: a forged body naming
+// another cafe's order gets verified against THAT cafe's secret, which
+// the forger cannot sign. Fail closed throughout.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { keysForWebhookOrder, webhookSecretFor } from "../_shared/razorpayKeys.ts";
+import { keysForWebhookOrder, webhookSecretFor, refundPayment } from "../_shared/razorpayKeys.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -62,7 +65,7 @@ Deno.serve(async (req) => {
   // Identify the cafe this event belongs to from the payload (untrusted —
   // it only picks WHICH secret verifies the signature; a forged cafe id
   // still has to produce a valid HMAC over this exact body under that
-  // cafe's secret to pass).
+  // cafe's secret to pass). No configured account → unprocessable: reject.
   let evt: WebhookEvent;
   try {
     evt = JSON.parse(body);
@@ -75,9 +78,9 @@ Deno.serve(async (req) => {
   const paymentId = typeof entity.id === "string" ? entity.id : null;
 
   const resolved = await keysForWebhookOrder(admin, orderIdFromNotes, paymentId);
-  const secret = resolved ? await webhookSecretFor(admin, resolved.keys) : Deno.env.get("RAZORPAY_WEBHOOK_SECRET") ?? null;
-  if (!secret) {
-    console.error("no webhook secret configured for this event's cafe (or platform) — rejecting");
+  const secret = resolved ? await webhookSecretFor(admin, resolved.keys) : null;
+  if (!resolved || !secret) {
+    console.error("no configured payment account/webhook secret for this event's cafe — rejecting");
     return new Response("webhook secret not configured", { status: 500 });
   }
 
@@ -96,7 +99,7 @@ Deno.serve(async (req) => {
         throw new Error("payment.captured payload missing positive amount");
       }
       if (orderId) {
-        const { error: rpcErr } = await admin.rpc("record_payment_capture", {
+        const { data: rpcData, error: rpcErr } = await admin.rpc("record_payment_capture", {
           _order_id: orderId,
           _method: pay.method ?? "upi",
           _rzp_order_id: pay.order_id ?? null,
@@ -113,6 +116,27 @@ Deno.serve(async (req) => {
           console.error("record_payment_capture failed:", rpcErr.message, rpcErr);
           throw new Error(`record_payment_capture failed: ${rpcErr.message}`);
         }
+
+        // Double-payment guard (mirror of razorpay-verify): cash collected
+        // at the counter first → auto-refund this online payment in full.
+        const alreadyPaidCash =
+          (rpcData as { already_paid_cash?: boolean } | null)?.already_paid_cash === true;
+        if (alreadyPaidCash) {
+          try {
+            await refundPayment(resolved.keys, pay.id!);
+            await admin.from("payment_attempts").insert({
+              order_id: orderId, cafe_id: resolved.cafeId, event: "double_payment.auto_refund",
+              razorpay_order_id: pay.order_id, razorpay_payment_id: pay.id,
+              amount: (pay.amount ?? 0) / 100, status: "refunded",
+              raw: { reason: "cash_collected_first", refunded_via: "webhook" },
+            });
+          } catch (refundErr) {
+            console.error("AUTO-REFUND FAILED (webhook) — manual refund needed:", refundErr,
+              { order_id: orderId, razorpay_payment_id: pay.id, cafe_id: resolved.cafeId });
+          }
+          return new Response("ok");
+        }
+
         // RPC succeeded — also auto-accept the order for kitchen
         await admin.from("orders").update({
           status: "accepted",

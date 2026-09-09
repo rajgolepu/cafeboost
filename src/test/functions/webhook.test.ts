@@ -17,11 +17,29 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 // Chainable Supabase mock: supports the query-builder patterns the webhook
 // uses — .from().update().eq().eq(), .from().select().eq().single(), and
 // .from().upsert() (terminal calls resolve like real promises).
+//
+// Per-cafe webhook secrets (2026-09-10): keysForWebhookOrder resolves the
+// order's cafe, then keysForCafe reads cafe_payment_accounts. The builder
+// serves the ORDER for .from('orders') and the CAFE ACCOUNT for
+// .from('cafe_payment_accounts') — matched on the table name via from().
 function makeClient() {
   const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
   const single = vi.fn().mockResolvedValue({ data: { cafe_id: 'cafe_123' }, error: null });
-  const maybeSingle = vi.fn().mockResolvedValue({ data: { id: 'order_123', cafe_id: 'cafe_123' }, error: null });
-
+  const maybeSingle = vi.fn().mockImplementation(function (this: { __table?: string }) {
+    // Default (orders lookup): the order row.
+    if (this.__table !== 'cafe_payment_accounts') {
+      return Promise.resolve({ data: { id: 'order_123', cafe_id: 'cafe_123' }, error: null });
+    }
+    // Per-cafe account with the SAME webhook secret the tests sign with.
+    return Promise.resolve({
+      data: {
+        razorpay_key_id: 'cafe_key',
+        razorpay_key_secret: 'cafe_secret',
+        razorpay_webhook_secret: 'test_secret',
+      },
+      error: null,
+    });
+  });
   function builder(): Record<string, ReturnType<typeof vi.fn>> {
     const o: Record<string, ReturnType<typeof vi.fn>> = {};
     for (const m of ['eq', 'update', 'insert', 'upsert', 'select', 'limit', 'order']) {
@@ -33,7 +51,12 @@ function makeClient() {
     o.then = undefined;
     return o;
   }
-  const from = vi.fn().mockImplementation(builder);
+  const from = vi.fn().mockImplementation((table: string) => {
+    const b = builder();
+    (b as unknown as { __table?: string }).__table = table;
+    (maybeSingle as unknown as { __table?: string }).__table = table;
+    return b;
+  });
   return { rpc, from, single, maybeSingle, builder };
 }
 
@@ -70,13 +93,59 @@ describe('Razorpay Webhook Edge Function', () => {
   });
 
   it('rejects webhooks with an invalid signature', async () => {
+    // The body identifies an order (so a cafe + secret resolve — per-cafe
+    // only since 2026-09-10), but the signature is garbage: must 401.
+    const payload = {
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_bad_sig',
+            amount: 1000,
+            order_id: 'rzp_ord_123',
+            status: 'captured',
+            notes: { cafe_order_id: 'order_123' }
+          }
+        }
+      }
+    };
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { 'x-razorpay-signature': 'deadbeef' },
-      body: JSON.stringify({ event: 'payment.captured', payload: {} }),
+      body: JSON.stringify(payload),
     });
     const res = await handler(req);
     expect(res.status).toBe(401);
+  });
+
+  it('rejects events whose cafe has no configured payment account (no platform fallback)', async () => {
+    // Per-cafe-only: an event naming an order/cafe with NO account row
+    // cannot be verified under any secret — reject before HMAC. Both the
+    // orders lookup and the account lookup miss.
+    const defaultImpl = client.maybeSingle.getMockImplementation();
+    client.maybeSingle.mockResolvedValue({ data: null, error: null });
+    const payload = {
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_orphan',
+            amount: 1000,
+            order_id: 'rzp_ord_123',
+            status: 'captured',
+            notes: { cafe_order_id: 'order_123' }
+          }
+        }
+      }
+    };
+    const req = new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'x-razorpay-signature': 'deadbeef' },
+      body: JSON.stringify(payload),
+    });
+    const res = await handler(req);
+    expect(res.status).toBe(500); // unprocessable, Razorpay retries + alerts
+    client.maybeSingle.mockImplementation(defaultImpl!);
   });
 
   it('processes payment.captured event (marks paid + auto-accepts + audit log)', async () => {

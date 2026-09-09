@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { currencySymbol } from "@/lib/currency";
 import { useState } from "react";
 import { placeOrder } from "@/services/orderService";
+import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
 
 /**
  * Full-page cart view at /app/cart.
@@ -32,6 +33,8 @@ export default function Cart() {
   const location = useLocation();
   const [placing, setPlacing] = useState(false);
   const [paidOrder, setPaidOrder] = useState<{ id: string; total: number } | null>(null);
+  const { data: paymentOpts } = useCafePaymentOptions(cafe?.id);
+  const onlinePayments = paymentOpts?.online_payments === true;
 
   useEffect(() => { document.title = "Cart · CafeBoost"; }, []);
 
@@ -194,6 +197,7 @@ export default function Cart() {
             amount={paidOrder.total}
             customerName={realName(profile?.full_name, profile?.phone) ?? "Guest"}
             customerPhone={profile?.phone}
+            onlinePayments={onlinePayments}
             onPaid={() => { setPaidOrder(null); navigate("/app/orders"); }}
           />
         )}

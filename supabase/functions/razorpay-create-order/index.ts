@@ -1,13 +1,14 @@
 // Creates a Razorpay order for a given cafe order. Returns the Razorpay
 // order id + key id for the client to launch checkout.
 //
-// v2: keys resolve PER-CAFE (owner-configured account first, platform
-// keys as fallback) — the returned key_id is whichever account will
-// actually settle the payment, so checkout always launches against the
-// right merchant.
+// v2.1: keys resolve PER-CAFE ONLY — the cafe owner's own configured
+// account. There is NO platform fallback for food money (2026-09-10): a
+// cafe without a configured account does not offer online payment at all,
+// and this function returns 409 if called anyway. SaaS subscriptions remain
+// platform-billed (separate function).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isUuid } from "../_shared/http.ts";
-import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
+import { keysForCafe, rzpAuthHeader, NO_CAFE_ACCOUNT } from "../_shared/razorpayKeys.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
@@ -43,7 +44,11 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const keys = await keysForCafe(admin, order.cafe_id);
-    if (!keys) throw new Error("Razorpay keys not configured");
+    // No per-cafe account → no online payment for this cafe's food money.
+    // The UI hides the option; this is the server-side gate (defense in depth).
+    if (!keys) {
+      return json({ error: NO_CAFE_ACCOUNT }, 409, req.headers.get("origin"));
+    }
 
     // If we already have a razorpay order id, reuse it (strip internal fields from response)
     if (order.razorpay_order_id) {

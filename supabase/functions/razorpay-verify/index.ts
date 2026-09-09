@@ -13,13 +13,20 @@
 //     amount (not the client's, not the DB row's) is what we pass to the
 //     `record_payment_capture` RPC for validation against the order total.
 //
-// v2: keys resolve PER-CAFE (owner-configured account first, platform
-// fallback). The signature and the payment re-fetch both use the SAME
-// resolved account that created the Razorpay order — a mixed-account
-// verification would always fail.
+// v2.1: keys resolve PER-CAFE ONLY (the cafe's own configured account; the
+// platform-key fallback for food money was removed 2026-09-10). The
+// signature and the payment re-fetch both use the SAME resolved account
+// that created the Razorpay order — a mixed-account verification would
+// always fail.
+//
+// DOUBLE-PAYMENT GUARD: if the order turns out to have been paid at the
+// counter by cash (runner confirmed collection) while the customer was
+// completing this online payment, the online payment is AUTO-REFUNDED in
+// full via the same account that took it. The customer sees a clear
+// message instead of silently being charged twice.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isNonEmptyString, isUuid } from "../_shared/http.ts";
-import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
+import { keysForCafe, rzpAuthHeader, refundPayment, NO_CAFE_ACCOUNT } from "../_shared/razorpayKeys.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -97,11 +104,11 @@ Deno.serve(async (req) => {
       return json({ error: "Payment does not belong to this order" }, 400, req.headers.get("origin"));
     }
 
-    // Resolve the keys that own this order's payment — the cafe's account
-    // when configured, else platform. Same account must verify the
-    // signature AND re-fetch the payment.
+    // Resolve the keys that own this order's payment — strictly the cafe's
+    // own account (no platform fallback for food money). Same account must
+    // verify the signature AND re-fetch the payment.
     const keys = await keysForCafe(admin, order.cafe_id);
-    if (!keys) throw new Error("Razorpay keys not configured");
+    if (!keys) return json({ error: NO_CAFE_ACCOUNT }, 409, req.headers.get("origin"));
 
     // Verify checkout signature
     const signedBody = razorpay_order_id + "|" + razorpay_payment_id;
@@ -122,7 +129,7 @@ Deno.serve(async (req) => {
     }
 
     // Mark as paid — the RPC validates the amount against the order total (±₹1)
-    const { error: rpcErr } = await admin.rpc("record_payment_capture", {
+    const { data: rpcData, error: rpcErr } = await admin.rpc("record_payment_capture", {
       _order_id: order_id,
       _method: payment.method ?? null,
       _rzp_order_id: razorpay_order_id,
@@ -137,6 +144,30 @@ Deno.serve(async (req) => {
       if (!rpcErr.message.includes("already paid")) {
         throw new Error("payment recording failed");
       }
+    }
+
+    // Double-payment guard: cash was collected at the counter while this
+    // online payment completed. Refund the online payment in full — the
+    // customer must never be charged twice for one order.
+    const alreadyPaidCash =
+      !rpcErr && (rpcData as { already_paid_cash?: boolean } | null)?.already_paid_cash === true;
+    if (alreadyPaidCash) {
+      try {
+        await refundPayment(keys, razorpay_payment_id);
+        await admin.from("payment_attempts").insert({
+          order_id: order_id, cafe_id: order.cafe_id, event: "double_payment.auto_refund",
+          razorpay_order_id, razorpay_payment_id, amount: payment.amount / 100,
+          status: "refunded", raw: { reason: "cash_collected_first", refunded_via: "verify" },
+        });
+      } catch (refundErr) {
+        // Refund failed (Razorpay outage?): flag loudly for manual refund —
+        // the money is real and must go back. Never silently swallow this.
+        console.error("AUTO-REFUND FAILED — manual refund needed:", refundErr,
+          { order_id, razorpay_payment_id, cafe_id: order.cafe_id });
+      }
+      return json({
+        error: "This order was already paid at the counter. Your online payment is being refunded in full (3–5 working days).",
+      }, 409, req.headers.get("origin"));
     }
 
     // Auto-accept the order (no-op if the webhook already did)

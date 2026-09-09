@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Trash2, ShoppingBag, X, Lock, Loader2, ChevronUp, Minus, Plus, UtensilsCrossed, Receipt, ChefHat } from "lucide-react";
 import { useCart } from "@/lib/cartContext";
 import { useActiveCafe } from "@/lib/cafeContext";
+import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
 import { useAuth } from "@/hooks/useAuth";
 import { realName } from "@/lib/profileDisplay";
 import { PaymentDialog } from "@/components/PaymentDialog";
@@ -26,6 +27,8 @@ export function FloatingCart() {
   const cafe = useActiveCafe();
   const navigate = useNavigate();
   const location = useLocation();
+  const { data: paymentOpts } = useCafePaymentOptions(cafe?.id);
+  const onlinePayments = paymentOpts?.online_payments === true;
 
   const [tableNo, setTableNo] = useState("");
   // Re-sync tableNo when cafe changes (e.g. QR scan in a different cafe)
@@ -433,6 +436,7 @@ export function FloatingCart() {
           amount={paidOrder.total}
           customerName={realName(profile?.full_name, profile?.phone) ?? "Guest"}
           customerPhone={profile?.phone}
+          onlinePayments={onlinePayments}
           onPaid={() => {
             setPaidOrder(null);
             setJustPlacedOrder(null);

@@ -101,6 +101,14 @@ test.describe('Live Order Lifecycle', () => {
       .catch(() => false);
     if (detailsNeeded) {
       await details.fill('E2E Customer');
+      // Signup consent (2026-09-10): the details step requires accepting
+      // Terms & Conditions / Privacy Policy before "Start ordering"
+      // enables. Tick the checkbox — this is part of the real journey.
+      const consent = customerPage.locator('#policy-consent');
+      await consent.waitFor({ state: 'visible', timeout: 5000 });
+      if (!(await consent.isChecked())) {
+        await consent.click({ force: true }); // visually hidden input — style the label, click the input
+      }
       await customerPage.getByRole('button', { name: /Start ordering/i }).click();
     }
     await expect(customerPage).toHaveURL(/.*discover|.*app/, { timeout: 30000 });
@@ -125,8 +133,10 @@ test.describe('Live Order Lifecycle', () => {
     await customerPage.locator('button:has-text("Pay")').click();
 
     console.log('🚀 Customer: Selecting Cash payment...');
-    await customerPage.waitForSelector('button:has-text("Pay Cash at Counter")', { timeout: 15000 });
-    await customerPage.locator('button:has-text("Pay Cash at Counter")').click();
+    // 2026-09-10 payment gating: Brew & Bite has no cafe Razorpay account
+    // configured, so the customer sees "Pay at Counter" only (no UPI).
+    await customerPage.waitForSelector('button:has-text("Pay at Counter")', { timeout: 15000 });
+    await customerPage.locator('button:has-text("Pay at Counter")').click();
 
     await customerPage.waitForURL(/.*app\/orders/, { timeout: 20000 });
 

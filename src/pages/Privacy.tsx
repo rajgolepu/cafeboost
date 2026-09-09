@@ -74,12 +74,13 @@ export default function PrivacyPage() {
   };
 
   return (
-    <LegalPageShell title="Privacy" updated="7 September 2026">
+    <LegalPageShell title="Privacy" updated="10 September 2026">
       <p>
         CafeBoost is an ordering, booking and loyalty app for cafes. This page explains,
         in plain language, what personal data we collect when you use it, why we collect
         it, and how you stay in control of it. It applies to customers using the CafeBoost
-        app at a participating cafe.
+        app at a participating cafe. When you create an account we record which version
+        of this policy and our terms you accepted, and when.
       </p>
 
       <LegalSection heading="Data we collect and why">
@@ -120,9 +121,11 @@ export default function PrivacyPage() {
         <p>
           Your order details (items, table, name) are visible to the cafe you ordered
           from, so they can prepare and serve your order — that is the service you asked
-          for. Loyalty points are shared with that cafe. Payment card details never reach
-          CafeBoost: they go directly to our payment provider (Razorpay). We share data
-          with a provider only where necessary to deliver the service you requested.
+          for. Loyalty points are shared with that cafe. When you pay online, the payment
+          is processed by the <strong>cafe's own payment provider account</strong> —
+          your card/UPI details go directly from you to that provider (Razorpay), never
+          to CafeBoost. We share data with a provider only where necessary to deliver
+          the service you requested.
         </p>
       </LegalSection>
 

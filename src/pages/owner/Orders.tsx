@@ -74,6 +74,11 @@ export default function OwnerOrders() {
   const [denyRefundDialog, setDenyRefundDialog] = useState<{ open: boolean; orderId: string | null; reason: string }>({ open: false, orderId: null, reason: "" });
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  // In-flight status transitions: id → the status we're advancing to.
+  // Guards double-clicks/double-taps on Accept/etc — the second click is a
+  // no-op while the RPC is still in flight (previously it double-fired the
+  // RPC; on a slow network both landed and the second failed visibly).
+  const [advancing, setAdvancing] = useState<Record<string, Status>>({});
 
   const invalidate = useDebouncedCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["owner-orders", cafe?.id] });
@@ -87,7 +92,12 @@ export default function OwnerOrders() {
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, (payload) => {
         if (payload.new && payload.eventType === "UPDATE") {
           const updated = payload.new as OwnerOrder;
-          queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe.id], (old) =>
+          // Patch EVERY tab's cache for this cafe (the live/completed/
+          // cancelled variants share the ["owner-orders", cafeId] prefix —
+          // patching only the prefix-less key silently missed the active
+          // one, which is why status changes felt slow: they waited for
+          // the debounced full refetch).
+          queryClient.setQueriesData<OwnerOrder[]>({ queryKey: ["owner-orders", cafe.id] }, (old) =>
             old?.map((o) => (o.id === updated.id ? { ...o, ...updated } : o)),
           );
         }
@@ -100,15 +110,21 @@ export default function OwnerOrders() {
   }, [cafe, invalidate, queryClient]);
 
   const updateStatus = async (id: string, status: Status) => {
-    queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe?.id], (old) =>
+    if (advancing[id]) return; // in flight — ignore the double-tap
+    setAdvancing((m) => ({ ...m, [id]: status }));
+    queryClient.setQueriesData<OwnerOrder[]>({ queryKey: ["owner-orders", cafe?.id] }, (old) =>
       old?.map((o) => (o.id === id ? { ...o, status } : o)),
     );
-    const { error } = await supabase.rpc("advance_order_workflow", { _order_id: id, _next_status: status });
-    if (error) {
-      toast.error(error.message);
-      invalidate();
-    } else {
-      invalidate();
+    try {
+      const { error } = await supabase.rpc("advance_order_workflow", { _order_id: id, _next_status: status });
+      if (error) {
+        toast.error(error.message);
+        invalidate();
+      } else {
+        invalidate();
+      }
+    } finally {
+      setAdvancing((m) => { const n = { ...m }; delete n[id]; return n; });
     }
   };
   const cancelOrder = (id: string) => {
@@ -331,8 +347,15 @@ export default function OwnerOrders() {
                     </div>
                   )}
                   {next && !o.cancellation_requested && (
-                    <Button variant={next.variant} size="sm" onClick={() => updateStatus(o.id, next.to)} disabled={next.to === "completed" && o.payment_status !== "paid"}>
-                      {next.label}
+                    <Button
+                      variant={next.variant}
+                      size="sm"
+                      onClick={() => updateStatus(o.id, next.to)}
+                      disabled={(next.to === "completed" && o.payment_status !== "paid") || o.id in advancing}
+                    >
+                      {o.id in advancing
+                        ? <Loader2 className="w-3 h-3 animate-spin" />
+                        : next.label}
                     </Button>
                   )}
                   {o.status !== 'completed' && o.status !== 'cancelled' && !o.cancellation_requested && (

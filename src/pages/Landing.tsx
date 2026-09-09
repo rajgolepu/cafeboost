@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { Logo } from "@/components/Logo";
-import { AnimatedCounter } from "@/components/AnimatedCounter";
+import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
 import { MeshGradient } from "@/components/MeshGradient";
 import { HeroParallax } from "@/components/HeroParallax";
 import { LiveMarquee } from "@/components/LiveMarquee";
@@ -466,7 +466,7 @@ export default function Landing() {
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Today's revenue</p>
                       <p className="font-mono-numbers font-bold text-lg text-foreground mt-0.5">
-                        ₹<AnimatedCounter to={12847} duration={2} />
+                        ₹<AnimatedCounter value={12847} duration={2} />
                       </p>
                     </div>
                     <div className="shrink-0 w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center float-icon-pulse">
@@ -654,7 +654,7 @@ export default function Landing() {
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
                     <p className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tighter text-foreground">
                       <AnimatedCounter
-                        to={s.value}
+                        value={s.value}
                         duration={2}
                         format={pad}
                         className="inline-block min-w-[1.6ch] text-center tabular-nums"

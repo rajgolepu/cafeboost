@@ -21,19 +21,28 @@ type Props = {
   customerPhone?: string | null;
   /** When true, runner is collecting from a customer (offer cash + show-QR options). */
   runnerMode?: boolean;
+  /** Whether this cafe accepts ONLINE payment (own Razorpay account configured).
+   *  When false the customer sees Pay-at-Counter only. */
+  onlinePayments?: boolean;
   onPaid?: () => void;
 };
 
 /**
  * Unified payment dialog for both customers and runners.
  *
- * - Customer: pick UPI (Razorpay) or "I'll pay cash at the counter".
+ * - Customer: pick UPI (Razorpay, only when the cafe accepts online payments)
+ *   or "I'll pay cash at the counter".
  * - Runner: pick cash or "show UPI QR to customer". The dialog polls payment
  *   status while waiting so the moment the webhook confirms the capture the
  *   UI flips to "Paid" and closes.
+ * - Counter → online switch: after choosing cash the customer can still pay
+ *   online later ("Pay Online Now"); set_payment_method flips the intent.
+ *   If the counter already collected by then, razorpay-verify auto-refunds
+ *   the online payment — the customer is never charged twice.
  */
 export function PaymentDialog({
-  open, onOpenChange, orderId, cafeId, cafeName, amount, customerName, customerPhone, runnerMode, onPaid,
+  open, onOpenChange, orderId, cafeId, cafeName, amount, customerName, customerPhone, runnerMode,
+  onlinePayments = false, onPaid,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [waitingUpi, setWaitingUpi] = useState(false);
@@ -122,6 +131,16 @@ export function PaymentDialog({
             if (error || (data && (data as { error?: string }).error)) {
               // Verification FAILED — show error, do NOT mark as paid.
               const msg = (data as { error?: string })?.error ?? error?.message ?? "Verification failed";
+              // Cash was collected at the counter while this online payment
+              // completed — it is auto-refunded server-side. Tell the customer
+              // instead of showing a scary "unverified" message.
+              if (msg.includes("already paid at the counter")) {
+                toast.info(msg);
+                setPaid(true);
+                onPaid?.();
+                setTimeout(() => onOpenChange(false), 1200);
+                return;
+              }
               toast.error(`Payment unverified: ${msg}. If money was deducted, it will be auto-refunded within 5-7 days.`);
               setPaid(false);
               return;
@@ -141,8 +160,8 @@ export function PaymentDialog({
       });
     } catch (e) {
       const msg = (e as Error).message || "Payment failed";
-      if (msg.includes("keys not configured") || msg.includes("RAZORPAY")) {
-        toast.error("Payment gateway not configured yet. Please contact the cafe owner.");
+      if (msg.includes("Online payments are not available") || msg.includes("keys not configured") || msg.includes("RAZORPAY")) {
+        toast.error("Online payment isn't available here — please pay at the counter.");
       } else if (msg.includes("already paid")) {
         toast.info("This order is already paid!");
       } else {
@@ -193,14 +212,20 @@ export function PaymentDialog({
             </div>
             <div className="bg-muted p-3 rounded-lg text-xs flex items-start gap-2 text-left">
               <CheckCircle2 className="w-4 h-4 text-success mt-0.5 shrink-0" />
-              <p>You can still pay online anytime from your <b>Orders</b> page if you change your mind.</p>
+              <p>
+                {onlinePayments
+                  ? <>You can still pay online anytime from your <b>Orders</b> page if you change your mind.</>
+                  : <>Your order is on its way — hand over cash at the <b>counter</b> or to a <b>runner</b> when you collect.</>}
+              </p>
             </div>
             <div className="flex flex-col gap-2">
-              <Button variant="hero" className="w-full h-12" onClick={() => { setCashToken(false); setWaitingUpi(false); }}>
-                Pay Online Now
-              </Button>
+              {onlinePayments && (
+                <Button variant="hero" className="w-full h-12" onClick={() => { setCashToken(false); setWaitingUpi(false); }}>
+                  Pay Online Now
+                </Button>
+              )}
               <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => onOpenChange(false)}>
-                Pay cash later (Close)
+                Pay at counter later (Close)
               </Button>
             </div>
           </div>
@@ -213,76 +238,79 @@ export function PaymentDialog({
             </div>
             <Button variant="ghost" size="sm" onClick={() => setWaitingUpi(false)}><X className="w-4 h-4 mr-1" /> Cancel & choose another method</Button>
           </div>
-        ) : (
-          <div className="space-y-3">
-            {runnerMode ? (
-              <div className="space-y-4">
-                <div className="rounded-xl bg-muted/50 p-4 text-center">
-                  <p className="text-3xl font-bold">{fmtMoney(amount)}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Amount to collect from {customerName ?? "customer"}</p>
-                </div>
-
-                <Button
-                  onClick={confirmCashCollected}
-                  variant="default"
-                  size="lg"
-                  className="w-full gap-2 h-16 text-base"
-                  disabled={busy}
-                >
-                  <Banknote className="w-6 h-6" />
-                  <div className="text-left flex-1">
-                    <p className="font-bold">Collect {fmtMoney(amount)} Cash</p>
-                    <p className="text-[11px] opacity-80 font-normal">Tap after receiving cash from customer</p>
-                  </div>
-                </Button>
-
-                <Button
-                  onClick={payUpi}
-                  variant="outline"
-                  size="lg"
-                  className="w-full gap-2 h-14"
-                  disabled={busy}
-                >
-                  <Smartphone className="w-5 h-5" />
-                  <div className="text-left flex-1">
-                    <p className="font-semibold">Show UPI QR to Customer</p>
-                    <p className="text-[11px] opacity-80 font-normal">Customer scans and pays via GPay / PhonePe</p>
-                  </div>
-                </Button>
-              </div>
             ) : (
               <div className="space-y-3">
-                <Button
-                  onClick={payUpi}
-                  variant="hero"
-                  size="lg"
-                  className="w-full gap-2 h-14"
-                  disabled={busy}
-                >
-                  <Smartphone className="w-5 h-5" />
-                  <div className="text-left flex-1">
-                    <p className="font-semibold">Pay with UPI</p>
-                    <p className="text-[11px] opacity-80 font-normal">GPay · PhonePe · Paytm · any UPI app</p>
-                  </div>
-                </Button>
+                {runnerMode ? (
+                  <div className="space-y-4">
+                    <div className="rounded-xl bg-muted/50 p-4 text-center">
+                      <p className="text-3xl font-bold">{fmtMoney(amount)}</p>
+                      <p className="text-xs text-muted-foreground mt-1">Amount to collect from {customerName ?? "customer"}</p>
+                    </div>
 
-                <Button
-                  onClick={chooseCash}
-                  variant="outline"
-                  size="lg"
-                  className="w-full gap-2 h-14"
-                  disabled={busy}
-                >
-                  <Banknote className="w-5 h-5" />
-                  <div className="text-left flex-1">
-                    <p className="font-semibold">Pay Cash at Counter</p>
-                    <p className="text-[11px] opacity-80 font-normal">Order is sent now — pay when you collect</p>
+                    <Button
+                      onClick={confirmCashCollected}
+                      variant="default"
+                      size="lg"
+                      className="w-full gap-2 h-16 text-base"
+                      disabled={busy}
+                    >
+                      <Banknote className="w-6 h-6" />
+                      <div className="text-left flex-1">
+                        <p className="font-bold">Collect {fmtMoney(amount)} Cash</p>
+                        <p className="text-[11px] opacity-80 font-normal">Tap after receiving cash from customer</p>
+                      </div>
+                    </Button>
+
+                    <Button
+                      onClick={payUpi}
+                      variant="outline"
+                      size="lg"
+                      className="w-full gap-2 h-14"
+                      disabled={busy}
+                      hidden={!onlinePayments}
+                    >
+                      <Smartphone className="w-5 h-5" />
+                      <div className="text-left flex-1">
+                        <p className="font-semibold">Show UPI QR to Customer</p>
+                        <p className="text-[11px] opacity-80 font-normal">Customer scans and pays via GPay / PhonePe</p>
+                      </div>
+                    </Button>
                   </div>
-                </Button>
+                ) : (
+                  <div className="space-y-3">
+                    {onlinePayments && (
+                      <Button
+                        onClick={payUpi}
+                        variant="hero"
+                        size="lg"
+                        className="w-full gap-2 h-14"
+                        disabled={busy}
+                      >
+                        <Smartphone className="w-5 h-5" />
+                        <div className="text-left flex-1">
+                          <p className="font-semibold">Pay with UPI</p>
+                          <p className="text-[11px] opacity-80 font-normal">GPay · PhonePe · Paytm · any UPI app</p>
+                        </div>
+                      </Button>
+                    )}
+
+                    <Button
+                      onClick={chooseCash}
+                      variant={onlinePayments ? "outline" : "hero"}
+                      size="lg"
+                      className="w-full gap-2 h-14"
+                      disabled={busy}
+                    >
+                      <Banknote className="w-5 h-5" />
+                      <div className="text-left flex-1">
+                        <p className="font-semibold">Pay at Counter</p>
+                        <p className="text-[11px] opacity-80 font-normal">Order is sent now — pay when you collect</p>
+                      </div>
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );

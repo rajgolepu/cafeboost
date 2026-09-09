@@ -10,6 +10,7 @@ import { ConnectivityBanner } from "@/components/ConnectivityBanner";
 import { AuthProvider } from "@/hooks/useAuth";
 import { GuestSessionGuard } from "@/components/GuestSessionGuard";
 import { WorkspaceRouter } from "@/components/WorkspaceRouter";
+import { PolicyReacceptance } from "@/components/PolicyReacceptance";
 import { CartProvider } from "@/lib/cartContext";
 import { FloatingCart } from "@/components/FloatingCart";
 import { PageShell } from "@/components/PageShell";
@@ -80,8 +81,6 @@ const queryClient = new QueryClient({
   },
 });
 
-const CustomerAppRoutes = () => null; // Deprecated — routes now declared directly in App's <Routes>
-
 const App = () => {
   // LAG FIX: idle-preload all customer chunks after the main bundle is
   // interactive. By the time the user taps the bottom nav, all chunks
@@ -105,6 +104,11 @@ const App = () => {
           <AuthProvider>
             <GuestSessionGuard />
             <WorkspaceRouter />
+            {/* Materially-updated policies gate: app-shell level so it
+                follows the signed-in CUSTOMER session on ANY route
+                (discover, cafe public page, app), not just /app/*.
+                Renders nothing unless a flagged version is unaccepted. */}
+            <PolicyReacceptance surface="customer" />
             <ErrorBoundary>
               <Suspense fallback={<PageShell />}>
                 <Routes>
