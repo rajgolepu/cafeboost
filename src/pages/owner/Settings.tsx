@@ -365,7 +365,7 @@ export default function OwnerSettings() {
             <div className="rounded-lg border border-border p-4 space-y-3">
               <div>
                 <Label>PIN fallback</Label>
-                <p className="text-xs text-muted-foreground">Set a 4–8 digit PIN as a backup pairing method. Useful if pairing-code rotation locks staff out.</p>
+                <p className="text-xs text-muted-foreground">Set a 4–8 digit PIN as a backup pairing method — staff pairs with it plus your cafe shortcode <span className="font-mono font-semibold">{cafe?.slug ?? "…"}</span> (Settings → KDS on the tablet, then “PIN fallback”). No pairing code needed.</p>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1"><Label className="text-xs">PIN</Label><Input type="password" inputMode="numeric" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" /></div>

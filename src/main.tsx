@@ -6,29 +6,20 @@ import { preloadAllCustomerChunks } from "./lib/prefetchers";
 import { scrubSentryEvent } from "./lib/sentry-scrub";
 
 if (import.meta.env.VITE_SENTRY_DSN) {
-  const isProd = import.meta.env.VITE_ENVIRONMENT === "production";
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.VITE_ENVIRONMENT || (import.meta.env.DEV ? "development" : "production"),
+    // COLD-LOAD PERF (2026-09-10): browser tracing + session-replay
+    // integrations cost ~90KB of SDK machinery on the critical path plus
+    // constant instrumentation/replay overhead — paid by every first-time
+    // visitor, useful in a small fraction of sessions. Error capture (with
+    // full DPDP scrubbing) keeps 100% coverage; traces/replay were 10%
+    // sampled anyway. Re-enable replay later behind a lazy loader if
+    // diagnosis needs it.
+    //
     // We scrub aggressively in beforeSend; never opt into default PII either.
     sendDefaultPii: false,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        // Session replays must never record what customers type
-        // (emails, phone numbers, addresses). Inputs are masked; text
-        // nodes can be selectively masked with the `sentry-mask` class.
-        maskAllInputs: true,
-        maskTextClass: "sentry-mask",
-      }),
-    ],
-    // Performance Monitoring — 100% in dev, 10% in production
-    tracesSampleRate: isProd ? 0.1 : 1.0,
-    // Propagate traces to Supabase API calls
-    tracePropagationTargets: ["localhost", /\.supabase\.co\/rest\//, /\.supabase\.co\/functions\//],
-    // Session Replay — 10% of sessions, 100% of error sessions
-    replaysSessionSampleRate: isProd ? 0.1 : 1.0,
-    replaysOnErrorSampleRate: 1.0,
+    tracesSampleRate: 0,
     // DPDP/GDPR: strip emails, phone numbers, tokens and free-text bodies
     // from every outgoing event before it leaves the browser.
     beforeSend: scrubSentryEvent,
@@ -43,6 +34,19 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 void import("./pages/CustomerLanding");
 void import("./pages/Landing");
 void import("./pages/Auth");
+
+// ─── SW update freshness (2026-09-10 prod fix) ──────────────────────────
+// autoUpdate SWs check for a new build only on page load; a tab left open
+// across a deploy serves mixed old/new code indefinitely (a source of
+// "works locally, weird on prod" drift). Poll for updates hourly; the
+// workbox SW already skipWaiting+clientsClaim, so the new build takes over
+// as soon as it's downloaded.
+if ("serviceWorker" in navigator && window.location.protocol === "https:") {
+  setInterval(
+    () => { void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.update())); },
+    60 * 60 * 1000,
+  );
+}
 
 createRoot(document.getElementById("root")!).render(<App />);
 

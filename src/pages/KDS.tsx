@@ -94,11 +94,13 @@ function PairingScreen({ onPaired }: { onPaired: (token: string, label: string |
             <>
               <div className="space-y-2">
                 <Label>Cafe shortcode</Label>
-                <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="e.g. aurora-coffee" autoCapitalize="none" />
+                <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="e.g. brew-and-bite" autoCapitalize="none" />
+                <p className="text-xs text-muted-foreground">The word after “/cafe/” in your cafe's CafeBoost link — your owner can read it in Settings → KDS.</p>
               </div>
               <div className="space-y-2">
                 <Label>PIN</Label>
                 <Input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" type="password" inputMode="numeric" maxLength={8} />
+                <p className="text-xs text-muted-foreground">The backup PIN your owner set in Settings → KDS. No PIN yet? Ask them to set one.</p>
               </div>
             </>
           )}

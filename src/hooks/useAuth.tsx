@@ -217,11 +217,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
       try {
         if (s?.user) {
+          // REVALIDATE against the server (2026-09-10 prod-isolation fix):
+          // getSession() returns whatever JWT is in slot storage — including
+          // a token for a user that was DELETED (or whose roles changed) on
+          // the server. Locally this never surfaced (fresh DB + storage on
+          // every test run); on prod, admin deletions/wipes leave zombie
+          // tokens that still satisfy RLS-authenticated JWTs, so SECURITY
+          // DEFINER RPCs keyed on auth.uid() answer for a ghost user
+          // (pending_reacceptance returned "both pending" → legal sheets
+          // everywhere) and profile/roles read empty forever. getUser() goes
+          // to the network: a deleted/invalid user comes back null.
+          const { data: { user: verified }, error: verifyErr } = await supabase.auth.getUser();
+          if (verifyErr || !verified) {
+            await supabase.auth.signOut({ scope: "local" });
+            setSession(null);
+            setUser(null);
+            setProfile(null);
+            setRoles([]);
+            setRolesLoaded(true);
+            setLoading(false);
+            return;
+          }
           // Same applied-based rule as the event caller above: a superseded
           // fetch must not flip rolesLoaded while the winner is still in
           // flight — that was the dashboard-reload bounce. The fetch that
           // actually writes owns the flag.
-          const applied = await fetchProfileAndRoles(s.user.id);
+          const applied = await fetchProfileAndRoles(verified.id);
           if (mounted.current && applied) {
             setRolesLoaded(true);
             setLoading(false);

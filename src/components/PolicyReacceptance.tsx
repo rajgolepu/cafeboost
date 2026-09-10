@@ -20,13 +20,23 @@ import { supabase } from "@/integrations/supabase/client";
  * until accepted (that's what "material update" means).
  */
 export function PolicyReacceptance({ surface }: { surface: "customer" | "owner" }) {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, rolesLoaded } = useAuth();
   const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
+  // Only ask on the surface the user is actually working in: the customer
+  // sheet is for customer sessions (an owner testing their own cafe via the
+  // customer app gets asked on their next customer login, not mid-dashboard).
+  // rolesLoaded gates the "customer" check too: a zombie session (user
+  // deleted server-side, roles fetch empty) must never render legal sheets
+  // to a ghost — the 2026-09-10 prod bug where a deleted user's tab nagged
+  // every visitor surface with the Privacy sheet.
+  const isOperator = hasRole("owner") || hasRole("super_admin") || hasRole("runner");
+  const relevant = surface === "customer" ? !!(user && rolesLoaded && !isOperator) : !!(user && isOperator);
+
   useEffect(() => {
-    if (!user) { setPending([]); return; }
+    if (!user || !relevant) { setPending([]); return; }
     let cancel = false;
     void supabase.rpc("pending_reacceptance").then(({ data }) => {
       if (cancel) return;
@@ -34,13 +44,8 @@ export function PolicyReacceptance({ surface }: { surface: "customer" | "owner" 
       setPending(Array.isArray(p) ? p.filter((x) => x === "terms" || x === "privacy") : []);
     }).catch(() => setPending([]));
     return () => { cancel = true; };
-  }, [user?.id]);
+  }, [user?.id, relevant]);
 
-  // Only ask on the surface the user is actually working in: the customer
-  // sheet is for customer sessions (an owner testing their own cafe via the
-  // customer app gets asked on their next customer login, not mid-dashboard).
-  const isOperator = hasRole("owner") || hasRole("super_admin") || hasRole("runner");
-  const relevant = surface === "customer" ? user && !isOperator : user && isOperator;
   if (!relevant || pending.length === 0 || dismissed) return null;
 
   const label = pending

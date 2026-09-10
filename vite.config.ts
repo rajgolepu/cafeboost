@@ -35,7 +35,10 @@ export default defineConfig(() => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'favicon.png', 'icon-192.png', 'icon-512.png', 'icon-192.webp', 'icon-512.webp', 'apple-touch-icon.png'],
+      // Icons are NOT precached (globIgnores drops *.png) — they're fetched
+      // by the browser only when the install UI/manifest needs them and
+      // runtime-cached on first use. Only the tiny favicon rides along.
+      includeAssets: ['favicon.ico'],
       manifest: {
         name: 'CafeBoost',
         short_name: 'CafeBoost',
@@ -47,6 +50,10 @@ export default defineConfig(() => ({
         scope: '/',
         start_url: '/',
         icons: [
+          // webp-only: the plugin force-adds every manifest icon to the
+          // precache, and the webp pair is 38x smaller than the PNG pair
+          // (9KB vs 230KB). Every PWA-installable browser decodes webp;
+          // iOS uses the apple-touch-icon <link>, not the manifest.
           {
             src: '/icon-192.webp',
             sizes: '192x192',
@@ -54,21 +61,9 @@ export default defineConfig(() => ({
             purpose: 'any maskable'
           },
           {
-            src: '/icon-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable'
-          },
-          {
             src: '/icon-512.webp',
             sizes: '512x512',
             type: 'image/webp',
-            purpose: 'any maskable'
-          },
-          {
-            src: '/icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
             purpose: 'any maskable'
           }
         ],
@@ -94,22 +89,36 @@ export default defineConfig(() => ({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        // Perf (2026-09-07): the precache shipped EVERY route chunk to
-        // every visitor on first load — including two ~400KB on-demand
-        // chunks a QR-table customer almost never needs together with the
-        // app shell: vendor-charts (owner dashboards only) and
-        // QrScannerDialog (lazy import, opened on tap). Excluded from the
-        // precache and given a runtime CacheFirst rule below so their real
-        // users cache them on first use. First-visit precache drops by
-        // ~810KB (~30%). Route-chunk basenames COLLIDE across audiences
-        // (app/Orders vs owner/Orders both emit Orders-*.js), so nothing
-        // else is excluded — colliding ignores would silently drop
-        // customer chunks from offline support.
+        globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+        // Cold-load (2026-09-09): the precache used to ship EVERY route
+        // chunk + every PNG to every visitor — 140 entries / 2.19MB
+        // saturating slow connections right after first render, most of
+        // it operator surfaces (owner/staff/admin routes, vendor-charts)
+        // a QR-table customer never opens. Route chunks are now
+        // filename-namespaced by audience (see chunkFileNames above), so
+        // they can be excluded collision-free:
+        //  - route-{owner,admin,staff}-*: operator dashboards; fetched on
+        //    first use (runtime CacheFirst below).
+        //  - vendor-charts / QrScannerDialog: unchanged from 2026-09-07.
+        //  - *.png (icon-512.png 182KB, apple-touch-icon 44KB, …): PWA
+        //    install icons; fetched by the browser only when the install
+        //    UI/manifest needs them, runtime-cached on first use.
+        // Customer route chunks (route-app-*) stay precached so a
+        // QR-scanned customer is fully offline-capable.
         globIgnores: [
           '**/vendor-charts-*.js',
           '**/QrScannerDialog-*.js',
+          '**/route-owner-*.js',
+          '**/route-admin-*.js',
+          '**/route-staff-*.js',
+          '**/route-operator-*.js',
+          // GSAP decoration (TextReveal/Marquee/MeshGradient) — landing
+          // pages only; pure gsap, nothing customer-app depends on.
+          '**/ScrollToSection-*.js',
+          '**/*.png',
         ],
+        // Extra PNGs that slip past globIgnores (e.g. favicon.png) stay
+        // out of the precache — icons are runtime-cached on first use.
         // Delete caches left by pre-VitePWA service workers (the old
         // hand-rolled /sw.js used cafeboost-*-v1 cache names).
         cleanupOutdatedCaches: true,
@@ -122,7 +131,7 @@ export default defineConfig(() => ({
           // Lazy route imports fetch these only when the dashboard/scan UI
           // opens; CacheFirst makes the second visit free.
           {
-            urlPattern: /\/assets\/(vendor-charts|QrScannerDialog)-[^/]+\.js$/i,
+            urlPattern: /\/assets\/(vendor-charts|QrScannerDialog|ScrollToSection|route-(?:owner|admin|staff|operator))-[^/]+\.js$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'heavy-chunks-cache',
@@ -155,7 +164,7 @@ export default defineConfig(() => ({
             }
           },
           {
-            urlPattern: /\.(?:png|jpg|jpeg|svg|gif|ico)$/,
+            urlPattern: /\.(?:png|jpg|jpeg|webp|svg|gif|ico)$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'images-cache',
@@ -189,6 +198,24 @@ export default defineConfig(() => ({
   build: {
     rollupOptions: {
       output: {
+        // Namespace lazy ROUTE chunks by audience directory (route-app-*,
+        // route-owner-*, …). Without this, app/Orders and owner/Orders both
+        // emit `Orders-<hash>.js` and the PWA precache cannot exclude the
+        // operator surface without dropping the customer chunk by the same
+        // basename — the collision that forced the 2026-09-07 precache to
+        // ship every route to every visitor. Top-level pages (Landing,
+        // CustomerLanding, Auth, KDS, …) keep the default name.
+        chunkFileNames: (chunk) => {
+          const id = String(chunk.facadeModuleId ?? "");
+          const m = id.match(/src[/\\]pages[/\\](app|owner|staff|admin)[/\\]([^/\\]+)\.tsx$/);
+          if (m) return `assets/route-${m[1]}-${m[2]}-[hash].js`;
+          // Top-level operator pages (owner dashboard, kitchen tablet,
+          // owner signup) get the same route-operator-* namespace so the
+          // customer precache can exclude them too.
+          const op = id.match(/src[/\\]pages[/\\](Dashboard|KDS|OwnerAuth)\.tsx$/);
+          if (op) return `assets/route-operator-${op[1]}-[hash].js`;
+          return "assets/[name]-[hash].js";
+        },
         manualChunks: {
           // Core React
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],

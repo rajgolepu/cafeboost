@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { slugify } from "@/lib/validation";
 import { useAuth } from "@/hooks/useAuth";
 import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
+import { StateCitySelect } from "@/components/StateCitySelect";
 
 type Mode = "signin" | "signup" | "forgot";
 type SignupStep = 1 | 2;
@@ -363,8 +364,8 @@ export default function OwnerAuth() {
                         <p className="text-xs text-muted-foreground">Your cafe will be at /cafe/{cafeSlug || "your-cafe"}</p>
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="cafe_city">City</Label>
-                        <Input id="cafe_city" value={cafeCity} onChange={(e) => setCafeCity(e.target.value)} placeholder="Mumbai" maxLength={80} />
+                        <StateCitySelect city={cafeCity} onCityChange={setCafeCity} />
+                        <p className="text-xs text-muted-foreground">Where your cafe operates — customers find you by city.</p>
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="cafe_desc">Description</Label>
