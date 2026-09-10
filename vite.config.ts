@@ -219,8 +219,18 @@ export default defineConfig(() => ({
         manualChunks: {
           // Core React
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          // UI component library
-          'vendor-ui': ['@radix-ui/react-dialog', '@radix-ui/react-tabs', '@radix-ui/react-popover', '@radix-ui/react-alert-dialog'],
+          // UI component library + the clsx/tailwind-merge pair behind cn().
+          // clsx must NOT land in vendor-charts (recharts bundles it too):
+          // the app shell statically imports clsx via cn(), which dragged
+          // the 113KB-gz charts chunk into every cold landing visit's
+          // modulepreload (found via live prod measurement 2026-09-10).
+          // vendor-ui is preloaded by the entry anyway, so this costs no
+          // extra request.
+          'vendor-ui': [
+            '@radix-ui/react-dialog', '@radix-ui/react-tabs',
+            '@radix-ui/react-popover', '@radix-ui/react-alert-dialog',
+            'clsx', 'tailwind-merge',
+          ],
           // Data fetching
           'vendor-query': ['@tanstack/react-query'],
           // Supabase
