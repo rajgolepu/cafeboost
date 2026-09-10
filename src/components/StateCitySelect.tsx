@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { INDIA_STATE_NAMES, INDIA_STATES, resolveIndiaCity } from "@/lib/indiaCities";
 
@@ -10,9 +10,9 @@ import { INDIA_STATE_NAMES, INDIA_STATES, resolveIndiaCity } from "@/lib/indiaCi
  * JS dropdown machinery, native mobile picker UX, accessible by default.
  *
  * The value surfaced to the form is the CITY name (the cafes.city column
- * semantic); the state is picker scaffolding. If the caller passes a
- * previously-typed free-text city that resolves to a known city, the
- * selects preselect it (no data loss when the picker replaces an input).
+ * semantic). The chosen state is LOCAL UI state: it exists only to drive the
+ * city list, and is seeded from the resolved city (a previously-typed
+ * free-text city preselects its state). Changing state clears the city.
  */
 export function StateCitySelect({
   city,
@@ -24,7 +24,14 @@ export function StateCitySelect({
   cityId?: string;
 }) {
   const resolved = useMemo(() => resolveIndiaCity(city), [city]);
-  const state = resolved?.state ?? "";
+  // Local state (not derived on every render): the owner must be able to
+  // pick a state BEFORE any city exists — derived state from `city` alone
+  // made the state select reset to "" the moment onChange cleared the
+  // city, deadlocking the picker (reproduced live on prod 2026-09-10).
+  // Seeded ONCE at mount: a previously-typed known city preselects its
+  // state. After that the owner is authoritative; picking a state clears
+  // the city through onCityChange.
+  const [state, setState] = useState(resolved?.state ?? "");
   const stateCity = resolved?.city ?? "";
   const cities = useMemo(() => INDIA_STATES[state] ?? [], [state]);
 
@@ -36,6 +43,7 @@ export function StateCitySelect({
           id={`${cityId}_state`}
           value={state}
           onChange={(e) => {
+            setState(e.target.value);
             // Changing state resets the city — the old city belongs to the
             // old state.
             onCityChange("");
