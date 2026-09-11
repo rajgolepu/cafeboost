@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { toast } from "sonner";
 import { CustomerFavoritesService, type FavoriteMenuItem } from "@/services/customerFavoritesService";
-import { currencySymbol } from "@/lib/currency";
+import { fmtMoney, currencySymbol } from "@/lib/currency";
 
 export default function CustomerFavorites() {
   const { user } = useAuth();
@@ -127,7 +127,7 @@ export default function CustomerFavorites() {
                         <h3 className="font-medium text-sm">{fav.item_name}</h3>
                         <span className="text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Favorite</span>
                       </div>
-                      <p className="text-sm font-bold text-accent mt-1">{cur}{fav.item_price.toFixed(2)}</p>
+                      <p className="text-sm font-bold text-accent mt-1">{fmtMoney(fav.item_price, cur)}</p>
                       {fav.notes && (
                         <p className="text-xs text-muted-foreground mt-2 italic">"{fav.notes}"</p>
                       )}

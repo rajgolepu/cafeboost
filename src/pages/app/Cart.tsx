@@ -13,7 +13,7 @@ import { ArrowLeft, Trash2, ShoppingBag, X } from "lucide-react";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { currencySymbol } from "@/lib/currency";
+import { fmtMoney } from "@/lib/currency";
 import { useState } from "react";
 import { placeOrder } from "@/services/orderService";
 import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
@@ -122,7 +122,7 @@ export default function Cart() {
               <div className="min-w-0 flex-1 mr-3">
                 <p className="text-sm font-bold text-foreground truncate">{c.name}</p>
                 <p className="text-[11px] text-muted-foreground font-semibold mt-0.5 tabular-nums">
-                  {currencySymbol(cafe.currency)}{Number(c.price).toFixed(2)} each
+                  {fmtMoney(Number(c.price), cafe.currency)} each
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -143,7 +143,7 @@ export default function Cart() {
                 </button>
               </div>
               <span className="text-sm font-bold min-w-[64px] text-right tabular-nums ml-2">
-                {currencySymbol(cafe.currency)}{(Number(c.price) * c.qty).toFixed(2)}
+                {fmtMoney(Number(c.price) * c.qty, cafe.currency)}
               </span>
               <button
                 onClick={() => remove(c.id)}
@@ -161,7 +161,7 @@ export default function Cart() {
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total</span>
             <span className="text-2xl font-bold text-foreground tabular-nums">
-              {currencySymbol(cafe.currency)}{total.toFixed(2)}
+              {fmtMoney(total, cafe.currency)}
             </span>
           </div>
           <div className="flex gap-2">
@@ -180,7 +180,7 @@ export default function Cart() {
               onClick={handleCheckout}
               disabled={placing}
             >
-              {placing ? "Placing…" : `Pay ${currencySymbol(cafe.currency)}${total.toFixed(2)}`}
+              {placing ? "Placing…" : `Pay ${fmtMoney(total, cafe.currency)}`}
             </Button>
           </div>
         </div>

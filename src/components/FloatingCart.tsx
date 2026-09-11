@@ -12,7 +12,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { placeOrder } from "@/services/orderService";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { currencySymbol } from "@/lib/currency";
+import { fmtMoney, currencySymbol } from "@/lib/currency";
 import type { Database } from "@/integrations/supabase/types";
 import { getTableSessionState, type TableSessionState } from "@/services/tableSessionService";
 
@@ -164,7 +164,7 @@ export function FloatingCart() {
             </div>
             <div className="flex flex-col">
               <p className="text-xs font-medium text-muted-foreground">Order placed</p>
-              <p className="text-sm font-bold">{currencySymbol(cafe?.currency)}{justPlacedOrder.total.toFixed(0)}</p>
+              <p className="text-sm font-bold">{fmtMoney(justPlacedOrder.total, cafe?.currency)}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 pr-3">
@@ -235,7 +235,7 @@ export function FloatingCart() {
               <div className="flex flex-col items-start">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">View cart</span>
                 <span className="text-sm font-bold text-foreground tabular-nums">
-                  {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                  {fmtMoney(total, cafe?.currency)}
                 </span>
               </div>
             </div>
@@ -281,7 +281,7 @@ export function FloatingCart() {
                 <div>
                   <p className="text-sm font-bold text-foreground tracking-tight">{cafe?.name || "Your Cart"}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                    {count} {count === 1 ? "item" : "items"} · {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                    {count} {count === 1 ? "item" : "items"} · {fmtMoney(total, cafe?.currency)}
                   </p>
                 </div>
               </div>
@@ -321,7 +321,7 @@ export function FloatingCart() {
                       <div className="min-w-0 flex-1 mr-3">
                         <p className="text-sm font-bold text-foreground truncate">{c.name}</p>
                         <p className="text-[11px] text-muted-foreground font-semibold mt-0.5 tabular-nums">
-                          {currencySymbol(cafe?.currency)}{Number(c.price).toFixed(2)} each
+                          {fmtMoney(Number(c.price), cafe?.currency)} each
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -342,7 +342,7 @@ export function FloatingCart() {
                         </button>
                       </div>
                       <span className="text-sm font-bold min-w-[60px] text-right tabular-nums text-foreground ml-2">
-                        {currencySymbol(cafe?.currency)}{(Number(c.price) * c.qty).toFixed(2)}
+                        {fmtMoney(Number(c.price) * c.qty, cafe?.currency)}
                       </span>
                       <button
                         onClick={() => remove(c.id)}
@@ -387,7 +387,7 @@ export function FloatingCart() {
                 <div className="ml-auto text-right">
                   <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total</p>
                   <p className="text-base font-bold text-foreground tabular-nums">
-                    {currencySymbol(cafe?.currency)}{total.toFixed(2)}
+                    {fmtMoney(total, cafe?.currency)}
                   </p>
                 </div>
               </div>
@@ -409,7 +409,7 @@ export function FloatingCart() {
                     onClick={user ? handleCheckout : () => { setExpanded(false); navigate("/auth?mode=signin&returnTo=/app"); }}
                     disabled={placing}
                   >
-                    {placing ? <Loader2 className="w-4 h-4 animate-spin" /> : user ? `Pay ${currencySymbol(cafe?.currency)}${total.toFixed(2)}` : "Sign in to Pay"}
+                    {placing ? <Loader2 className="w-4 h-4 animate-spin" /> : user ? `Pay ${fmtMoney(total, cafe?.currency)}` : "Sign in to Pay"}
                   </Button>
                 )}
               </div>
