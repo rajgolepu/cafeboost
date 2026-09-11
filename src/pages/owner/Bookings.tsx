@@ -78,7 +78,9 @@ export default function OwnerBookings() {
     const fetcher = async () => {
       const [bRes, tRes] = await Promise.all([
         supabase.from("bookings").select("*").eq("cafe_id", cafe.id)
-          .order("booking_date", { ascending: false }).order("booking_time", { ascending: false }).limit(500),
+          .order("booking_date", { ascending: false })
+          .order("booking_time", { ascending: false })
+          .limit(500), // guard against unbounded loads for busy cafes
         supabase.from("tables").select("*").eq("cafe_id", cafe.id).order("table_number"),
       ]);
       if (!cancelled) {

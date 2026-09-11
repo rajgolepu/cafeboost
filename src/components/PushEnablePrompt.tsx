@@ -18,8 +18,11 @@ const DISMISS_KEY = "cafeboost:push-prompt-dismissed";
 export function PushEnablePrompt({ cafeId, audience }: { cafeId?: string; audience: "owner" | "customer" }) {
   const [status, setStatus] = useState<PushStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  // Persist dismiss to localStorage so it survives tab/session changes.
+  // sessionStorage was resetting on every new tab, causing the prompt to
+  // re-appear annoyingly. Users who explicitly dismiss should not see it again.
   const [dismissed, setDismissed] = useState(() => {
-    try { return sessionStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
+    try { return localStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
   });
 
   useEffect(() => {
@@ -45,7 +48,7 @@ export function PushEnablePrompt({ cafeId, audience }: { cafeId?: string; audien
   };
 
   const dismiss = () => {
-    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* ignore */ }
+    try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* ignore */ }
     setDismissed(true);
   };
 

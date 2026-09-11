@@ -1,4 +1,4 @@
-import { Bell, Check, ShoppingBag, CalendarCheck, UserPlus, Gift, Info, BellRing } from "lucide-react";
+import { Bell, Check, ShoppingBag, CalendarCheck, UserPlus, Gift, Info, BellRing, CreditCard } from "lucide-react";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,6 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { formatDistanceToNow } from "date-fns";
 import { canRequestNotificationPermission, requestNotificationPermission } from "@/lib/systemNotifications";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 type Kind = Database["public"]["Enums"]["notification_kind"];
 
@@ -17,10 +18,21 @@ const ICONS: Record<Kind, typeof Bell> = {
   reward_redeemed: Gift,
   order_update: ShoppingBag,
   info: Info,
+  billing: CreditCard,
+};
+
+const KIND_ROUTES: Partial<Record<Kind, string>> = {
+  new_order: "/owner/orders",
+  order_update: "/owner/orders",
+  new_booking: "/owner/bookings",
+  new_customer: "/owner/customers",
+  reward_redeemed: "/owner/loyalty",
+  billing: "/owner/billing",
 };
 
 export function NotificationsBell() {
   const { user, hasRole } = useAuth();
+  const navigate = useNavigate();
   // user_roles is the multi-role source of truth — profiles.role stays
   // 'customer' for staff-promoted owners and the seeded demo owner
   // (the trigger defaults it at signup), so don't gate on profile.role.
@@ -72,24 +84,31 @@ export function NotificationsBell() {
         )}
         <div className="max-h-96 overflow-y-auto">
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-10 px-4">No notifications yet.</p>
+            <div className="flex flex-col items-center justify-center py-10 px-4 gap-2">
+              <Bell className="w-8 h-8 text-muted-foreground/30" />
+              <p className="text-sm text-muted-foreground">No notifications yet.</p>
+            </div>
           ) : (
             items.map((n) => {
               const Icon = ICONS[n.kind] ?? Bell;
+              const route = KIND_ROUTES[n.kind];
               return (
                 <button
                   key={n.id}
-                  onClick={() => void markRead(n.id)}
-                  className={`w-full text-left px-4 py-3 border-b border-border last:border-0 transition-smooth hover:bg-muted ${
-                    !n.read ? "bg-accent-soft/40" : ""
-                  }`}
+                  onClick={() => {
+                    void markRead(n.id);
+                    if (route) navigate(route);
+                  }}
+                  className="w-full text-left px-4 py-3 border-b border-border last:border-0 transition-smooth hover:bg-muted"
                 >
                   <div className="flex gap-3">
-                    <div className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${!n.read ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>
+                    <div className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${
+                      !n.read ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"
+                    }`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">{n.title}</p>
+                      <p className={`text-sm truncate ${!n.read ? "font-semibold" : "font-medium"}`}>{n.title}</p>
                       {n.body && <p className="text-xs text-muted-foreground line-clamp-2">{n.body}</p>}
                       <p className="text-[11px] text-muted-foreground mt-1">
                         {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}

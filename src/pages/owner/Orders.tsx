@@ -50,11 +50,16 @@ export default function OwnerOrders() {
   const queryClient = useQueryClient();
   const { cafe, loading: cafeLoading } = useOwnerCafe();
   const [tab, setTab] = useState<"live" | "completed" | "cancelled">("live");
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+
+  // Debounce search so filtering doesn't run on every keystroke against
+  // potentially 150 orders. 300ms is imperceptible to the user.
+  const debouncedSetSearch = useDebouncedCallback((v: string) => setSearch(v), 300);
 
   const { data: orders = [], isLoading: ordersLoading } = useOwnerOrders(cafe?.id, tab);
 
-  // Filter orders by search term (customer name, order ID, table number)
+  // Filter orders by debounced search term (customer name, order ID, table number)
   const filteredOrders = search.trim()
     ? orders.filter((o: Record<string, unknown>) => {
         const q = search.toLowerCase();
@@ -227,8 +232,11 @@ export default function OwnerOrders() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder="Search by order #, customer name, phone, or table..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            debouncedSetSearch(e.target.value);
+          }}
           className="pl-10"
         />
       </div>

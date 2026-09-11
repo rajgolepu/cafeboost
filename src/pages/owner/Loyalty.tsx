@@ -58,14 +58,18 @@ export default function OwnerLoyalty() {
   }, []);
 
   const loadMembers = useCallback(async (cafeId: string) => {
+    // Limit to top 200 by points — unbounded loads cause slow renders and
+    // unnecessary DB work for cafes with many customers.
     const { data: membersData } = await supabase
       .from("loyalty_memberships")
       .select("id, customer_user_id, loyalty_points, total_visits, last_visit_at, created_at")
       .eq("cafe_id", cafeId)
-      .order("loyalty_points", { ascending: false });
+      .order("loyalty_points", { ascending: false })
+      .limit(200);
 
     const list = (membersData as LoyaltyMember[]) ?? [];
     if (list.length) {
+      // Batch profile fetch in one query (not N+1)
       const ids = Array.from(new Set(list.map(m => m.customer_user_id)));
       const { data: profiles } = await supabase.from("profiles")
         .select("user_id, full_name, email").in("user_id", ids);

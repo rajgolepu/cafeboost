@@ -69,8 +69,13 @@ export async function staffRoleAtCafe(
 }
 
 /**
- * Owner, or manager/cashier-level active staff. The bar for order/payment
+ * Owner, manager, or cashier-level active staff. The bar for order/payment
  * management flows (refunds etc.).
+ *
+ * NOTE: cashier is included because the DB's can_user_act_on grants cashier
+ * the 'payment' action — the edge function must match the DB's permission
+ * model or cashiers get a 403 when trying to process refunds they're
+ * supposed to be able to do.
  */
 export async function canManageOrdersFor(
   admin: SupabaseClient,
@@ -79,5 +84,5 @@ export async function canManageOrdersFor(
 ): Promise<boolean> {
   if (await userOwnsCafe(admin, userId, cafeId)) return true;
   const role = await staffRoleAtCafe(admin, userId, cafeId);
-  return role === "manager" || role === "owner";
+  return role === "manager" || role === "owner" || role === "cashier";
 }

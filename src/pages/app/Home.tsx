@@ -39,6 +39,7 @@ export default function CustomerHome() {
       return data;
     },
     enabled: !!cafe && !!user,
+    staleTime: 1000 * 60 * 2, // 2 min — points update after orders complete
   });
 
   const { data: featured = [], isLoading: featuredLoading } = useQuery({
@@ -50,6 +51,7 @@ export default function CustomerHome() {
       return (data?.map(d => d.menu_items).filter(Boolean) as Featured[]) || [];
     },
     enabled: !!cafe && !!user,
+    staleTime: 1000 * 60 * 5, // 5 min — favorites rarely change
   });
 
   // Public discovery feed — anonymous-safe (menu_items RLS public-readable).
@@ -78,6 +80,7 @@ export default function CustomerHome() {
       return (data as RecentOrder[]) || [];
     },
     enabled: !!cafe && !!user,
+    staleTime: 1000 * 60 * 1, // 1 min — recent orders change during active sessions
   });
 
   const timeGreeting = useMemo(() => {

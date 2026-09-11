@@ -1,63 +1,159 @@
-# 🚀 CafeBoost - Contributor Onboarding Guide
+# CafeBoost — Contributor Onboarding Guide
 
-Welcome to the team! This guide ensures a smooth setup for both Windows and Linux/WSL environments. Follow these steps exactly to avoid the "Ghost Configuration" issues common during environment migrations.
+> **Active branch:** `backend-v2` (NOT `main`).
+> The entire database was rebuilt from scratch in 18 migrations.
+> Read `docs/BACKEND_V2.md` before touching any SQL.
+> Read `docs/AUDIT_AND_FIXES_2026-09.md` for the latest audit findings.
 
 ---
 
-## 🛠️ Step 1: Install Global Tools
+## Step 1: Prerequisites
 
 | Tool | Version | Purpose |
-| :--- | :--- | :--- |
-| **Node.js** | `v20+` | The engine that runs our frontend and scripts. |
-| **Docker Desktop** | `Latest` | Runs our local database. **Must be running.** |
-| **Git** | `Latest` | Version control. |
+|---|---|---|
+| **Node.js** | `v20+` | Frontend + scripts |
+| **Docker Desktop** | Latest | Runs local Supabase |
+| **Supabase CLI** | Latest | Migrations + edge functions |
+| **Git** | Latest | Version control |
+
+```bash
+# Install Supabase CLI
+npm install -g supabase
+# or: brew install supabase/tap/supabase
+```
 
 ---
 
-## 🏗️ Step 2: Clone & Initialize
+## Step 2: Clone & Install
 
-1. **Clone the repo:**
-   ```bash
-   git clone https://github.com/golepu/cafeboost.git
-   cd cafeboost
-   ```
-
-2. **Install Dependencies:**
-   ```bash
-   npm install
-   ```
+```bash
+git clone https://gitlab.com/cafeboost-group/cafeboost.git
+cd cafeboost
+git checkout backend-v2
+npm install
+# lefthook pre-commit hooks installed automatically via postinstall
+```
 
 ---
 
-## 🗄️ Step 3: Start Local Infrastructure
+## Step 3: Environment Setup
 
-1. **Ensure Docker Desktop is open and running.**
-2. **Start Supabase:**
-   ```bash
-   npx supabase start
-   ```
-3. **Important for Windows Users:** If you see "Stopped services" (like `edge_runtime`), it's okay initially. If you need Edge Functions, start them with `npx supabase functions serve --no-verify-jwt`.
+```bash
+cp .env.local.example .env.local
+```
+
+Edit `.env.local` with values from `npx supabase status`:
+```
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=<anon key from supabase status>
+VITE_SUPABASE_PROJECT_ID=qeocxmqqhhvulfwvahdg
+VITE_PUBLIC_SITE_URL=http://127.0.0.1:8080
+VITE_RAZORPAY_KEY_ID=rzp_test_placeholder
+```
+
+For edge functions, create `supabase/functions/.env` (git-ignored):
+```
+SMS_PROVIDER=console
+RAZORPAY_KEY_ID=rzp_test_xxx
+RAZORPAY_KEY_SECRET=xxx
+```
+
+> **Windows:** Use `127.0.0.1` not `localhost` to avoid `ERR_CONNECTION_REFUSED`.
+
+---
+
+## Step 4: Start Local Supabase
+
+```bash
+npm run supabase:start
+# Applies all 18 migrations automatically
+npx supabase status
+# Copy the anon key into .env.local
+```
+
+Seed demo data:
+```bash
+npm run supabase:reset
+# Demo owner:      demo@cafeboost.test / demo1234
+# Super-admin:     admin@cafeboost.test / admin1234
+# Demo cafe:       Brew & Bite with full menu
+```
 
 ---
 
-## 🔗 Step 4: Configure Environment
+## Step 5: Run the App
 
-**CRITICAL:** To avoid network resolution errors (`ERR_CONNECTION_REFUSED`), always use `127.0.0.1` instead of `localhost` on native Windows.
+```bash
+npm run dev
+# Opens at http://127.0.0.1:8080
+```
 
-1. **Create your local env file:**
-   ```bash
-   cp .env.example .env.local
-   ```
-
-2. **Update `.env.local`:**
-   Open the file and fill in values from `npx supabase status`:
-   - `VITE_SUPABASE_URL`: `http://127.0.0.1:54321`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`: The `anon` key.
-   - `VITE_SUPABASE_PROJECT_ID`: The project ID (e.g., `qeocxmqqhhvulfwvahdg`).
-
-3. **Check for Ghost Files:** Ensure `.env.development` or `.env` are not overriding your `.env.local` with old URLs (especially from WSL migrations).
+Other commands:
+```bash
+npm run typecheck           # must pass before committing
+npm run lint                # must pass before committing
+npm run test                # unit + integration tests
+npm run test:e2e            # playwright e2e (needs dev server running)
+npm run supabase:studio     # open local Supabase Studio
+npm run supabase:generate-types  # after schema changes
+```
 
 ---
+
+## Step 6: Before Committing
+
+Lefthook enforces this automatically on pre-commit:
+```bash
+npm run typecheck && npm run lint
+```
+
+After any migration change:
+```bash
+npm run supabase:generate-types
+# Never edit src/integrations/supabase/types.ts by hand
+```
+
+---
+
+## Common Issues
+
+**"Failed to fetch" / ERR_CONNECTION_REFUSED**
+- Check `.env.local` uses `http://127.0.0.1:54321` (not `localhost`)
+- Ensure `npm run supabase:start` is running
+
+**Blank white page**
+- Open DevTools Console — look for `ReferenceError`
+- All env vars must use `import.meta.env.VITE_*` not `process.env`
+
+**Integration tests skipping**
+- Tests skip when no local Supabase DB is reachable
+- Run `npm run supabase:start` first, then `npm run test`
+
+**Edge function changes not reflecting**
+- `supabase stop && supabase start` (docker restart does NOT re-read `.env`)
+
+**OTP code not arriving (local dev)**
+- Set `SMS_PROVIDER=console` in `supabase/functions/.env`
+- Read the code from the edge runtime server log
+
+---
+
+## Architecture Quick Reference
+
+See `docs/BACKEND_V2.md` for the full decision log.
+See `docs/AUDIT_AND_FIXES_2026-09.md` for the latest audit findings and fixes.
+
+**Authorization model (canonical — never deviate):**
+- Ownership: `cafes.owner_user_id` → `is_cafe_owner()`
+- Staff: `cafe_staff status='active'` → `is_active_cafe_staff()`
+- Platform: `user_roles` → `is_super_admin()`
+- `profiles.role` is a **display cache only** — never use for auth
+- `profiles.cafe_id` is a **display hint only** — never use for auth
+
+**Money law:** `orders.total_amount` is INR. Paise conversion only in edge functions.
+
+**P0 law:** Never REVOKE-only a function — cluster SEGFAULT on bundled PG 17.6 aarch64.
+Always GRANT to anon+authenticated with in-body guards.
 
 ## ✅ Step 5: Clear Browser "Ghosts" (Mandatory)
 

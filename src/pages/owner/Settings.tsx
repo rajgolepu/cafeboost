@@ -17,10 +17,13 @@ import type { Tables } from "@/integrations/supabase/types";
 
 const makePairingCode = () => {
   // 6-char human-friendly pairing code (no ambiguous chars).
+  // Uses CSPRNG (crypto.getRandomValues) — NOT Math.random() which is
+  // predictable and brute-forceable. alphabet.length=32 divides 256 evenly
+  // so there is no modulo bias.
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let out = "";
-  for (let i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return out;
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((b) => alphabet[b % alphabet.length]).join("");
 };
 
 export default function OwnerSettings() {

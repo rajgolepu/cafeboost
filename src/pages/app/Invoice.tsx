@@ -63,7 +63,21 @@ export default function CustomerInvoice() {
   }
 
   const currency = cafe?.currency ?? "INR";
-  const fmt = (n: number) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(n) || 0);
+  // Use en-IN locale for proper Indian number formatting (1,00,000 grouping)
+  // and whole-rupee display (no .00 on round amounts).
+  const fmt = (n: number) => {
+    const val = Number(n) || 0;
+    try {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(val);
+    } catch {
+      return `₹${val.toFixed(2)}`;
+    }
+  };
   const isPaid = order.payment_status === "paid";
 
   // Sanity check — tax can never exceed subtotal
@@ -97,7 +111,12 @@ export default function CustomerInvoice() {
               <p className="font-mono text-sm font-bold">
                 {order.invoice_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">{new Date(order.created_at).toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {new Date(order.created_at).toLocaleString("en-IN", {
+                  day: "2-digit", month: "short", year: "numeric",
+                  hour: "2-digit", minute: "2-digit", hour12: true,
+                })}
+              </p>
               <span className={`inline-flex items-center gap-1 text-xs uppercase tracking-wider font-semibold mt-2 px-2 py-1 rounded-full ${isPaid ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
                 {isPaid ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
                 {order.payment_status}

@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PushEnablePrompt } from "@/components/PushEnablePrompt";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
-import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote } from "lucide-react";
+import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -154,16 +154,25 @@ export default function CustomerOrders() {
   // the list; undefined = still resolving (buttons render, worst case the
   // dialog falls back to counter-only).
   const distinctCafeIds = Array.from(new Set(orders.map((o) => o.cafe_id))).filter(Boolean) as string[];
-  const [onlineByCafe, setOnlineByCafe] = useState<Record<string, boolean>>({});
+  // undefined = still resolving (show stable skeleton), true/false = resolved.
+  const [onlineByCafe, setOnlineByCafe] = useState<Record<string, boolean | undefined>>({});
   useEffect(() => {
+    if (distinctCafeIds.length === 0) return;
     let cancelled = false;
+    // Pre-seed with undefined so buttons render in a stable loading state
+    // instead of flashing in/out as each cafe resolves.
+    setOnlineByCafe((prev) => {
+      const next = { ...prev };
+      for (const cid of distinctCafeIds) if (!(cid in next)) next[cid] = undefined;
+      return next;
+    });
     void Promise.all(
       distinctCafeIds.map(async (cid) => {
         const { data } = await supabase.rpc("get_cafe_payment_options", { _cafe_id: cid });
         return [cid, (data as { online_payments?: boolean } | null)?.online_payments === true] as const;
       }),
     ).then((entries) => {
-      if (!cancelled) setOnlineByCafe(Object.fromEntries(entries));
+      if (!cancelled) setOnlineByCafe((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
     }).catch(() => { /* fall back to counter-only rendering */ });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -269,39 +278,73 @@ export default function CustomerOrders() {
 
   const handleReorder = async (o: Order) => {
     try {
-      // Get cafe info first
-      const { data: cafe, error: cafeError } = await supabase.from("cafes_safe").select("id, slug, name").eq("id", o.cafe_id).single();
+      const { data: cafe, error: cafeError } = await supabase
+        .from("cafes_safe")
+        .select("id, slug, name")
+        .eq("id", o.cafe_id)
+        .single();
       if (cafeError || !cafe) throw new Error("Cafe not found");
 
-      // Get order items
       const orderItems = o.order_items || [];
       if (orderItems.length === 0) {
         toast.error("No items to reorder");
         return;
       }
 
-      // Use setActiveCafe to properly update the context (this emits to listeners)
+      // Fetch LIVE menu items so the cart gets full MenuItem rows (with
+      // available, category_id, description, image_url, etc.) — not the
+      // stripped snapshot stored on the order. Items removed from the menu
+      // are silently skipped with a warning toast.
+      const menuItemIds = orderItems
+        .map((i) => i.menu_item_id)
+        .filter((id): id is string => !!id);
+
+      const { data: liveItems, error: menuErr } = await supabase
+        .from("menu_items")
+        .select("*")
+        .in("id", menuItemIds)
+        .eq("available", true);
+
+      if (menuErr) throw menuErr;
+
+      const liveMap = new Map((liveItems ?? []).map((m) => [m.id, m]));
+      const skipped: string[] = [];
+
+      const cartItems = orderItems
+        .map((i) => {
+          const live = i.menu_item_id ? liveMap.get(i.menu_item_id) : null;
+          if (!live) { skipped.push(i.name); return null; }
+          return { ...live, qty: i.quantity || 1 };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (cartItems.length === 0) {
+        toast.error("None of the items from this order are available on the menu anymore.");
+        return;
+      }
+      if (skipped.length > 0) {
+        toast.warning(
+          `${skipped.join(", ")} ${
+            skipped.length === 1 ? "is" : "are"
+          } no longer available and ${
+            skipped.length === 1 ? "was" : "were"
+          } skipped.`
+        );
+      }
+
       setActiveCafe(cafe);
 
-      // Prepare cart items with qty
-      const cartItems = orderItems.map(i => ({
-        id: i.menu_item_id || i.id,
-        name: i.name,
-        price: Number(i.price) || 0,
-        qty: i.quantity || 1,
-      }));
-
-      // Save to the workspace-scoped cart storage (same key shape the
-      // CartProvider reads: `cart:<cafeId>`).
+      // Write full MenuItem rows (with qty) to workspace-scoped cart storage.
+      // CartProvider reads this key on cafe change and expects the full shape.
+      // Lazy import avoids a circular dep at module load time.
+      const { workspaceStorage } = await import("@/lib/workspace");
       workspaceStorage.set(`cart:${cafe.id}`, JSON.stringify(cartItems));
 
-      // Set flag to auto-open cart after navigation
-      sessionStorage.setItem("cafeboost:autoOpenCart", "true"); // per-tab UI hint — session-scoped is correct
-
-      // Navigate to menu page
+      sessionStorage.setItem("cafeboost:autoOpenCart", "true");
       navigate(`/app/menu?cafe=${cafe.slug}`);
     } catch (err) {
-      toast.error("Could not reorder");
+      console.error("reorder error:", err);
+      toast.error("Could not reorder — please try again.");
     }
   };
 
@@ -433,25 +476,33 @@ export default function CustomerOrders() {
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                {!isPaid && o.status !== 'cancelled' && o.payment_method !== 'cash' && onlineByCafe[o.cafe_id] !== false && (
-                  <Button variant="hero" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
-                    <Smartphone className="w-3 h-3" /> Pay {fmtMoney(o.total_amount, o.cafe?.currency)}
-                  </Button>
-                )}
-                {!isPaid && o.payment_method === 'cash' && o.status !== 'cancelled' && (
-                  onlineByCafe[o.cafe_id]
+                {!isPaid && o.status !== 'cancelled' && (() => {
+                  const online = onlineByCafe[o.cafe_id];
+                  // Still resolving — render a stable disabled placeholder so
+                  // the button doesn't flash in/out as the RPC resolves.
+                  if (online === undefined) return (
+                    <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/40 rounded-md border border-border/40 animate-pulse">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    </div>
+                  );
+                  if (o.payment_method === 'cash') return online
                     ? <Button variant="outline" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
                         <Smartphone className="w-3 h-3" /> Pay online instead
                       </Button>
                     : <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
                         <Banknote className="w-3 h-3" /> Pay at counter
-                      </div>
-                )}
-                {!isPaid && o.payment_method !== 'cash' && onlineByCafe[o.cafe_id] === false && o.status !== 'cancelled' && (
-                  <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
-                    <Banknote className="w-3 h-3" /> Pay at counter
-                  </div>
-                )}
+                      </div>;
+                  if (online) return (
+                    <Button variant="hero" size="sm" className="flex-1 h-8 gap-2" onClick={() => setPaymentOrder(o)}>
+                      <Smartphone className="w-3 h-3" /> Pay {fmtMoney(o.total_amount, o.cafe?.currency)}
+                    </Button>
+                  );
+                  return (
+                    <div className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 rounded-md border border-border/60">
+                      <Banknote className="w-3 h-3" /> Pay at counter
+                    </div>
+                  );
+                })()}
                 {!o.cancellation_requested && o.status !== "cancelled" && ["placed", "accepted"].includes(o.status) && (
                   <Button variant="outline" size="sm" className="flex-1 text-destructive border-destructive/20 h-8" onClick={() => cancelByCustomer(o.id)}>Cancel</Button>
                 )}

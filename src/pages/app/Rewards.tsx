@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Gift, CheckCircle2, Clock, History } from "lucide-react";
+import { Gift, CheckCircle2, Clock, History, Loader2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -10,6 +10,7 @@ import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 type Reward = { id: string; title: string; description: string | null; required_points: number };
 type Redemption = { id: string; reward_title: string; code: string; status: "pending" | "redeemed" | "cancelled"; points_spent: number; created_at: string; redeemed_at: string | null };
@@ -18,29 +19,59 @@ export default function CustomerRewards() {
   const cafe = useActiveCafe();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [rewards, setRewards] = useState<Reward[]>([]);
-  const [history, setHistory] = useState<Redemption[]>([]);
-  const [points, setPoints] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [confirmReward, setConfirmReward] = useState<Reward | null>(null);
   const [redeeming, setRedeeming] = useState(false);
   const [success, setSuccess] = useState<{ code: string; title: string } | null>(null);
 
-  const load = () => {
-    if (!cafe) return;
-    void Promise.all([
-      supabase.from("loyalty_rewards").select("id, title, description, required_points").eq("cafe_id", cafe.id).eq("active", true),
-      user ? supabase.from("loyalty_memberships").select("loyalty_points").eq("cafe_id", cafe.id).eq("customer_user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-      user ? supabase.from("reward_redemptions").select("id, reward_title, code, status, points_spent, created_at, redeemed_at").eq("cafe_id", cafe.id).eq("customer_user_id", user.id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
-    ]).then(([r, m, h]) => {
-      setRewards((r.data as Reward[]) ?? []);
-      setPoints(m.data?.loyalty_points ?? 0);
-      setHistory((h.data as Redemption[]) ?? []);
-      setLoading(false);
-    });
-  };
+  const { data: rewards = [], isLoading: rewardsLoading } = useQuery({
+    queryKey: ["loyalty-rewards", cafe?.id],
+    queryFn: async () => {
+      if (!cafe) return [];
+      const { data } = await supabase.from("loyalty_rewards")
+        .select("id, title, description, required_points")
+        .eq("cafe_id", cafe.id).eq("active", true);
+      return (data as Reward[]) ?? [];
+    },
+    enabled: !!cafe,
+    staleTime: 1000 * 60 * 5, // 5 min — rewards rarely change
+  });
 
-  useEffect(load, [cafe, user]);
+  const { data: membership } = useQuery({
+    queryKey: ["loyalty-membership", cafe?.id, user?.id],
+    queryFn: async () => {
+      if (!cafe || !user) return null;
+      const { data } = await supabase.from("loyalty_memberships")
+        .select("loyalty_points")
+        .eq("cafe_id", cafe.id).eq("customer_user_id", user.id).maybeSingle();
+      return data;
+    },
+    enabled: !!cafe && !!user,
+    staleTime: 1000 * 60 * 1, // 1 min — points update after orders
+  });
+
+  const { data: history = [], isLoading: historyLoading } = useQuery({
+    queryKey: ["reward-redemptions", cafe?.id, user?.id],
+    queryFn: async () => {
+      if (!cafe || !user) return [];
+      const { data } = await supabase.from("reward_redemptions")
+        .select("id, reward_title, code, status, points_spent, created_at, redeemed_at")
+        .eq("cafe_id", cafe.id).eq("customer_user_id", user.id)
+        .order("created_at", { ascending: false }).limit(20);
+      return (data as Redemption[]) ?? [];
+    },
+    enabled: !!cafe && !!user,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const points = membership?.loyalty_points ?? 0;
+  const loading = rewardsLoading || historyLoading;
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["loyalty-rewards", cafe?.id] });
+    void queryClient.invalidateQueries({ queryKey: ["loyalty-membership", cafe?.id, user?.id] });
+    void queryClient.invalidateQueries({ queryKey: ["reward-redemptions", cafe?.id, user?.id] });
+  };
 
   const onRedeem = async () => {
     if (!confirmReward) return;
@@ -54,7 +85,7 @@ export default function CustomerRewards() {
     const result = data as { id: string; code: string; points_spent: number };
     setSuccess({ code: result.code, title: confirmReward.title });
     setConfirmReward(null);
-    load();
+    invalidate();
   };
 
   if (loading) return <>

@@ -86,23 +86,22 @@ Defer to Phase 3. Consider:
 
 ## ADR-005: TypeScript Strict Mode
 
-**Status**: Proposed (Gradual Migration)
+**Status**: Implemented (2026-09-09, backend-v2)
 
 **Context**
-Currently strict mode is disabled. High risk of type errors in production.
+Strict mode was disabled in v1. High risk of type errors in production.
 
 **Decision**
-1. Create `tsconfig.strict.json` that's stricter
-2. Gradually fix errors file by file
-3. Eventually enable strict in main config
+Enabled `strict: true` in `tsconfig.json` as part of the backend-v2 rebuild.
 
 **Current Configuration**
-- `strict: false`
-- `noImplicitAny: false`
-- `noUnusedLocals: false`
-- `noUnusedParameters: false`
+- `strict: true` — all strict checks enabled
+- `tsc --noEmit` runs in CI and as a pre-commit hook via lefthook
+- Zero `@ts-ignore` or `as any` in production code (verified by September 2026 audit)
 
-**Recommendation**: Enable `strict: true` in stages, starting with new files.
+**Consequences**
+- All new code must be fully typed
+- `tsc --noEmit` must pass before any commit
 
 ---
 
@@ -135,7 +134,7 @@ Four critical security vulnerabilities were identified in a security audit:
 
 ## ADR-007: Privilege Manifest Pattern
 
-**Status**: Implemented (v1) — **partially reversed in v2, see ADR-011. Tables keep the deny-by-default manifest; FUNCTIONS must always be granted to anon+authenticated because of the P0 crash law.**
+**Status**: Implemented (v1) — **reversed for FUNCTIONS in v2 (see ADR-009/ADR-011). Tables keep deny-by-default; FUNCTIONS must always be granted to anon+authenticated (P0 crash-safety law — bundled PG 17.6 aarch64 SEGFAULTs the cluster on REVOKE-only functions).**
 
 **Context**
 Supabase default grants are permissive. Need a deny-by-default approach for security.
