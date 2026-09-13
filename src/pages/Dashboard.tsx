@@ -90,7 +90,7 @@ const SEVERITY_ORDER = { warn: 0, good: 1, info: 2 } as const;
 function InsightRow({ insight }: { insight: Insight }) {
   const Icon = SEVERITY_ICON[insight.severity] ?? Info;
   return (
-    <div className="flex items-start gap-2.5 py-2">
+    <div className="flex items-start gap-2.5 py-2 min-w-0">
       <Icon className={`w-3.5 h-3.5 mt-[3px] shrink-0 ${SEVERITY_TONE[insight.severity] ?? ""}`} />
       <div className="min-w-0">
         <p className="text-[13px] font-semibold text-foreground leading-snug truncate">{insight.title}</p>

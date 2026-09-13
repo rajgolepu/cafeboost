@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { rewardSchema } from "@/lib/validation";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type Reward = { id: string; title: string; description: string | null; required_points: number; active: boolean };
 type Redemption = {
@@ -275,7 +276,7 @@ export default function OwnerLoyalty() {
                           <Calendar className="w-3 h-3" /> {member.total_visits} visits
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                          Last visit: {new Date(member.last_visit_at).toLocaleDateString()}
+                          Last visit: {fmtDate(member.last_visit_at)}
                         </span>
                       </div>
                     </div>
@@ -334,7 +335,7 @@ export default function OwnerLoyalty() {
                     <Card key={r.id} className="p-4 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-medium text-sm">{r.customer_name} · {r.reward_title}</p>
-                        <p className="text-xs text-muted-foreground">{r.points_spent} pts · {new Date(r.created_at).toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">{r.points_spent} pts · {fmtDateTime(r.created_at)}</p>
                         <p className="text-xs font-mono mt-1">Code: <span className="font-bold tracking-widest">{r.code}</span></p>
                       </div>
                       <Button variant="hero" size="sm" onClick={() => approve(r.id)} disabled={approvingId === r.id}>
@@ -351,7 +352,7 @@ export default function OwnerLoyalty() {
                     <Card key={r.id} className="p-3 flex items-center justify-between gap-3 opacity-80">
                       <div className="min-w-0">
                         <p className="text-sm">{r.customer_name} · {r.reward_title}</p>
-                        <p className="text-xs text-muted-foreground">{r.points_spent} pts · {new Date(r.created_at).toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">{r.points_spent} pts · {fmtDateTime(r.created_at)}</p>
                       </div>
                       <span className={`text-xs font-medium px-2 py-1 rounded-full ${r.status === "redeemed" ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>{r.status}</span>
                     </Card>

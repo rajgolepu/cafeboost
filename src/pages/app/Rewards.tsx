@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type Reward = { id: string; title: string; description: string | null; required_points: number };
 type Redemption = { id: string; reward_title: string; code: string; status: "pending" | "redeemed" | "cancelled"; points_spent: number; created_at: string; redeemed_at: string | null };
@@ -146,7 +147,7 @@ export default function CustomerRewards() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{h.reward_title}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {new Date(h.created_at).toLocaleDateString()} · -{h.points_spent} pts
+                      {fmtDate(h.created_at)} · -{h.points_spent} pts
                     </p>
                   </div>
                   <div className="text-right shrink-0">

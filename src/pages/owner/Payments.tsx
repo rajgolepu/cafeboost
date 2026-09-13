@@ -9,6 +9,7 @@ import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { currencySymbol } from "@/lib/currency";
 import { localDateStr } from "@/lib/date";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type Range = "today" | "week" | "month";
 type Kpis = {
@@ -327,7 +328,10 @@ export default function OwnerPayments() {
         {filteredHistory.length === 0 ? (
           <p className="text-sm text-muted-foreground py-8 text-center">No transactions match.</p>
         ) : (
-          <div className="overflow-y-auto max-h-[420px] border border-border rounded-xl">
+          // overflow-x matters here: the transaction table is ~570px wide, so
+          // with only overflow-y the right-hand columns were clipped on a
+          // phone with no way to reach them (found 2026-09-12).
+          <div className="overflow-y-auto overflow-x-auto max-h-[420px] border border-border rounded-xl">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10">
                 <tr className="text-left text-xs text-muted-foreground bg-muted/95 backdrop-blur border-b border-border">
@@ -344,7 +348,7 @@ export default function OwnerPayments() {
                 {filteredHistory.map((h) => (
                   <tr key={h.id} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-smooth">
                     <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(h.created_at).toLocaleDateString()} <span className="text-muted-foreground/60">{new Date(h.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                      {fmtDate(h.created_at)} <span className="text-muted-foreground/60">{new Date(h.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     </td>
                     <td className="px-3 py-2.5">
                       <p className="font-semibold truncate max-w-36">{h.customer_name}</p>
@@ -396,7 +400,7 @@ export default function OwnerPayments() {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate">{f.customer_name} <span className="text-xs text-muted-foreground">· #{f.id.slice(0, 6)}</span></p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(f.created_at).toLocaleString()} · {f.payment_method ?? "gateway"}{f.table_no ? ` · ${f.table_no}` : ""}
+                      {fmtDateTime(f.created_at)} · {f.payment_method ?? "gateway"}{f.table_no ? ` · ${f.table_no}` : ""}
                       {f.customer_phone ? ` · ${f.customer_phone}` : ""}
                     </p>
                   </div>
@@ -420,7 +424,7 @@ export default function OwnerPayments() {
                     <p className="text-sm font-semibold truncate">{r.customer_name}</p>
                     <p className="text-sm font-bold text-destructive font-mono-numbers">- {cur} {Number(r.refunded_amount).toFixed(2)}</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">{new Date(r.refunded_at).toLocaleString()} · {r.refund_id?.slice(0, 16)}</p>
+                  <p className="text-xs text-muted-foreground">{fmtDateTime(r.refunded_at)} · {r.refund_id?.slice(0, 16)}</p>
                 </div>
               ))}
             </div>
@@ -440,7 +444,7 @@ export default function OwnerPayments() {
                 <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate">{p.customer_name} <span className="text-xs text-muted-foreground">· #{p.id.slice(0, 6)}</span></p>
-                    <p className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString()} · {p.source}{p.table_no ? ` · Table ${p.table_no}` : ""}</p>
+                    <p className="text-xs text-muted-foreground">{fmtDateTime(p.created_at)} · {p.source}{p.table_no ? ` · Table ${p.table_no}` : ""}</p>
                   </div>
                   <p className="text-sm font-bold font-mono-numbers">{cur} {Number(p.total_amount).toFixed(2)}</p>
                 </div>

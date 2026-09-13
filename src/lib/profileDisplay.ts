@@ -48,6 +48,30 @@ export function realName(
   return isPlaceholderName(fullName, phone) ? null : (fullName as string).trim();
 }
 
+/**
+ * Name to print on an ORDER TICKET (KDS, owner orders list) and store in
+ * orders.customer_name.
+ *
+ * `realName()` returns null while the profile is still incomplete, and every
+ * caller used to collapse that to a bare "Guest". On a busy counter that is
+ * useless — several unfinished/late-ordering customers all read "Guest" and
+ * staff cannot tell whose order is whose (seen on the KDS 2026-09-12).
+ *
+ * Per the note on realName(), tickets should use the phone as the identifier,
+ * so fall back to the last four digits, which is what a counter conversation
+ * actually turns on ("the ···6799 order").
+ */
+export function ticketName(
+  fullName: string | null | undefined,
+  phone: string | null | undefined,
+): string {
+  const real = realName(fullName, phone);
+  if (real) return real;
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length >= 4) return `Guest ···${digits.slice(-4)}`;
+  return "Guest";
+}
+
 /** Email for display purposes: synthetic OTP emails are not real data. */
 export function displayEmail(email: string | null | undefined): string | null {
   if (!email || isSyntheticEmail(email)) return null;

@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { PayWithUpiButton } from "@/components/PayWithUpiButton";
 import { useQueryClient } from "@tanstack/react-query";
 import { fmtMoney } from "@/lib/currency";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type Status = Database["public"]["Enums"]["order_status"];
 
@@ -260,7 +261,7 @@ export default function OwnerOrders() {
                         <span className="text-[11px] font-semibold bg-muted text-muted-foreground px-2 py-0.5 rounded-md">Takeaway</span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">{new Date(o.created_at).toLocaleString()} {o.assignee_name && <span className="text-accent font-medium">→ {o.assignee_name}</span>}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{fmtDateTime(o.created_at)} {o.assignee_name && <span className="text-accent font-medium">→ {o.assignee_name}</span>}</p>
                     {o.notes && <p className="text-xs text-muted-foreground mt-1 bg-muted/50 p-1.5 rounded italic">"{o.notes}"</p>}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
@@ -327,7 +328,7 @@ export default function OwnerOrders() {
                 {o.refunded_at && (
                   <div className="mt-3 p-2.5 bg-destructive/5 border border-destructive/15 rounded-lg flex items-center justify-between">
                     <span className="text-[11px] font-bold text-destructive uppercase">Refunded</span>
-                    <span className="text-xs text-muted-foreground italic">by {o.refunded_by_name || 'Staff'} on {new Date(o.refunded_at).toLocaleDateString()}</span>
+                    <span className="text-xs text-muted-foreground italic">by {o.refunded_by_name || 'Staff'} on {fmtDate(o.refunded_at)}</span>
                   </div>
                 )}
 

@@ -338,14 +338,22 @@ describe('Per-cafe payments + consent (integration)', () => {
       );
 
       const run = (fn: () => Promise<QueryResultRow[]>, commit = false) => asCaller(client, fn, commit);
-      // Fresh user: nothing accepted → both policies pending.
+      // Fresh user, nothing accepted: NOTHING is pending.
+      //
+      // This used to require ['terms','privacy'] because pending_reacceptance
+      // also flagged policies the user had no record for at all — which made
+      // every brand-new user a "re-acceptance" case. The sheet that consumes
+      // it is `fixed bottom-16 z-50`, so it covered the "Start ordering"
+      // button and new customers could not finish signup on a phone (found by
+      // walking the real flow, 2026-09-12). Re-acceptance means being BEHIND
+      // on a document you previously accepted; a first-time user is covered by
+      // the signup consent checkbox, which calls record_consent('signup').
       let rows = await run(async () => {
         await setAuthenticated(client, foreignUserId);
         const p = await client.query('select public.pending_reacceptance() as r');
         return (p.rows[0] as { r: Row }).r.pending as QueryResultRow[];
       });
-      expect(rows.map((r) => (r as unknown as string))).toContain('terms');
-      expect(rows.map((r) => (r as unknown as string))).toContain('privacy');
+      expect(rows.map((r) => (r as unknown as string))).toEqual([]);
 
       // Unknown version → rejected.
       await run(async () => {

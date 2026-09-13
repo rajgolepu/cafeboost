@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useCart } from "@/lib/cartContext";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
-import { realName } from "@/lib/profileDisplay";
+import { realName, ticketName } from "@/lib/profileDisplay";
 import { PageHeader } from "@/components/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { NoCafeSelected } from "@/components/NoCafeSelected";
@@ -81,7 +81,7 @@ export default function Cart() {
       const result = await placeOrder({
         cafeId: cafe.id,
         customerUserId: user.id,
-        customerName: realName(profile?.full_name, profile?.phone) ?? "Guest",
+        customerName: ticketName(profile?.full_name, profile?.phone),
         customerPhone: profile?.phone ?? null,
         cart: cart.map(c => ({ id: c.id, qty: c.qty })),
         source: "app",
@@ -195,7 +195,7 @@ export default function Cart() {
             cafeId={cafe.id}
             cafeName={cafe.name}
             amount={paidOrder.total}
-            customerName={realName(profile?.full_name, profile?.phone) ?? "Guest"}
+            customerName={ticketName(profile?.full_name, profile?.phone)}
             customerPhone={profile?.phone}
             onlinePayments={onlinePayments}
             onPaid={() => { setPaidOrder(null); navigate("/app/orders"); }}

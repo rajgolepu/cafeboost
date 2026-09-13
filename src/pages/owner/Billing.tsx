@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type Plan = {
   id: string;
@@ -170,7 +171,7 @@ export default function OwnerBilling() {
                   </span>
                 )}
                 {sub.status === "active" && sub.current_period_end && (
-                  <span className="text-xs text-muted-foreground">renews {new Date(sub.current_period_end).toLocaleDateString()}</span>
+                  <span className="text-xs text-muted-foreground">renews {fmtDate(sub.current_period_end)}</span>
                 )}
                 {sub.status === "past_due" && sub.grace_days_remaining !== null && (
                   <span className="text-xs text-warning">{sub.grace_days_remaining} day{sub.grace_days_remaining === 1 ? "" : "s"} grace remaining</span>
@@ -258,7 +259,7 @@ export default function OwnerBilling() {
               <tbody>
                 {events.map((e) => (
                   <tr key={e.id} className="border-b border-border last:border-0">
-                    <td className="px-2 py-2 text-xs whitespace-nowrap">{new Date(e.created_at).toLocaleString()}</td>
+                    <td className="px-2 py-2 text-xs whitespace-nowrap">{fmtDateTime(e.created_at)}</td>
                     <td className="px-2 py-2"><Badge variant="outline" className="text-[11px]">{e.event_type}</Badge></td>
                     <td className="px-2 py-2 text-right font-semibold">{fmtINR(e.amount_inr)}</td>
                   </tr>

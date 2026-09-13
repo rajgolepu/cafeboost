@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { currencySymbol } from "@/lib/currency";
 import type { Tables } from "@/integrations/supabase/types";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 const makePairingCode = () => {
   // 6-char human-friendly pairing code (no ambiguous chars).
@@ -234,13 +235,19 @@ export default function OwnerSettings() {
   return (
     <OwnerLayout title="Cafe Settings">
     <Tabs defaultValue="general" className="max-w-2xl">
-      <TabsList className="mb-4">
-        <TabsTrigger value="general"><Store className="w-4 h-4 mr-1.5" /> General</TabsTrigger>
-        <TabsTrigger value="features"><Settings2 className="w-4 h-4 mr-1.5" /> Features</TabsTrigger>
-        <TabsTrigger value="kds"><Wifi className="w-4 h-4 mr-1.5" /> KDS</TabsTrigger>
-        <TabsTrigger value="payments"><CreditCard className="w-4 h-4 mr-1.5" /> Payments</TabsTrigger>
-        <TabsTrigger value="notifications"><Bell className="w-4 h-4 mr-1.5" /> Notifications</TabsTrigger>
-      </TabsList>
+      {/* 5 labelled tabs measure ~530px — wider than a phone, which made the
+          whole Settings page scroll sideways (375px viewport, 2026-09-12).
+          The strip scrolls horizontally instead; -mx/px keeps the first tab
+          flush with the page gutter. */}
+      <div className="-mx-4 px-4 overflow-x-auto">
+        <TabsList className="mb-4 w-max">
+          <TabsTrigger value="general"><Store className="w-4 h-4 mr-1.5" /> General</TabsTrigger>
+          <TabsTrigger value="features"><Settings2 className="w-4 h-4 mr-1.5" /> Features</TabsTrigger>
+          <TabsTrigger value="kds"><Wifi className="w-4 h-4 mr-1.5" /> KDS</TabsTrigger>
+          <TabsTrigger value="payments"><CreditCard className="w-4 h-4 mr-1.5" /> Payments</TabsTrigger>
+          <TabsTrigger value="notifications"><Bell className="w-4 h-4 mr-1.5" /> Notifications</TabsTrigger>
+        </TabsList>
+      </div>
       <TabsContent value="general">
       <Card className="p-6 space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
@@ -387,7 +394,7 @@ export default function OwnerSettings() {
                     <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
                       <div className="min-w-0">
                         <p className="font-semibold text-sm">{d.label || "Kitchen tablet"}</p>
-                        <p className="text-[11px] text-muted-foreground">Paired {new Date(d.paired_at).toLocaleString()} · last seen {d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : "never"}</p>
+                        <p className="text-[11px] text-muted-foreground">Paired {fmtDateTime(d.paired_at)} · last seen {d.last_seen_at ? fmtDateTime(d.last_seen_at) : "never"}</p>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => revokeDevice(d.id)}>Revoke</Button>
                     </div>
@@ -419,7 +426,7 @@ export default function OwnerSettings() {
               <p className="font-mono text-sm break-all">{payAcct.key_id ?? "—"}</p>
               <p className="text-[11px] text-muted-foreground">
                 Webhook secret: {payAcct.has_webhook_secret ? "set" : "not set"}
-                {payAcct.configured_at ? ` · connected ${new Date(payAcct.configured_at).toLocaleDateString()}` : ""}
+                {payAcct.configured_at ? ` · connected ${fmtDate(payAcct.configured_at)}` : ""}
               </p>
             </div>
             <p className="text-xs text-muted-foreground">

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Search, Users } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { fetchCafeCustomers, type CustomerRow } from "@/services/customerService";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 /**
  * Section 1.5 ROOT CAUSE + FIX (Customers not visible)
@@ -69,8 +70,8 @@ export default function OwnerCustomers() {
                   <td className="px-4 py-3 text-muted-foreground">{r.birthday ?? "—"}</td>
                   <td className="px-4 py-3 text-right">{r.total_visits}</td>
                   <td className="px-4 py-3 text-right font-semibold">{r.loyalty_points}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{r.last_visit_at ? new Date(r.last_visit_at).toLocaleDateString() : "—"}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{new Date(r.joined_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{r.last_visit_at ? fmtDate(r.last_visit_at) : "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{fmtDate(r.joined_at)}</td>
                 </tr>
               ))}
             </tbody>

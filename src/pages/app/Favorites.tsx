@@ -12,6 +12,7 @@ import { useActiveCafe } from "@/lib/cafeContext";
 import { toast } from "sonner";
 import { CustomerFavoritesService, type FavoriteMenuItem } from "@/services/customerFavoritesService";
 import { fmtMoney, currencySymbol } from "@/lib/currency";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 export default function CustomerFavorites() {
   const { user } = useAuth();
@@ -132,7 +133,7 @@ export default function CustomerFavorites() {
                         <p className="text-xs text-muted-foreground mt-2 italic">"{fav.notes}"</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
-                        Added {new Date(fav.added_at).toLocaleDateString()}
+                        Added {fmtDate(fav.added_at)}
                       </p>
                     </div>
                     <div className="flex flex-col gap-2 ml-4">

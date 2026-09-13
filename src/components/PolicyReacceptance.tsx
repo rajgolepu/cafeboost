@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,18 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export function PolicyReacceptance({ surface }: { surface: "customer" | "owner" }) {
   const { user, hasRole, rolesLoaded } = useAuth();
+  const location = useLocation();
   const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+
+  // Never render inside an auth flow. This sheet is `fixed bottom-16 z-50`, so
+  // during signup it sat directly on top of the "Start ordering" button and
+  // swallowed the tap — a phone customer physically could not finish signing
+  // up (reproduced 2026-09-12). Someone still authenticating has nothing to
+  // re-accept: the signup form collects consent itself.
+  const inAuthFlow =
+    location.pathname.startsWith("/auth") || location.pathname.startsWith("/for-cafes/auth");
 
   // Only ask on the surface the user is actually working in: the customer
   // sheet is for customer sessions (an owner testing their own cafe via the
@@ -46,7 +55,7 @@ export function PolicyReacceptance({ surface }: { surface: "customer" | "owner" 
     return () => { cancel = true; };
   }, [user?.id, relevant]);
 
-  if (!relevant || pending.length === 0 || dismissed) return null;
+  if (!relevant || pending.length === 0 || dismissed || inAuthFlow) return null;
 
   const label = pending
     .map((t) => (t === "terms" ? "Terms & Conditions" : "Privacy Policy"))

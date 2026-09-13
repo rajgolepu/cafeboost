@@ -27,6 +27,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedCallback } from "@/lib/utils";
 import { showSystemNotification } from "@/lib/systemNotifications";
 import { currencySymbol, fmtMoney } from "@/lib/currency";
+import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type Order = OrderRow & {
@@ -396,7 +397,7 @@ export default function CustomerOrders() {
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">{fmtDateTime(o.created_at)}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-bold text-accent">{fmtMoney(o.total_amount, o.cafe?.currency)}</p>
