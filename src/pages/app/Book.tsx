@@ -215,22 +215,40 @@ export default function CustomerBook() {
   const [waitlist, setWaitlist] = useState<WaitlistConfirm>(null);
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
 
-  // Load cafe meta + opening hours + no-show policy
+  // Load cafe meta + opening hours + no-show policy.
+  //
+  // Ownership guard (2026-09-12): this used to `return` when the cafe was
+  // missing and never clear, so switching cafes kept rendering the PREVIOUS
+  // cafe's opening hours and no-show policy until the new fetch landed — and a
+  // slow response from the old cafe could overwrite the new one. Clear on
+  // change and ignore responses that no longer belong to the current cafe.
   useEffect(() => {
-    if (!cafe) return;
+    if (!cafe) {
+      setOpeningHours(null);
+      setNoShowPolicy({ grace: 1, fee: 0 });
+      return;
+    }
+    let cancelled = false;
     void supabase.from("cafes_safe")
       .select("opening_hours, no_show_grace_count, no_show_fee_inr, avg_visit_minutes, address, name, slug")
       .eq("id", cafe.id).maybeSingle()
       .then(({ data }) => {
-        if (!data) return;
+        if (cancelled || !data) return;
         setOpeningHours((data.opening_hours as OpeningHours) ?? null);
         setNoShowPolicy({ grace: data.no_show_grace_count ?? 1, fee: Number(data.no_show_fee_inr ?? 0) });
       });
+    return () => { cancelled = true; };
   }, [cafe]);
 
-  // One-tap rebook hint
+  // One-tap rebook hint.
+  //
+  // Ownership guard (2026-09-12): the `if (!data || data.length === 0) return`
+  // below meant a customer with no past bookings at the NEW cafe kept seeing
+  // the previous cafe's "book your usual" hint indefinitely — it was never
+  // cleared because the empty case returned early instead of clearing.
   useEffect(() => {
-    if (!user || !cafe) return;
+    if (!user || !cafe) { setReturnHint(null); return; }
+    let cancelled = false;
     void supabase.from("bookings")
       .select("booking_date, booking_time, persons, table_no, status")
       .eq("cafe_id", cafe.id).eq("customer_user_id", user.id)
@@ -238,7 +256,8 @@ export default function CustomerBook() {
       .order("created_at", { ascending: false })
       .limit(1)
       .then(({ data }) => {
-        if (!data || data.length === 0) return;
+        if (cancelled) return;
+        if (!data || data.length === 0) { setReturnHint(null); return; }
         const b = data[0];
         setReturnHint({
           partySize: b.persons,
@@ -247,20 +266,28 @@ export default function CustomerBook() {
           date: b.booking_date,
         });
       });
+    return () => { cancelled = true; };
   }, [user, cafe]);
 
-  // Load smart slot grid
+  // Load smart slot grid.
+  // Ownership guard (2026-09-12): clear on cafe/date change and drop responses
+  // that arrive after the customer moved on — otherwise cafe A's availability
+  // could render as cafe B's (or a stale date's) slots.
   useEffect(() => {
-    if (!cafe || !date) return;
+    if (!cafe || !date) { setSlots([]); return; }
+    let cancelled = false;
+    setSlots([]);
     setLoadingSlots(true);
     void supabase.rpc("get_available_slots_for_cafe", {
       _cafe_id: cafe.id, _booking_date: date, _persons: persons,
     })
       .then(({ data, error }) => {
+        if (cancelled) return;
         if (error) { console.warn("get_available_slots_for_cafe", error); return; }
         setSlots((data ?? []) as Slot[]);
       })
-      .finally(() => setLoadingSlots(false));
+      .finally(() => { if (!cancelled) setLoadingSlots(false); });
+    return () => { cancelled = true; };
   }, [cafe, date, persons]);
 
   // Load available tables for the selected slot + table type. Re-runs on

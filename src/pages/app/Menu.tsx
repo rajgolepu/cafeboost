@@ -32,11 +32,17 @@ export default function CustomerMenu() {
     document.title = "Menu · CafeBoost";
   }, []);
 
-  // Fetch favorites for this cafe
+  // Fetch favorites for this cafe.
+  // Ownership guard (2026-09-12): clear on cafe change and ignore late
+  // responses — otherwise the previous cafe's favourites stayed filled in on
+  // the new cafe's menu (and a slow response could re-apply them).
   useEffect(() => {
-    if (!user || !cafe) return;
+    if (!user || !cafe) { setFavoriteIds(new Set()); return; }
+    let cancelled = false;
+    setFavoriteIds(new Set());
     void supabase.from("customer_favorites").select("menu_item_id").eq("customer_user_id", user.id).eq("cafe_id", cafe.id)
-      .then(({ data }) => { if (data) setFavoriteIds(new Set(data.map(f => f.menu_item_id))); });
+      .then(({ data }) => { if (!cancelled && data) setFavoriteIds(new Set(data.map(f => f.menu_item_id))); });
+    return () => { cancelled = true; };
   }, [user, cafe]);
 
   const toggleFavorite = async (itemId: string) => {

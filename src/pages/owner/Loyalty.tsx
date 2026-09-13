@@ -57,15 +57,23 @@ export default function OwnerLoyalty() {
     setRedemptions(list);
   }, []);
 
+  const [memberTotal, setMemberTotal] = useState<number | null>(null);
+
   const loadMembers = useCallback(async (cafeId: string) => {
     // Limit to top 200 by points — unbounded loads cause slow renders and
     // unnecessary DB work for cafes with many customers.
-    const { data: membersData } = await supabase
+    const { data: membersData, count: memberCount } = await supabase
       .from("loyalty_memberships")
-      .select("id, customer_user_id, loyalty_points, total_visits, last_visit_at, created_at")
+      .select("id, customer_user_id, loyalty_points, total_visits, last_visit_at, created_at", { count: "exact" })
       .eq("cafe_id", cafeId)
       .order("loyalty_points", { ascending: false })
       .limit(200);
+
+    // The cap keeps the page fast, but "Total Members" and the average below
+    // are computed from this list — so the true total must be carried
+    // separately, or a busy cafe silently sees a wrong count and a wrong
+    // average (the cap was added as a perf tweak 2026-09-11).
+    setMemberTotal(memberCount ?? null);
 
     const list = (membersData as LoyaltyMember[]) ?? [];
     if (list.length) {
@@ -158,6 +166,7 @@ export default function OwnerLoyalty() {
   const totalPoints = members.reduce((sum, m) => sum + m.loyalty_points, 0);
   const totalVisits = members.reduce((sum, m) => sum + m.total_visits, 0);
   const avgVisits = members.length > 0 ? (totalVisits / members.length).toFixed(1) : "0";
+  const membersCapped = (memberTotal ?? 0) > members.length;
 
   return (
     <OwnerLayout title="Loyalty Program" subtitle="Manage rewards and customer loyalty points">
@@ -203,7 +212,10 @@ export default function OwnerLoyalty() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Members</p>
-                  <p className="text-2xl font-bold">{members.length}</p>
+                  <p className="text-2xl font-bold">{memberTotal ?? members.length}</p>
+                  {(memberTotal ?? 0) > members.length && (
+                    <p className="text-[11px] text-muted-foreground">top {members.length} by points shown</p>
+                  )}
                 </div>
               </div>
             </Card>
@@ -226,6 +238,9 @@ export default function OwnerLoyalty() {
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Visits</p>
                   <p className="text-2xl font-bold">{avgVisits}</p>
+                  {membersCapped && (
+                    <p className="text-[11px] text-muted-foreground">across top {members.length}</p>
+                  )}
                 </div>
               </div>
             </Card>

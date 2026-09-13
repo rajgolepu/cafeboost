@@ -62,6 +62,7 @@ function timePeriod(time: string): string {
 export default function OwnerBookings() {
   const { cafe, loading: cafeLoading } = useOwnerCafe();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingTotal, setBookingTotal] = useState<number | null>(null);
   const [tables, setTables] = useState<TableRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("today");
@@ -77,15 +78,17 @@ export default function OwnerBookings() {
 
     const fetcher = async () => {
       const [bRes, tRes] = await Promise.all([
-        supabase.from("bookings").select("*").eq("cafe_id", cafe.id)
+        supabase.from("bookings").select("*", { count: "exact" }).eq("cafe_id", cafe.id)
           .order("booking_date", { ascending: false })
           .order("booking_time", { ascending: false })
-          .limit(500), // guard against unbounded loads for busy cafes
+          .limit(500), // cap keeps the page fast — the true total comes from `count`
         supabase.from("tables").select("*").eq("cafe_id", cafe.id).order("table_number"),
       ]);
       if (!cancelled) {
         const bs = (bRes.data as Booking[]) ?? [];
         setBookings(bs);
+        // True row count, independent of the display cap below.
+        setBookingTotal(bRes.count ?? bs.length);
         setTables((tRes.data as TableRow[]) ?? []);
 
         // Compute stats
@@ -230,7 +233,12 @@ export default function OwnerBookings() {
   }
 
   return (
-    <OwnerLayout title="Bookings" subtitle={`${bookings.length} total · ${todayCount} today`}>
+    <OwnerLayout
+      title="Bookings"
+      subtitle={`${bookingTotal ?? bookings.length} total · ${todayCount} today${
+        (bookingTotal ?? 0) > bookings.length ? ` (showing latest ${bookings.length})` : ""
+      }`}
+    >
       {/* Stats footer */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         <SurfaceCard elevation="raised" className="p-3">
