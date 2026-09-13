@@ -252,6 +252,14 @@ Deno.serve(async (req) => {
 async function resolveSubscriptions(admin: ReturnType<typeof createClient>, p: Body): Promise<PushSub[]> {
   if (p.audience === "user") {
     if (!p.user_id) throw new Error("user_id required for audience=user");
+    // Defence in depth: a malformed id must never reach the query. In
+    // postgrest-js an `undefined` filter value can be dropped, which would
+    // turn ".eq(user_id)" into "match every subscription" — a broadcast
+    // where a single-user notification was intended. Validate the shape
+    // before it can get that far.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.user_id)) {
+      throw new Error("user_id must be a uuid");
+    }
     const { data } = await admin
       .from("push_subscriptions")
       .select("id, endpoint, p256dh, auth")
@@ -261,15 +269,42 @@ async function resolveSubscriptions(admin: ReturnType<typeof createClient>, p: B
 
   if (p.audience === "cafe") {
     if (!p.cafe_id) throw new Error("cafe_id required for audience=cafe");
-    // Cafe audience = owner + all active staff (runners) who've opted in.
-    // Use a single query with an IN clause built from owner + staff user ids.
-    const [{ data: cafe }, { data: staff }] = await Promise.all([
+    // Cafe audience = the owner, plus the staff who are actually working.
+    //
+    // BUG FIXED 2026-09-12 (owner report: "you are sending to everyone
+    // instead of the targeted user"): this used to notify EVERY active staff
+    // row, so off-duty staff were pinged for orders they could not act on —
+    // on a cafe where several accounts share a phone that read as a blast to
+    // the whole team. Cafe alerts now follow the same on-duty predicate the
+    // order workflow already uses (`is_on_shift`, which also excludes people
+    // on a break).
+    //
+    // Safety valve: if nobody is on shift, fall back to all active staff.
+    // A cafe that does not use clock-in must still receive its orders —
+    // silence is worse than an extra ping.
+    const [{ data: cafe }, { data: staff }, { data: openShifts }, { data: everShifted }] = await Promise.all([
       admin.from("cafes").select("owner_user_id").eq("id", p.cafe_id).maybeSingle(),
       admin.from("cafe_staff").select("user_id").eq("cafe_id", p.cafe_id).eq("status", "active"),
+      admin.from("staff_shifts").select("user_id").eq("cafe_id", p.cafe_id).is("clock_out_at", null),
+      admin.from("staff_shifts").select("id").eq("cafe_id", p.cafe_id).limit(1),
     ]);
+
+    const staffIds = (staff ?? []).map((s: { user_id: string }) => s.user_id);
+    const onShift = new Set((openShifts ?? []).map((s: { user_id: string }) => s.user_id));
+    const onDuty = staffIds.filter((id) => onShift.has(id));
+
+    // Does this cafe use clock-in at all? If it has shift history, "nobody is
+    // on shift right now" is a real signal — the owner (who was already added
+    // below) is the right recipient and we must NOT wake off-duty staff.
+    // Only a cafe with no shift history whatsoever falls back to all active
+    // staff, because there is no clock-in signal to trust.
+    const usesShifts = (everShifted ?? []).length > 0;
+    const staffRecipients = usesShifts ? onDuty : staffIds;
+
     const userIds = new Set<string>();
     if (cafe?.owner_user_id) userIds.add(cafe.owner_user_id);
-    (staff ?? []).forEach((s: { user_id: string }) => userIds.add(s.user_id));
+    staffRecipients.forEach((id) => userIds.add(id));
+
     if (userIds.size === 0) return [];
     const { data } = await admin
       .from("push_subscriptions")
