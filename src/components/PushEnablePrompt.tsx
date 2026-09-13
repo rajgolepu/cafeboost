@@ -9,7 +9,7 @@
  * push_subscriptions upsert) — this component only owns the UX.
  */
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Loader2, X } from "lucide-react";
+import { Bell, BellOff, Loader2, X, Share } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { subscribeToPush, getPushStatus, type PushStatus } from "@/lib/push";
 
@@ -34,7 +34,7 @@ export function PushEnablePrompt({ cafeId, audience }: { cafeId?: string; audien
   if (!status || dismissed) return null;
   // Only prompt in the "default" state — denied/unsupported/subscribed
   // all have their own handling elsewhere.
-  if (status !== "default") return null;
+  if (status !== "default" && status !== "needs_install") return null;
 
   const onEnable = async () => {
     setBusy(true);
@@ -51,6 +51,36 @@ export function PushEnablePrompt({ cafeId, audience }: { cafeId?: string; audien
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* ignore */ }
     setDismissed(true);
   };
+
+  // iOS in a browser tab: a "Turn on alerts" button cannot work (Apple only
+  // delivers web push to an installed PWA). Show the actual steps instead of
+  // a button that silently fails.
+  if (status === "needs_install") {
+    return (
+      <div className="flex items-start gap-3 rounded-xl border border-accent/25 bg-accent/[0.06] p-3.5 mb-4" role="note">
+        <div className="w-9 h-9 rounded-lg bg-accent/15 grid place-items-center shrink-0">
+          <Bell className="w-4.5 h-4.5 text-accent" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-foreground">Add CafeBoost to your Home Screen</p>
+          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+            On iPhone, order alerts only work once the app is installed. Tap
+            {" "}<Share className="inline w-3.5 h-3.5 -mt-0.5 mx-0.5" /> Share, then
+            {" "}<span className="font-semibold text-foreground">Add to Home Screen</span>, and open
+            CafeBoost from there to turn on alerts.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss notification prompt"
+          className="text-muted-foreground/60 hover:text-foreground transition-colors shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
 
   const copy =
     audience === "owner"

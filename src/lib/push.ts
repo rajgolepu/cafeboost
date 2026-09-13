@@ -50,9 +50,33 @@ async function readyRegistration(timeoutMs = 4000): Promise<ServiceWorkerRegistr
   }
 }
 
-export type PushStatus = "unsupported" | "denied" | "default" | "subscribed";
+export type PushStatus = "unsupported" | "denied" | "default" | "subscribed" | "needs_install";
+
+/**
+ * iOS (Safari, and every browser on iOS — all WebKit) refuses web push unless
+ * the PWA has been added to the Home Screen; Safari in a normal tab has no
+ * usable PushManager, and iOS fires no `beforeinstallprompt` either. So the
+ * only correct behaviour is to TELL the user to install. Without this the
+ * prompt showed "Turn on alerts", the tap silently did nothing, and the user
+ * concluded notifications were broken (the 2026-09-12 smartphone report).
+ *
+ * Covers iPadOS 13+, which reports itself as MacIntel — hence the touch check.
+ */
+export function isIosNonStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent;
+  const isIos = /iphone|ipad|ipod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIos) return false;
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches;
+  return !standalone;
+}
 
 export async function getPushStatus(): Promise<PushStatus> {
+  // iOS in a browser tab: push is impossible until installed, so report the
+  // actionable state rather than a dead-end "unsupported".
+  if (isIosNonStandalone()) return "needs_install";
   if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
     return "unsupported";
   }

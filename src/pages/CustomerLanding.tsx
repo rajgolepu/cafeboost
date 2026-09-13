@@ -430,7 +430,9 @@ export default function CustomerLanding() {
                   Cafes near you
                 </h2>
               </div>
-              <Link to="/discover" className="text-xs font-bold uppercase tracking-wider text-accent hover:underline">
+              {/* min-h-11 = 44px: a bare text link measured ~16px tall, below
+                  the touch-target minimum on a phone (mobile audit 2026-09-12). */}
+              <Link to="/discover" className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider text-accent hover:underline">
                 View all cafes →
               </Link>
             </div>

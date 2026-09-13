@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { placeOrder } from "@/services/orderService";
 import { useActiveCafe } from "@/lib/cafeContext";
@@ -37,23 +37,42 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [ordering, setOrdering] = useState(false);
 
+  // Guards the SAVE effect from clobbering externally-written carts.
+  //
+  // THE BUG (2026-09-12, reported as "reorder doesn't work on phones"):
+  // both effects depend on `cafe`, so switching cafe runs them in declaration
+  // order within ONE commit — LOAD reads storage into state, then SAVE writes
+  // the state value captured by the *current* render (the pre-switch cart,
+  // usually []) straight back over it. Reorder works by writing the new cart
+  // to storage and then calling setActiveCafe(...), so its freshly-written
+  // items were immediately overwritten. It normally self-heals on the next
+  // render, which is why it passed on desktop — but on a phone the navigation
+  // can freeze/background the tab inside that window and the cart is lost.
+  //
+  // Fix: after a load, skip exactly one save — the stale one — so storage is
+  // never overwritten with state that predates the load.
+  const skipNextSave = useRef(false);
+
   useEffect(() => {
-    if (!cafe) { setCart([]); return; }
+    if (!cafe) { setCart([]); skipNextSave.current = false; return; }
     try {
       const raw = workspaceStorage.get(CART_KEY(cafe.id));
       if (raw) {
         const parsed = JSON.parse(raw) as Record<string, unknown>[];
         // Ensure price is a number for each item
         const valid = parsed.map((c) => ({ ...(c as unknown as CartItem), price: Number(c.price) || 0 }));
+        skipNextSave.current = true;
         setCart(valid);
       } else {
+        skipNextSave.current = true;
         setCart([]);
       }
-    } catch { setCart([]); }
+    } catch { skipNextSave.current = true; setCart([]); }
   }, [cafe]);
 
   useEffect(() => {
     if (!cafe) return;
+    if (skipNextSave.current) { skipNextSave.current = false; return; }
     try { workspaceStorage.set(CART_KEY(cafe.id), JSON.stringify(cart)); } catch { /* ignore */ }
   }, [cart, cafe]);
 
