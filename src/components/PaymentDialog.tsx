@@ -48,11 +48,27 @@ export function PaymentDialog({
   const [waitingUpi, setWaitingUpi] = useState(false);
   const [paid, setPaid] = useState(false);
   const [cashToken, setCashToken] = useState(false);
+  // The order total is GST-inclusive while the cart showed the pre-tax
+  // subtotal — surface the split so ₹240 → ₹252 doesn't look like an
+  // overcharge (found walking the checkout flow 2026-09-24).
+  const [taxSplit, setTaxSplit] = useState<{ subtotal: number; tax: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setPaid(false); setWaitingUpi(false);
-  }, [open]);
+    setPaid(false); setWaitingUpi(false); setTaxSplit(null);
+    let cancelled = false;
+    void supabase
+      .from("orders")
+      .select("subtotal, tax_amount")
+      .eq("id", orderId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data && Number(data.tax_amount) > 0) {
+          setTaxSplit({ subtotal: Number(data.subtotal), tax: Number(data.tax_amount) });
+        }
+      });
+    return () => { cancelled = true; };
+  }, [open, orderId]);
 
   // Poll payment status while we're waiting for an external capture.
   useEffect(() => {
@@ -188,6 +204,11 @@ export function PaymentDialog({
           </DialogTitle>
           <DialogDescription>
             {runnerMode ? "Collect payment from the customer." : `Complete your order at ${cafeName ?? "the cafe"}.`}
+            {taxSplit && (
+              <span className="block text-xs mt-1">
+                {fmtMoney(taxSplit.subtotal)} + GST {fmtMoney(taxSplit.tax)} = {fmtMoney(amount)}
+              </span>
+            )}
           </DialogDescription>
         </DialogHeader>
 

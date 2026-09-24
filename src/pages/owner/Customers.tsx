@@ -6,6 +6,7 @@ import { Loader2, Search, Users } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { fetchCafeCustomers, type CustomerRow } from "@/services/customerService";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
+import { displayEmail, ticketName } from "@/lib/profileDisplay";
 
 /**
  * Section 1.5 ROOT CAUSE + FIX (Customers not visible)
@@ -65,7 +66,7 @@ export default function OwnerCustomers() {
             <tbody>
               {filtered.map(r => (
                 <tr key={r.customer_user_id} className="border-b border-border last:border-0 hover:bg-muted/40">
-                  <td className="px-4 py-3"><p className="font-medium">{r.full_name ?? "—"}</p>{r.email && <p className="text-xs text-muted-foreground">{r.email}</p>}</td>
+                  <td className="px-4 py-3"><p className="font-medium">{ticketName(r.full_name, r.phone)}</p>{displayEmail(r.email) && <p className="text-xs text-muted-foreground">{displayEmail(r.email)}</p>}</td>
                   <td className="px-4 py-3 text-muted-foreground">{r.phone ?? "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{r.birthday ?? "—"}</td>
                   <td className="px-4 py-3 text-right">{r.total_visits}</td>

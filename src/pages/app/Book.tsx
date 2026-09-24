@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/PageHeader";
+import { realName } from "@/lib/profileDisplay";
 import { NoCafeSelected } from "@/components/NoCafeSelected";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import {
@@ -191,7 +192,7 @@ export default function CustomerBook() {
   const [time, setTime] = useState<string>("");
   const [persons, setPersons] = useState(2);
   const [notes, setNotes] = useState("");
-  const [name, setName] = useState(profile?.full_name ?? "");
+  const [name, setName] = useState(realName(profile?.full_name, profile?.phone) ?? "");
   const [phone, setPhone] = useState((profile?.phone ?? "").replace(/\D/g, "").slice(-10));
   const [occasion, setOccasion] = useState<string>("");
   const [requests, setRequests] = useState<string[]>([]);
@@ -818,7 +819,7 @@ export default function CustomerBook() {
           {/* No-show policy inline */}
           {noShowPolicy && (noShowPolicy.fee > 0 || noShowPolicy.grace > 0) && (
             <p className="text-[11px] text-muted-foreground bg-muted/30 rounded-lg px-3 py-2">
-              <strong>No-show policy:</strong> Your first {noShowPolicy.grace} {noShowPolicy.grace === 1 ? "miss" : "misses"} are free.
+              <strong>No-show policy:</strong> Your first {noShowPolicy.grace} {noShowPolicy.grace === 1 ? "miss is" : "misses are"} free.
               {noShowPolicy.fee > 0 && ` After that, a ₹${noShowPolicy.fee}/head courtesy hold applies (released on arrival).`}
             </p>
           )}

@@ -56,6 +56,12 @@ export default function StaffJoin() {
     if (user && roles.some((role) => staffRoles.includes(role))) navigate(returnTo, { replace: true });
   }, [user, roles, navigate, returnTo]);
   useEffect(() => {
+    // A corrected invite link only changes the hash (no remount): drop the
+    // stale error and allow the auto-join to run again for the new token.
+    autoJoinAttempted.current = false;
+    setError(null);
+  }, [invite]);
+  useEffect(() => {
     if (authLoading || !user || !invite || autoJoinAttempted.current || manualSubmitRef.current || roles.some((role) => staffRoles.includes(role))) return;
     autoJoinAttempted.current = true;
     setLoading(true);

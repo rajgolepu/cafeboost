@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fmtDate } from "@/lib/datetime";
 import { supabase } from "@/integrations/supabase/client";
 
 type Setting = {
@@ -264,7 +265,7 @@ export default function AdminSettings() {
                     <span className="text-muted-foreground font-normal"> — {r.customer_name ?? "Customer"}</span>
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
-                    {r.customer_phone ?? ""} · {new Date(r.created_at).toLocaleDateString()} ·{" "}
+                    {r.customer_phone ?? ""} · {fmtDate(r.created_at)} ·{" "}
                     <span className={r.status === "completed" ? "text-accent" : r.status === "rejected" ? "text-destructive" : ""}>
                       {STATUS_LABELS[r.status]}
                     </span>

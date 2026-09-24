@@ -29,6 +29,10 @@ export function isPlaceholderName(
   phone: string | null | undefined,
 ): boolean {
   if (!fullName?.trim()) return true;
+  // handle_new_user falls back to the gotrue email when signup metadata
+  // carries no name — for OTP accounts that is the synthetic address, which
+  // must never surface as a display name (same bucket as the phone stub).
+  if (isSyntheticEmail(fullName)) return true;
   if (phone && fullName.trim() === phone) return true;
   // Bare phone-ish strings ("98765 43210", "+91 98765 43210") typed or
   // seeded as a name are placeholders too, even if they differ from

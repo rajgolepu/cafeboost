@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StaffLayout } from "@/components/StaffLayout";
+import { fmtDate, fmtTime } from "@/lib/datetime";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useStaffCafe } from "@/hooks/useStaffCafe";
@@ -150,7 +151,7 @@ export default function StaffShift() {
             return (
               <Card key={s.id} className="p-3 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold">{start.toLocaleDateString()} · {start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} → {end ? end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "open"}</p>
+                  <p className="text-sm font-semibold">{fmtDate(start)} · {fmtTime(start)} → {end ? fmtTime(end) : "open"}</p>
                   <p className="text-xs text-muted-foreground">Break: {fmtDur(s.total_break_seconds)}</p>
                 </div>
                 <p className="text-sm font-bold">{end ? fmtDur(total) : "—"}</p>

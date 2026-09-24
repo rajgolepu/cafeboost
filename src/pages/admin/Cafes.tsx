@@ -6,6 +6,7 @@ import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { fmtDate } from "@/lib/datetime";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -201,12 +202,12 @@ export default function AdminCafes() {
                       {r.plan_code && <span className="text-xs text-muted-foreground capitalize">{r.plan_code}</span>}
                     </div>
                     {r.subscription_status === "trialing" && r.trial_ends_at && (
-                      <p className="text-[11px] text-muted-foreground mt-1">trial ends {new Date(r.trial_ends_at).toLocaleDateString()}</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">trial ends {fmtDate(r.trial_ends_at)}</p>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">{r.total_orders}</td>
                   <td className="px-4 py-3 text-right font-semibold">{fmtINR(r.total_revenue_inr)}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(r.cafe_created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{fmtDate(r.cafe_created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setExtendOpen({ cafe: r, days: 7 })}>

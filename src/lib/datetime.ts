@@ -41,3 +41,17 @@ export function fmtDate(value: string | number | Date | null | undefined): strin
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-IN", DATE_ONLY);
 }
+
+const TIME_ONLY: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+};
+
+/** "1:22 pm" — for clock-style times (shift in/out). */
+export function fmtTime(value: string | number | Date | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-IN", TIME_ONLY);
+}

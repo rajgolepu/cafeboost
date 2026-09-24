@@ -23,6 +23,14 @@ type KdsOrder = {
 };
 
 const ageMin = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+// "4427m" is unreadable on a busy board — roll over to hours/days, keep the
+// hot-order precision (< 1h) that the destructive styling keys on.
+const ageLabel = (m: number) => {
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${m % 60}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+};
 
 function PairingScreen({ onPaired }: { onPaired: (token: string, label: string | null) => void }) {
   const [mode, setMode] = useState<"code" | "pin">("code");
@@ -216,7 +224,7 @@ export default function KDSPage() {
           </div>
           <div className="flex items-center gap-1 text-xs">
             <Clock className="w-3 h-3" />
-            <span className={hot ? "font-bold text-destructive" : "font-semibold"}>{minutes}m</span>
+            <span className={hot ? "font-bold text-destructive" : "font-semibold"}>{ageLabel(minutes)}</span>
             {o.payment_status === "paid" && <span className="ml-2 text-xs bg-success/15 text-success px-2 py-1 rounded font-bold">PAID</span>}
             {o.payment_status === "pending" && <span className="ml-2 text-xs bg-warning/15 text-warning px-2 py-1 rounded font-bold">UNPAID</span>}
           </div>

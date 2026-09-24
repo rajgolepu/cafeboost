@@ -3,6 +3,7 @@ import { Loader2, Receipt } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { fmtDateTime } from "@/lib/datetime";
 import { supabase } from "@/integrations/supabase/client";
 
 type Event = {
@@ -65,7 +66,7 @@ export default function AdminBilling() {
             <tbody>
               {events.map((e) => (
                 <tr key={e.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{new Date(e.created_at).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(e.created_at)}</td>
                   <td className="px-4 py-3"><Badge variant="outline">{e.event_type}</Badge></td>
                   <td className="px-4 py-3 font-mono text-xs">{e.cafe_id?.slice(0, 8) ?? "—"}</td>
                   <td className="px-4 py-3 text-right font-semibold">{fmtINR(e.amount_inr)}</td>
