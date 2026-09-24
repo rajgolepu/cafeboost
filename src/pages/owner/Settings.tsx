@@ -169,6 +169,26 @@ export default function OwnerSettings() {
       return;
     }
     setPaySaving(true);
+    // LIVE check first: the keys must actually authenticate with Razorpay
+    // before we accept them (garbage keys used to save fine and only broke
+    // customer checkout later). Saving is blocked until the pair verifies.
+    let mode: "test" | "live" | null = null;
+    try {
+      const { data: v, error: vErr } = await supabase.functions.invoke("razorpay-validate-keys", {
+        body: { key_id: rzpKeyId.trim(), key_secret: rzpKeySecret.trim() },
+      });
+      const vr = v as { valid?: boolean; mode?: "test" | "live"; error?: string } | null;
+      if (vErr || !vr?.valid) {
+        setPaySaving(false);
+        toast.error(vr?.error ?? vErr?.message ?? "Razorpay rejected this key pair — nothing was saved");
+        return;
+      }
+      mode = vr.mode ?? null;
+    } catch {
+      setPaySaving(false);
+      toast.error("Could not reach Razorpay to verify the keys — nothing was saved. Try again.");
+      return;
+    }
     const { data, error } = await supabase.rpc("set_cafe_payment_account", {
       _razorpay_key_id: rzpKeyId.trim(),
       _razorpay_key_secret: rzpKeySecret.trim(),
@@ -179,7 +199,11 @@ export default function OwnerSettings() {
     const r = data as { error?: string; configured?: boolean };
     if (r?.error) { toast.error(r.error); return; }
     setRzpKeyId(""); setRzpKeySecret(""); setRzpWebhookSecret("");
-    toast.success("Payment account saved — payments now settle to your Razorpay account");
+    toast.success(
+      mode === "live"
+        ? "Payment account saved and verified — LIVE keys: real orders will settle to your Razorpay account"
+        : "Payment account saved and verified with Razorpay (TEST mode — use live keys to accept real payments)",
+    );
   };
 
   const clearPaymentAccount = async () => {
@@ -444,6 +468,9 @@ export default function OwnerSettings() {
           <div className="space-y-1.5">
             <Label htmlFor="rzp_key_id">Razorpay Key ID</Label>
             <Input id="rzp_key_id" placeholder="rzp_live_xxxxxxxx" value={rzpKeyId} onChange={(e) => setRzpKeyId(e.target.value.trim())} autoComplete="off" />
+            <p className="text-xs text-muted-foreground">
+              We verify these keys live with Razorpay before saving — a wrong pair can't reach your customers.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rzp_key_secret">Key Secret</Label>
