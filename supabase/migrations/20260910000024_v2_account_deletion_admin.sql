@@ -60,9 +60,8 @@ declare
   _uid uuid := (select auth.uid());
   _email text; _phone text; _role public.app_role; _cafe_id uuid;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'authenticated' then
-    return jsonb_build_object('error', 'Not signed in');
-  end if;
+  -- PostgREST does not expose request.jwt.claim.role as a GUC on this
+  -- stack — auth.uid() (which reads request.jwt.claims) is authoritative.
   if _uid is null then
     return jsonb_build_object('error', 'Not signed in');
   end if;
@@ -187,8 +186,7 @@ security definer
 set search_path = 'public, auth'
 as $$
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'authenticated'
-     or not public.is_super_admin(auth.uid()) then
+  if auth.uid() is null or not public.is_super_admin(auth.uid()) then
     return jsonb_build_object('error', 'Admin access required');
   end if;
 
@@ -220,8 +218,7 @@ declare
   _admin uuid := (select auth.uid());
   _email text; _phone text; _role public.app_role; _cafe_id uuid;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'authenticated'
-     or not public.is_super_admin(_admin) then
+  if _admin is null or not public.is_super_admin(_admin) then
     return jsonb_build_object('error', 'Admin access required');
   end if;
   if p_user_id is null then
@@ -325,8 +322,7 @@ security definer
 set search_path = 'public'
 as $$
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'authenticated'
-     or not public.is_super_admin(auth.uid()) then
+  if auth.uid() is null or not public.is_super_admin(auth.uid()) then
     return jsonb_build_object('error', 'Admin access required');
   end if;
   update public.privacy_requests set status = 'completed', handled_at = now()
