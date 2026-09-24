@@ -12,6 +12,7 @@
 
 const DEFAULT_ORIGINS = [
   "https://cafeboost.vercel.app",
+  "https://cafeboost.golepu.in",
   "https://cafeboost-staged.vercel.app",
   "http://localhost:5173",
   "http://localhost:8080",
