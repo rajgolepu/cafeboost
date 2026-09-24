@@ -182,6 +182,7 @@ describe('Razorpay Subscription Webhook (insert-first idempotency)', () => {
     // claim row and 500 so Razorpay retries cleanly instead of being
     // deduped into skipping the transition forever.
     let subCalls = 0;
+    const executeDelete = vi.fn().mockResolvedValue({ data: null, error: null });
     from.mockImplementation((table: string) => {
       if (table === 'cafe_subscriptions') {
         subCalls++;
@@ -194,13 +195,21 @@ describe('Razorpay Subscription Webhook (insert-first idempotency)', () => {
           return fail;
         }
       }
-      return defaultFrom(table);
+      const builder = defaultFrom(table);
+      if (table === 'billing_events') {
+        builder.delete.mockImplementation(() => {
+          builder.then = vi.fn().mockImplementation((resolve, reject) => executeDelete().then(resolve, reject));
+          return builder;
+        });
+      }
+      return builder;
     });
 
     const { res } = await callWebhook({ event: 'subscription.halted' });
     expect(res.status).toBe(500);
     // The claim row was deleted, targeted at the claimed row's id.
     const billing = tableBuilders.get('billing_events');
+    expect(executeDelete).toHaveBeenCalledTimes(1);
     expect(billing?.delete).toHaveBeenCalled();
     expect(billing ? (billing.eq as ReturnType<typeof vi.fn>).mock.calls : []).toContainEqual(['id', 'event_row_1']);
   });

@@ -28,7 +28,7 @@ import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
 export default function Cart() {
   const { cart, total, count, inc, dec, remove, clear } = useCart();
   const cafe = useActiveCafe();
-  const { user, profile } = useAuth();
+  const { user, profile, loginSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [placing, setPlacing] = useState(false);
@@ -84,8 +84,9 @@ export default function Cart() {
         customerName: ticketName(profile?.full_name, profile?.phone),
         customerPhone: profile?.phone ?? null,
         cart: cart.map(c => ({ id: c.id, qty: c.qty })),
-        source: "app",
-        tableNo: null,
+        source: cafe.table ? "table" : "app",
+        tableNo: cafe.table?.trim() || null,
+        loginSession,
       });
       if (result) {
         setPaidOrder({ id: result.id, total: result.totalAmount });

@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
         // Compensation: the claim row must not survive a failed first
         // delivery, or Razorpay's retry would see it as a duplicate and
         // skip the state machine — permanently losing the transition.
-        await admin.from("billing_events").delete().eq("id", claimed![0].id)
+        await Promise.resolve(admin.from("billing_events").delete().eq("id", claimed![0].id))
           .catch((e: unknown) => console.error("billing_events compensation delete failed:", e));
         throw stateErr;
       }

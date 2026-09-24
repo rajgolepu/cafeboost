@@ -125,7 +125,7 @@ export default function CustomerOrders() {
   const navigate = useNavigate();
 
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["customer-orders", user?.id],
+    queryKey: ["customer-orders", user?.id, cafe?.id ?? null],
     queryFn: async () => {
       if (!user) return [];
       let query = supabase.from("orders")
@@ -217,7 +217,7 @@ export default function CustomerOrders() {
           // the debounced refetch below (~700ms+). The refetch still runs
           // as a repair pass for joined data.
           if (next?.id) {
-            queryClient.setQueryData<Order[]>(["customer-orders", user?.id], (old) =>
+            queryClient.setQueriesData<Order[]>({ queryKey: ["customer-orders", user?.id] }, (old) =>
               old?.map((o: Order) => (o.id === next.id ? { ...o, ...next } : o)),
             );
           }
@@ -237,7 +237,7 @@ export default function CustomerOrders() {
     if (!cancelDialog.orderId) return;
     const orderId = cancelDialog.orderId;
     setCancelDialog({ open: false, orderId: null });
-    queryClient.setQueryData(["customer-orders", user?.id], (old: Order[] | undefined) => {
+    queryClient.setQueriesData({ queryKey: ["customer-orders", user?.id] }, (old: Order[] | undefined) => {
       if (!old) return old;
       return old.map((o: Order) => o.id === orderId ? { ...o, cancellation_requested: true } : o);
     });
@@ -259,7 +259,7 @@ export default function CustomerOrders() {
     if (!refundDialog.orderId) return;
     const orderId = refundDialog.orderId;
     setRefundDialog({ open: false, orderId: null });
-    queryClient.setQueryData(["customer-orders", user?.id], (old: Order[] | undefined) => {
+    queryClient.setQueriesData({ queryKey: ["customer-orders", user?.id] }, (old: Order[] | undefined) => {
       if (!old) return old;
       return old.map((o: Order) => o.id === orderId ? { ...o, refund_workflow_status: 'requested' } : o);
     });
@@ -333,13 +333,13 @@ export default function CustomerOrders() {
         );
       }
 
-      setActiveCafe(cafe);
-
       // Write full MenuItem rows (with qty) to workspace-scoped cart storage.
       // CartProvider reads this key on cafe change and expects the full shape.
       // Lazy import avoids a circular dep at module load time.
       const { workspaceStorage } = await import("@/lib/workspace");
       workspaceStorage.set(`cart:${cafe.id}`, JSON.stringify(cartItems));
+
+      setActiveCafe(cafe);
 
       sessionStorage.setItem("cafeboost:autoOpenCart", "true");
       navigate(`/app/menu?cafe=${cafe.slug}`);
