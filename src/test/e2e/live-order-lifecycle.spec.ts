@@ -115,9 +115,11 @@ test.describe('Live Order Lifecycle', () => {
     console.log('✅ Customer: Logged in.');
 
     // ── CUSTOMER: PLACE ORDER ──
+    // TARGET_CAFE is a slug ("brew-and-bite") but the discover card renders
+    // the cafe NAME ("Brew & Bite") — match on the leading name fragment.
     console.log(`🚀 Customer: Picking cafe "${TARGET_CAFE}"...`);
     await customerPage.goto('/#/discover');
-    const cafeCard = customerPage.locator('.card, .p-5').filter({ hasText: TARGET_CAFE }).first();
+    const cafeCard = customerPage.locator('.card, .p-5').filter({ hasText: TARGET_CAFE.split('-')[0] }).first();
     await cafeCard.waitFor({ state: 'visible' });
     await cafeCard.locator('button:has-text("Visit")').click();
 
