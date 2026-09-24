@@ -20,6 +20,19 @@ export default function CustomerProfile() {
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
   const [exporting, setExporting] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteMyAccount = async () => {
+    setDeleting(true);
+    const { data, error } = await supabase.rpc("delete_my_account", { p_confirm: deleteConfirm.trim() });
+    const r = data as { error?: string } | null;
+    setDeleting(false);
+    if (error || r?.error) { toast.error(r?.error ?? error?.message ?? "Deletion failed"); return; }
+    await supabase.auth.signOut();
+    navigate("/", { replace: true });
+  };
 
   // DPDP self-service: one-tap copy of everything we hold about this
   // customer (see export_my_data SQL + /privacy).
@@ -143,6 +156,41 @@ export default function CustomerProfile() {
             Manage privacy
           </Button>
         </div>
+      </Card>
+
+      <Card className="p-5 mt-4 space-y-3 border-destructive/40">
+        <h3 className="text-sm font-bold text-destructive">Delete account</h3>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Erases your account and personal data — orders stay with the cafe but
+          no longer carry your name or number. Your login identity is kept on a
+          blocklist so one account cannot claim a free trial twice. This cannot
+          be undone.
+        </p>
+        {!showDelete ? (
+          <Button variant="destructive" size="sm" onClick={() => setShowDelete(true)}>
+            Delete my account
+          </Button>
+        ) : (
+          <div className="space-y-2">
+            <Input
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              placeholder="Type DELETE to confirm"
+            />
+            <div className="flex gap-2">
+              <Button
+                variant="destructive" size="sm"
+                disabled={deleteConfirm.trim() !== "DELETE" || deleting}
+                onClick={deleteMyAccount}
+              >
+                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Permanently delete"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => { setShowDelete(false); setDeleteConfirm(""); }}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </>
   );

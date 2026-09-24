@@ -14,7 +14,7 @@ import { LegalPageShell, LegalSection, LegalList } from "@/components/LegalPageS
  * acceptance of this document is recorded (user_consents) with its
  * version number.
  */
-const SUPPORT_EMAIL = "hello@cafeboost.app";
+const SUPPORT_EMAIL = "support@golepu.in";
 
 export default function TermsPage() {
   return (

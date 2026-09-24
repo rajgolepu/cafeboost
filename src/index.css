@@ -346,12 +346,29 @@
   background: linear-gradient(to left, hsl(var(--muted) / 0.95), transparent);
 }
 
+/* ── Hero glow without GPU blur ──
+   blur-3xl on a viewport-wide element is the single heaviest paint on the
+   landing (owner report: scrolling through the iPhone mockup stutters).
+   A pre-baked radial gradient looks identical and costs a composited
+   layer — no filter, no repaint on scroll. */
+.hero-iphone-glow {
+  background: radial-gradient(
+    ellipse 60% 55% at 50% 45%,
+    hsl(var(--accent) / 0.5),
+    transparent 70%
+  );
+  filter: none;
+}
+
+/* Skip paint for below-the-fold landing sections until they scroll in.
+   contain-intrinsic-size keeps the scrollbar honest. */
+section[data-cv="1"] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 780px;
+}
+
 /* ── Mobile: trim expensive filters on low-power devices ── */
 @media (max-width: 768px) {
-  .hero-iphone-glow {
-    filter: blur(24px) !important;
-    opacity: 0.12 !important;
-  }
   .float-card-1, .float-card-2 {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;

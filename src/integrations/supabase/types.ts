@@ -773,6 +773,33 @@ export type Database = {
           },
         ]
       }
+      deleted_account_tombstones: {
+        Row: {
+          deleted_at: string
+          email: string | null
+          id: string
+          phone: string | null
+          user_id: string | null
+          was_role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          deleted_at?: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          user_id?: string | null
+          was_role: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          deleted_at?: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          user_id?: string | null
+          was_role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
       kds_devices: {
         Row: {
           active: boolean
@@ -2264,10 +2291,6 @@ export type Database = {
       }
     }
     Functions: {
-      _audit_payment_account_change: {
-        Args: { _action: string; _actor: string; _cafe_id: string }
-        Returns: undefined
-      }
       _get_push_auth: { Args: never; Returns: string }
       _is_quiet_hour: {
         Args: { _day_key: string; _qh: Json; _slot: string }
@@ -2310,6 +2333,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_delete_user: {
+        Args: { p_confirm: string; p_user_id: string }
+        Returns: Json
+      }
       admin_extend_trial: {
         Args: { _cafe_id: string; _days: number }
         Returns: {
@@ -2340,6 +2367,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_handle_privacy_request: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
+      admin_list_privacy_requests: { Args: never; Returns: Json }
+      admin_list_tombstones: { Args: never; Returns: Json }
+      admin_list_users: { Args: { p_search?: string }; Returns: Json }
       admin_set_subscription_status: {
         Args: {
           _cafe_id: string
@@ -2604,6 +2638,7 @@ export type Database = {
         }
         Returns: string
       }
+      delete_my_account: { Args: { p_confirm: string }; Returns: Json }
       deny_order_cancellation: {
         Args: { _order_id: string }
         Returns: undefined
@@ -3008,6 +3043,7 @@ export type Database = {
         }
         Returns: Json
       }
+      push_health: { Args: never; Returns: Json }
       record_consent: {
         Args: {
           _policy_type: string

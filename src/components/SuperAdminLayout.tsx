@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Building2, CreditCard, Package, Settings, LogOut, Menu, X, Receipt, Shield,
+  LayoutDashboard, Building2, CreditCard, Package, Settings, LogOut, Menu, X, Receipt, Shield, Users, ShieldCheck,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
@@ -24,6 +24,7 @@ const navGroups: { label: string; items: { to: string; label: string; icon: type
     items: [
       { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
       { to: "/admin/cafes", label: "Cafes", icon: Building2 },
+      { to: "/admin/users", label: "Users", icon: Users },
     ],
   },
   {
@@ -37,6 +38,7 @@ const navGroups: { label: string; items: { to: string; label: string; icon: type
   {
     label: "System",
     items: [
+      { to: "/admin/privacy", label: "Privacy", icon: ShieldCheck },
       { to: "/admin/settings", label: "Platform", icon: Settings },
     ],
   },

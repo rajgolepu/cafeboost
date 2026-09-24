@@ -9,6 +9,7 @@ import { Copy, CreditCard, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
+import { useNavigate } from "react-router-dom";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -216,6 +217,25 @@ export default function OwnerSettings() {
     toast.success("Payment account removed — customers now see Pay at Counter only");
   };
 
+  // ── Danger zone: delete the owner account (and close the cafe) ──
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
+  const deleteOwnerAccount = async () => {
+    if (deleteConfirm.trim() !== "DELETE") return;
+    setDeleting(true);
+    const { data, error } = await supabase.rpc("delete_my_account", { p_confirm: "DELETE" });
+    const r = data as { error?: string } | null;
+    if (error || r?.error) {
+      setDeleting(false);
+      toast.error(r?.error ?? error?.message ?? "Deletion failed");
+      return;
+    }
+    await supabase.auth.signOut();
+    navigate("/", { replace: true });
+  };
+
   const handleRevokeConfirm = async () => {
     if (!revokeId) return;
     const { error } = await supabase.from("kds_devices").delete().eq("id", revokeId);
@@ -316,6 +336,31 @@ export default function OwnerSettings() {
           <div className="space-y-2 sm:col-span-2"><Label>Address</Label><Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
           <div className="space-y-2 sm:col-span-2"><Label>Description</Label><Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
         </div>
+        </Card>
+
+        <Card className="p-6 space-y-3 border-destructive/40">
+          <h2 className="text-lg font-bold text-destructive">Delete account & close cafe</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Erases your account and personal data and closes this cafe on
+            CafeBoost: payment secrets are destroyed, staff access is revoked
+            and the cafe stops accepting orders. Order history is kept for
+            accounting without customer identities. Your login identity is
+            retained on a blocklist — the same email or phone cannot claim a
+            free trial again. Type DELETE to confirm. This cannot be undone.
+          </p>
+          {!showDelete ? (
+            <Button variant="destructive" onClick={() => setShowDelete(true)}>Delete account & cafe</Button>
+          ) : (
+            <div className="space-y-2 max-w-xs">
+              <Input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder="Type DELETE to confirm" />
+              <div className="flex gap-2">
+                <Button variant="destructive" disabled={deleting || deleteConfirm.trim() !== "DELETE"} onClick={deleteOwnerAccount}>
+                  {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Permanently delete"}
+                </Button>
+                <Button variant="ghost" onClick={() => { setShowDelete(false); setDeleteConfirm(""); }}>Cancel</Button>
+              </div>
+            </div>
+          )}
         </Card>
       </TabsContent>
       <TabsContent value="features">

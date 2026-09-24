@@ -412,7 +412,7 @@ export default function Landing() {
             {/* Glowing underlay — static (matches CustomerLanding; infinite
                 framer loops here were a documented scroll-lag source) */}
             <div
-              className="hero-iphone-glow absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
+              className="hero-iphone-glow absolute -inset-4 rounded-3xl"
               style={{ opacity: 0.2 }}
             />
 
@@ -489,7 +489,7 @@ export default function Landing() {
       <LiveMarquee speed={30} />
 
       {/* ==================== FEATURES ==================== */}
-      <section id="features" className="py-20 md:py-28 bg-background border-b border-border/40 relative overflow-hidden">
+      <section id="features" className="py-20 md:py-28 bg-background border-b border-border/40 relative overflow-hidden" data-cv="1">
         {/* Soft mesh wash — same treatment as CustomerLanding's how-it-works section */}
         <div className="absolute inset-0 opacity-30">
           <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
@@ -532,7 +532,7 @@ export default function Landing() {
       </section>
 
       {/* ==================== PRICING ==================== */}
-      <section id="pricing" className="bg-secondary/10 py-20 md:py-28 border-b border-border/40">
+      <section id="pricing" className="bg-secondary/10 py-20 md:py-28 border-b border-border/40" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mx-auto text-center mb-10">
             <p className="text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
@@ -628,7 +628,7 @@ export default function Landing() {
       {/* ==================== LIVE STATS ==================== */}
       {/* Theme-aware stats island — matches CustomerLanding's #stats section
           (muted band, accent radial wash, big counters, uppercase labels). */}
-      <section id="stats" className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40">
+      <section id="stats" className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40" data-cv="1">
         <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
@@ -673,7 +673,7 @@ export default function Landing() {
       </section>
 
       {/* ==================== TESTIMONIALS ==================== */}
-      <section id="testimonials" className="py-20 md:py-28 bg-background border-b border-border/40">
+      <section id="testimonials" className="py-20 md:py-28 bg-background border-b border-border/40" data-cv="1">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
@@ -750,7 +750,7 @@ export default function Landing() {
               <ScrollToSection targetId="features" className="hover:text-accent transition-colors">Features</ScrollToSection>
               <ScrollToSection targetId="pricing" className="hover:text-accent transition-colors">Pricing</ScrollToSection>
               <ScrollToSection targetId="testimonials" className="hover:text-accent transition-colors">Customers</ScrollToSection>
-              <a href="mailto:hello@cafeboost.app" className="hover:text-accent transition-colors">Contact</a>
+              <a href="mailto:support@golepu.in" className="hover:text-accent transition-colors">Contact</a>
               <Link to="/privacy" className="hover:text-accent transition-colors">Privacy</Link>
               <Link to="/terms" className="hover:text-accent transition-colors">Terms</Link>
             </nav>

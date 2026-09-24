@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useState } from "react";
+import { SuperAdminLayout } from "@/components/SuperAdminLayout";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Loader2, Search } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { fmtDate } from "@/lib/datetime";
+
+/**
+ * Admin → Users. Account visibility the platform never had: search every
+ * registered account, see who owns cafes and who has a deletion tombstone,
+ * and hard-delete accounts (GDPR/DPDP erasure + abuse handling).
+ */
+interface AdminUser {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  phone: string | null;
+  role: string;
+  created_at: string;
+  cafes_owned: number;
+  previously_deleted: boolean;
+}
+
+export default function AdminUsers() {
+  const [rows, setRows] = useState<AdminUser[]>([]);
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (needle: string) => {
+    setLoading(true);
+    const { data, error } = await supabase.rpc("admin_list_users", { p_search: needle.trim() || null });
+    setLoading(false);
+    if (error) { setRows([]); return; }
+    setRows((data as unknown as AdminUser[]) ?? []);
+  }, []);
+
+  useEffect(() => { void load(""); }, [load]);
+
+  const removeUser = async () => {
+    if (!confirmUser) return;
+    if (confirmText.trim() !== "DELETE") { return; }
+    setBusy(true);
+    const { data, error } = await supabase.rpc("admin_delete_user", {
+      p_user_id: confirmUser.id, p_confirm: confirmText.trim(),
+    });
+    setBusy(false);
+    const r = data as { error?: string } | null;
+    if (error || r?.error) { setConfirmUser(null); return; }
+    setConfirmUser(null); setConfirmText("");
+    void load(q);
+  };
+
+  return (
+    <SuperAdminLayout title="Users">
+      <div className="relative mb-4 max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="Search name, email, phone…"
+          value={q}
+          onChange={(e) => { setQ(e.target.value); void load(e.target.value); }}
+        />
+      </div>
+
+      {loading ? (
+        <div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin" /></div>
+      ) : (
+        <Card className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground uppercase border-b border-border">
+              <tr>
+                <th className="px-4 py-3">User</th><th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Phone</th><th className="px-4 py-3">Cafes</th>
+                <th className="px-4 py-3">Joined</th><th className="px-4 py-3">Flags</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((u) => (
+                <tr key={u.id} className="border-b border-border last:border-0 hover:bg-muted/40">
+                  <td className="px-4 py-3">
+                    <p className="font-medium">{u.full_name ?? "—"}</p>
+                    <p className="text-xs text-muted-foreground">{u.email ?? "—"}</p>
+                  </td>
+                  <td className="px-4 py-3">{u.role}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{u.phone ?? "—"}</td>
+                  <td className="px-4 py-3">{u.cafes_owned}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{fmtDate(u.created_at)}</td>
+                  <td className="px-4 py-3">
+                    {u.previously_deleted && (
+                      <span className="text-[11px] rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold">
+                        prior deletion — no trial
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Button variant="destructive" size="sm" onClick={() => setConfirmUser(u)}>
+                      Delete account
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">No users match.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {confirmUser && (
+        <div className="fixed inset-0 z-50 bg-black/60 grid place-items-center p-4" onClick={() => setConfirmUser(null)}>
+          <Card className="w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-bold">Delete {confirmUser.email ?? "this user"}?</h2>
+            <p className="text-sm text-muted-foreground">
+              Erases the account and personal data now; keeps a tombstone of the
+              login identity so the email/phone can never claim a free trial
+              again. Type DELETE to confirm — this cannot be undone.
+            </p>
+            <Input
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="DELETE"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setConfirmUser(null)}>Cancel</Button>
+              <Button
+                variant="destructive"
+                disabled={busy || confirmText.trim() !== "DELETE"}
+                onClick={removeUser}
+              >
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Delete permanently"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </SuperAdminLayout>
+  );
+}

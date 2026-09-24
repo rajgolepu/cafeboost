@@ -144,7 +144,7 @@ export function SubscriptionBanner() {
           <p className="font-semibold text-sm">Account paused by CafeBoost</p>
           <p className="text-xs text-muted-foreground mt-0.5">Your cafe cannot accept orders. Contact support to resolve.</p>
         </div>
-        <a href="mailto:hello@cafeboost.app"><Button variant="outline" size="sm">Contact support</Button></a>
+        <a href="mailto:support@golepu.in"><Button variant="outline" size="sm">Contact support</Button></a>
       </div>
     );
   }

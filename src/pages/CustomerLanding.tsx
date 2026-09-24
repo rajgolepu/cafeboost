@@ -241,7 +241,7 @@ export default function CustomerLanding() {
             {/* Glowing underlay — STATIC gradient (was infinite framer-motion
                 opacity loop, removed for scroll lag fix). */}
             <div
-              className="hero-iphone-glow absolute -inset-4 bg-gradient-accent rounded-3xl blur-3xl"
+              className="hero-iphone-glow absolute -inset-4 rounded-3xl"
               style={{ opacity: 0.2 }}
             />
 
@@ -329,7 +329,7 @@ export default function CustomerLanding() {
       <LiveMarquee speed={30} />
 
       {/* ==================== PERKS ==================== */}
-      <section id="perks" className="py-20 md:py-28 bg-background">
+      <section id="perks" className="py-20 md:py-28 bg-background" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
@@ -367,7 +367,7 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== HOW IT WORKS ==================== */}
-      <section id="how" className="py-20 md:py-28 bg-secondary/5 border-t border-b border-border/40 relative overflow-hidden">
+      <section id="how" className="py-20 md:py-28 bg-secondary/5 border-t border-b border-border/40 relative overflow-hidden" data-cv="1">
         <div className="absolute inset-0 opacity-30">
           <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
         </div>
@@ -420,7 +420,7 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== CAFE STRIP (matches #cafes anchor) ==================== */}
-      <section id="cafes" className="py-20 md:py-28 bg-background border-b border-border/40">
+      <section id="cafes" className="py-20 md:py-28 bg-background border-b border-border/40" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
@@ -488,7 +488,7 @@ export default function CustomerLanding() {
           mode, LIGHT on dark bg in dark mode — i.e. always readable.
           Container width, card style, label margin, counter props all
           match Landing.tsx (#stats) byte-for-byte. */}
-      <section className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40">
+      <section className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40" data-cv="1">
         <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
@@ -537,7 +537,7 @@ export default function CustomerLanding() {
       </section>
 
       {/* ==================== TESTIMONIALS ==================== */}
-      <section className="py-20 md:py-28 bg-background">
+      <section className="py-20 md:py-28 bg-background" data-cv="1">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">

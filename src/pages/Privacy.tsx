@@ -21,7 +21,7 @@ import { toast } from "sonner";
  * The request form writes a privacy_requests row (super-admin queue) so
  * withdrawal/grievance promises are trackable, not just an email address.
  */
-const SUPPORT_EMAIL = "hello@cafeboost.app";
+const SUPPORT_EMAIL = "support@golepu.in";
 
 type RequestType = "withdraw_consent" | "erasure" | "correction" | "export" | "grievance";
 

@@ -56,6 +56,8 @@ const AdminSubscriptions = lazy(() => import("./pages/admin/Subscriptions"));
 const AdminPlans = lazy(() => import("./pages/admin/Plans"));
 const AdminBilling = lazy(() => import("./pages/admin/Billing"));
 const AdminSettings = lazy(() => import("./pages/admin/Settings"));
+const AdminUsers = lazy(() => import("./pages/admin/Users"));
+const AdminPrivacy = lazy(() => import("./pages/admin/Privacy"));
 const CustomerHome = lazy(() => import("./pages/app/Home"));
 const CustomerMenu = lazy(() => import("./pages/app/Menu"));
 const CustomerOrders = lazy(() => import("./pages/app/Orders"));
@@ -150,6 +152,8 @@ const App = () => {
                   {/* Super admin */}
                   <Route path="/admin" element={<RequireRole role="super_admin"><AdminDashboard /></RequireRole>} />
                   <Route path="/admin/cafes" element={<RequireRole role="super_admin"><AdminCafes /></RequireRole>} />
+                  <Route path="/admin/users" element={<RequireRole role="super_admin"><AdminUsers /></RequireRole>} />
+                  <Route path="/admin/privacy" element={<RequireRole role="super_admin"><AdminPrivacy /></RequireRole>} />
                   <Route path="/admin/subscriptions" element={<RequireRole role="super_admin"><AdminSubscriptions /></RequireRole>} />
                   <Route path="/admin/plans" element={<RequireRole role="super_admin"><AdminPlans /></RequireRole>} />
                   <Route path="/admin/billing" element={<RequireRole role="super_admin"><AdminBilling /></RequireRole>} />

@@ -271,7 +271,7 @@ export default function OwnerBilling() {
       </Card>
 
       <p className="text-[11px] text-muted-foreground mt-4 text-center">
-        Need help with billing? <a href="mailto:hello@cafeboost.app" className="text-accent hover:underline inline-flex items-center gap-1">Contact support <ExternalLink className="w-3 h-3" /></a>
+        Need help with billing? <a href="mailto:support@golepu.in" className="text-accent hover:underline inline-flex items-center gap-1">Contact support <ExternalLink className="w-3 h-3" /></a>
       </p>
 
       {/* Confirm plan choice */}
