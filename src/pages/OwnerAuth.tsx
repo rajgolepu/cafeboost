@@ -74,6 +74,23 @@ export default function OwnerAuth() {
           _user_id: data.user.id, _role: "super_admin",
         });
         if (!hasOwner && !hasSuper) {
+          // Email confirmation splits signup across two visits: a user who
+          // confirmed via the email link but never finished "Set up your
+          // cafe" has no owner role yet (become_cafe_owner only runs once a
+          // cafe row exists). Resume their onboarding instead of rejecting —
+          // the session is live, which is exactly what Step D/E need.
+          const { data: orphanCafe } = await supabase
+            .from("cafes")
+            .select("id")
+            .eq("owner_user_id", data.user.id)
+            .maybeSingle();
+          if (!orphanCafe) {
+            setMode("signup");
+            setSignupStep(2);
+            toast.info("Your email is verified — set up your cafe to finish.");
+            setLoading(false);
+            return;
+          }
           await supabase.auth.signOut();
           setError("This account isn't a cafe owner. Use the customer sign-in page.");
           setLoading(false);
@@ -111,10 +128,22 @@ export default function OwnerAuth() {
           return;
         }
 
+        // RESUME: if the email link already signed this exact user in
+        // (confirmation flow), skip account creation entirely and go
+        // straight to cafe setup — signUp here would just error.
+        let userId: string | undefined;
+        const { data: sessData } = await supabase.auth.getSession();
+        const sessUser = sessData.session?.user;
+        const resumed = Boolean(sessUser && sessUser.email?.toLowerCase() === email.trim().toLowerCase());
+        if (resumed && sessUser) {
+          userId = sessUser.id;
+        }
+
         // Step A: Sign up. We deliberately do NOT pass a role in the
         // signUp metadata — handle_new_user always defaults new users to
         // 'customer'. Owner role is granted after a cafe row exists, by
         // calling the become_cafe_owner RPC below.
+        if (!resumed) {
         const { data: signupData, error: signupErr } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -160,7 +189,8 @@ export default function OwnerAuth() {
           return;
         }
 
-        const userId = signInData.user?.id;
+        userId = signInData.user?.id;
+        } // end !resumed
         if (!userId) throw new Error("No user ID found");
 
         // Step C: Check if cafe already exists for this owner
