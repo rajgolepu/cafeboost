@@ -94,3 +94,4 @@ db_lint.txt
 # backend-v2 working reference dumps (not part of the repo)
 .v2-ref/
 .zcode/
+gui-test-screenshots/
