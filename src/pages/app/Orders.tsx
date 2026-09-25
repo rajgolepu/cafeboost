@@ -119,6 +119,8 @@ export default function CustomerOrders() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const cafe = useActiveCafe();
+  const activeCafe = cafe;
+  const { clear: clearCart } = useCart();
   const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
   const [refundDialog, setRefundDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
@@ -532,7 +534,14 @@ export default function CustomerOrders() {
           customerName={paymentOrder.customer_name}
           customerPhone={paymentOrder.customer_phone}
           onlinePayments={onlineByCafe[paymentOrder.cafe_id] === true}
-          onPaid={() => { setPaymentOrder(null); invalidate(); }}
+          onPaid={() => {
+            // The order was paid from the Orders page — if its items are
+            // still in the active-cafe cart (checkout abandoned mid-flow),
+            // clear them so the paid items don't resurrect as a ghost cart.
+            if (activeCafe?.id === paymentOrder.cafe_id) clearCart();
+            setPaymentOrder(null);
+            invalidate();
+          }}
         />
       )}
 

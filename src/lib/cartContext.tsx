@@ -88,7 +88,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const inc = (id: string) => setCart(p => p.map(c => c.id === id ? { ...c, qty: c.qty + 1 } : c));
   const dec = (id: string) => setCart(p => p.map(c => c.id === id ? { ...c, qty: c.qty - 1 } : c).filter(c => c.qty > 0));
   const remove = (id: string) => setCart(p => p.filter(c => c.id !== id));
-  const clear = () => setCart([]);
+  const clear = () => {
+    // Wipe the persisted per-cafe cart too — otherwise a cart paid from the
+    // Orders page resurrects on the next visit (ghost cart, 2026-09-25).
+    if (cafe) { try { workspaceStorage.remove(CART_KEY(cafe.id)); } catch { /* ignore */ } }
+    setCart([]);
+  };
 
   const total = cart.reduce((s, c) => s + (Number(c.price) || 0) * c.qty, 0);
   const count = cart.reduce((s, c) => s + c.qty, 0);

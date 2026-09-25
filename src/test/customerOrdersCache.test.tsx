@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "customer-1" } }) }));
 vi.mock("@/lib/cafeContext", () => ({ useActiveCafe: () => state.cafe, setActiveCafe: vi.fn() }));
-vi.mock("@/lib/cartContext", () => ({ useCart: vi.fn() }));
+vi.mock("@/lib/cartContext", () => ({ useCart: vi.fn(() => ({ clear: vi.fn() })) }));
 vi.mock("@/components/PushEnablePrompt", () => ({ PushEnablePrompt: () => null }));
 vi.mock("@/components/PaymentDialog", () => ({ PaymentDialog: () => null }));
 vi.mock("@/lib/systemNotifications", () => ({ showSystemNotification: vi.fn() }));
