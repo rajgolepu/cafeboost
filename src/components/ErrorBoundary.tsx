@@ -30,6 +30,17 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("ErrorBoundary caught:", error, info);
     Sentry.captureException(error, { extra: info });
+    // Auto-recover ONCE per page load from the stale-service-worker race:
+    // after a deploy the cached SW can serve old HTML that imports chunk
+    // filenames which no longer exist ("Failed to fetch dynamically
+    // imported module") — a single reload fetches the fresh shell and
+    // everything works. Guarded by a sessionStorage flag so a genuinely
+    // broken page still shows the error card instead of reload-looping.
+    const flag = "cafeboost:error-autoreload";
+    if (!this.props.variant && !sessionStorage.getItem(flag)) {
+      sessionStorage.setItem(flag, "1");
+      window.location.reload();
+    }
   }
 
   reset = () => {
