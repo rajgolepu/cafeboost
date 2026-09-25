@@ -25,6 +25,42 @@ export default function ResetPassword() {
 
   useEffect(() => {
     document.title = "Reset Password — CafeBoost";
+
+    // Nested-fragment auth callback (see main.tsx normalizer): gotrue put
+    // the recovery tokens in a second '#'-fragment which the router can't
+    // carry, so the params were parked in sessionStorage. Establish the
+    // recovery session from them directly. Route-checked + time-boxed so
+    // params from other auth pages can never be replayed here.
+    try {
+      const route = sessionStorage.getItem("cb:auth-callback-route");
+      const raw = sessionStorage.getItem("cb:auth-callback-params");
+      const ts = Number(sessionStorage.getItem("cb:auth-callback-at") ?? 0);
+      sessionStorage.removeItem("cb:auth-callback-route");
+      sessionStorage.removeItem("cb:auth-callback-params");
+      sessionStorage.removeItem("cb:auth-callback-at");
+      if (route === "reset-password" && raw && Date.now() - ts < 10 * 60 * 1000) {
+        const params = new URLSearchParams(raw);
+        const errorDesc = params.get("error_description") ?? params.get("error_code");
+        const accessToken = params.get("access_token");
+        const refreshToken = params.get("refresh_token");
+        const type = params.get("type");
+        if (errorDesc) {
+          setError("This reset link is invalid or has expired. Please request a new one.");
+          setReady(false);
+          return;
+        }
+        if (type === "recovery" && accessToken && refreshToken) {
+          void supabase.auth
+            .setSession({ access_token: accessToken, refresh_token: refreshToken })
+            .then(({ error: sessErr }) => {
+              if (sessErr) setError("This reset link is invalid or has expired. Please request a new one.");
+              else setReady(true);
+            });
+          return;
+        }
+      }
+    } catch { /* fall through to the standard detection below */ }
+
     // Confirm we have a recovery session before showing the form.
     const { data: stop } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
@@ -56,10 +92,14 @@ export default function ResetPassword() {
         <p className="mt-2 text-sm text-muted-foreground">Pick something memorable but strong.</p>
 
         {!ready ? (
-          <div className="mt-8 grid place-items-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-            <p className="mt-3 text-xs text-muted-foreground">Validating reset link…</p>
-          </div>
+          error ? (
+            <p className="mt-8 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>
+          ) : (
+            <div className="mt-8 grid place-items-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+              <p className="mt-3 text-xs text-muted-foreground">Validating reset link…</p>
+            </div>
+          )
         ) : (
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
