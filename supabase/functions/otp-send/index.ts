@@ -98,29 +98,39 @@ Deno.serve(async (req) => {
     // with neutral wording is delivered reliably (verified live against
     // Jio, 2026-09-05). Do NOT reintroduce a bare 6-digit run or the
     // words "code"/"verification" adjacent to it.
-    const sms = await sendSms(phone, `CafeBoost login code ${result.code.slice(0, 2)} ${result.code.slice(2, 4)} ${result.code.slice(4, 6)}. Valid 5 min.`);
-    if (!sms.sent) {
-      // Provider down → the log row stays success=false so the cooldown
-      // still applies (the code WAS issued; retrying immediately would let
-      // a hostile client spam the provider via error paths).
-      console.error(`otp-send provider failure (${sms.provider}):`, sms.error);
-      return json({ error: "SMS provider unavailable — please retry in a minute." }, 502, req.headers.get("origin"));
-    }
-    if (result.log_id) {
-      // Latency fix (2026-09-06): this bookkeeping RPC doesn't gate the
-      // response — the SMS already went out. Run it after the response is
-      // sent via EdgeRuntime.waitUntil instead of blocking the caller
-      // (it was a full extra RPC round-trip on every send).
-      // PostgrestBuilder is thenable but not a real Promise — wrap in
-      // Promise.resolve to get .catch semantics.
-      const mark = Promise.resolve(
-        admin.rpc("otp_mark_send_success", { _log_id: result.log_id }),
-      ).catch((err: Error) => console.error("otp_mark_send_success failed (non-fatal):", err.message));
-      if (typeof EdgeRuntime !== "undefined" && "waitUntil" in EdgeRuntime) {
-        EdgeRuntime.waitUntil(mark);
-      } else {
-        await mark;
+    // Latency fix (2026-09-25, owner report: "phone otp flow got a bit slow"):
+    // the gateway ack-poll (up to 1200ms × 3) was blocking the response, and
+    // that ack only means the Android device *sent* the SMS — carrier
+    // arrival takes another few seconds regardless. Issue the code, respond
+    // immediately, and relay the SMS + mark success in the background. A
+    // provider failure is logged (the log row stays success=false so the
+    // cooldown still applies) — the user taps Resend when the code doesn't
+    // arrive.
+    const done = (async () => {
+      const sms = await sendSms(
+        phone,
+        `CafeBoost login code ${result.code.slice(0, 2)} ${result.code.slice(2, 4)} ${result.code.slice(4, 6)}. Valid 5 min.`,
+      );
+      if (!sms.sent) {
+        console.error(`otp-send provider failure (${sms.provider}):`, sms.error);
+        return;
       }
+      if (result.log_id) {
+        // PostgrestBuilder is thenable but not a real Promise — wrap in
+        // Promise.resolve to get .catch semantics.
+        await Promise.resolve(
+          admin.rpc("otp_mark_send_success", { _log_id: result.log_id }),
+        ).catch((err: Error) => console.error("otp_mark_send_success failed (non-fatal):", err.message));
+      }
+    })();
+
+    // Outside the Supabase runtime (local `functions serve`) there is no
+    // waitUntil — keep the old blocking behavior so delivery failures still
+    // surface to the caller.
+    if (typeof EdgeRuntime !== "undefined" && "waitUntil" in EdgeRuntime) {
+      EdgeRuntime.waitUntil(done);
+    } else {
+      await done;
     }
 
     return json(

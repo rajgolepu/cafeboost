@@ -172,14 +172,18 @@ describe('Phone-OTP edge functions', () => {
       expect(body.ok).toBe(true);
     });
 
-    it('returns 502 and does NOT log success when the SMS provider fails', async () => {
+    it('responds immediately on provider failure and does NOT log success (relay is backgrounded)', async () => {
+      // Latency contract (2026-09-25): the gateway ack-poll no longer blocks
+      // the response — the code is issued, the caller gets 200 at once, and
+      // the provider failure is logged in the background (cooldown still
+      // applies because the log row stays success=false).
       testEnv.SMS_PROVIDER = 'sms-gateway';
       testEnv.SMS_GATEWAY_USER = 'user';
       testEnv.SMS_GATEWAY_PASSWORD = 'pass';
       fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 401, text: async () => '{"message":"Unauthorized"}' }));
       const { status, body } = await callSend({ phone: '+919876543210' });
-      expect(status).toBe(502);
-      expect((body as { error: string }).error).toMatch(/unavailable/i);
+      expect(status).toBe(200);
+      expect((body as { ok: boolean }).ok).toBe(true);
       expect(rpc).not.toHaveBeenCalledWith('otp_mark_send_success', expect.anything());
     });
 
@@ -232,10 +236,12 @@ describe('Phone-OTP edge functions', () => {
       expect(payload.deviceId).toBe('dev123');
     });
 
-    it('surfaces a fast device-side failure as 502 (permission/airplane/etc.)', async () => {
-      // A 202 only means "queued on the phone" — without the status poll the
-      // user would wait for an SMS that never arrives. Verified live: the
-      // Android app missing SEND_SMS permission fails this way.
+    it('responds immediately on a fast device-side failure (permission/airplane/etc.) — failure logged, no success mark', async () => {
+      // A 202 only means "queued on the phone". Verified live: the Android
+      // app missing SEND_SMS permission fails the status poll this way.
+      // Under the latency contract the response no longer blocks on the
+      // poll — the caller got 200 at once; the background relay logs the
+      // failure and never marks success (cooldown still applies).
       testEnv.SMS_PROVIDER = 'sms-gateway';
       testEnv.SMS_GATEWAY_USER = 'user';
       testEnv.SMS_GATEWAY_PASSWORD = 'pass';
@@ -246,8 +252,8 @@ describe('Phone-OTP edge functions', () => {
           json: async () => ({ id: 'msg1', state: 'Failed', recipients: [{ state: 'Failed', error: 'uid 10402 does not have android.permission.SEND_SMS' }] }),
         }));
       const { status, body } = await callSend({ phone: '+919876543210' });
-      expect(status).toBe(502);
-      expect((body as { error?: string }).error).toMatch(/unavailable/i);
+      expect(status).toBe(200);
+      expect((body as { ok?: boolean }).ok).toBe(true);
       expect(rpc).not.toHaveBeenCalledWith('otp_mark_send_success', expect.anything());
     });
 
