@@ -122,6 +122,16 @@ export default defineConfig(() => ({
         // Delete caches left by pre-VitePWA service workers (the old
         // hand-rolled /sw.js used cafeboost-*-v1 cache names).
         cleanupOutdatedCaches: true,
+        // DEPLOY RACE (2026-09-26): without skipWaiting the new SW waits
+        // for every open tab to close before activating — a user with a
+        // long-lived tab (PWA on a tablet, forgotten dashboard) keeps the
+        // OLD worker serving the OLD precached index.html, which imports
+        // chunk names that the new deployment deleted → "Something went
+        // wrong" on every reload until all tabs close. autoUpdate +
+        // skipWaiting + clientsClaim take over on the next navigation; the
+        // ErrorBoundary one-shot reload then picks up the fresh shell.
+        skipWaiting: true,
+        clientsClaim: true,
         // Pull our custom push + notificationclick handlers into the
         // Workbox-generated service worker. The handler script lives in
         // /public so it's served at the same origin.
