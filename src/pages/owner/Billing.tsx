@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Check, Sparkles, AlertCircle, Receipt, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { OwnerLayout } from "@/components/OwnerLayout";
@@ -59,6 +59,8 @@ export default function OwnerBilling() {
   const [loading, setLoading] = useState(true);
   const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const syncedThisVisit = useRef(false);
 
   useEffect(() => { document.title = "Billing — CafeBoost"; }, []);
 
@@ -84,6 +86,29 @@ export default function OwnerBilling() {
   }, [cafe?.id]);
 
   useEffect(() => { if (cafe) void load(); }, [cafe, load]);
+
+  // Pull-reconcile with Razorpay once per visit (razorpay-sync-subscription).
+  // The webhook is the push path; this heals the states it can miss — a
+  // mandate checkout the owner abandoned (Razorpay stuck at 'created') or
+  // a webhook that never arrived — so the Billing card always reflects the
+  // real subscription. Best-effort: never blocks the page.
+  useEffect(() => {
+    if (!cafe || loading || syncedThisVisit.current) return;
+    syncedThisVisit.current = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("razorpay-sync-subscription", { body: {} });
+        if (error || !data) return;
+        const resp = data as { changed?: boolean; short_url?: string | null };
+        if (resp.changed) {
+          toast.success("Subscription status updated from Razorpay.");
+          await load();
+        } else if (resp.short_url) {
+          setResumeUrl(resp.short_url);
+        }
+      } catch { /* sync unavailable — the page still works off local state */ }
+    })();
+  }, [cafe, loading, load]);
 
   const startCheckout = async () => {
     if (!pendingPlan) return;
@@ -206,6 +231,20 @@ export default function OwnerBilling() {
           </div>
         )}
       </Card>
+
+      {/* Abandoned mandate checkout — Razorpay still holds an un-completed
+          subscription; offer to finish it instead of re-subscribing. */}
+      {resumeUrl && (
+        <Card className="p-4 mb-4 border-l-4 border-l-accent">
+          <p className="text-sm font-semibold">Your subscription checkout wasn't completed.</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            The payment mandate setup is still pending at Razorpay. Resume where you left off to activate your plan.
+          </p>
+          <Button size="sm" className="mt-3" onClick={() => { window.location.href = resumeUrl; }}>
+            Resume checkout <ExternalLink className="w-3.5 h-3.5 ml-1" />
+          </Button>
+        </Card>
+      )}
 
       {/* Plans */}
       <h2 className="text-lg font-bold mb-3">{sub?.status === "active" ? "Switch plan" : "Choose a plan"}</h2>
