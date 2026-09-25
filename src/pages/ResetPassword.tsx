@@ -55,7 +55,8 @@ export default function ResetPassword() {
             .then(({ error: sessErr }) => {
               if (sessErr) setError("This reset link is invalid or has expired. Please request a new one.");
               else setReady(true);
-            });
+            })
+            .catch(() => setError("Could not validate this reset link. Please request a new one."));
           return;
         }
       }

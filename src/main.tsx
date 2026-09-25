@@ -1,36 +1,13 @@
+// MUST stay the first import: it rewrites gotrue's nested-fragment auth
+// callbacks before App's module graph constructs the Supabase client
+// (import statements execute in order; statements below run last).
+import "./lib/authCallbackNormalizer";
 import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import App from "./App.tsx";
 import "./index.css";
 import { preloadAllCustomerChunks } from "./lib/prefetchers";
 import { scrubSentryEvent } from "./lib/sentry-scrub";
-
-// ─── Auth callback normalizer (hash-router conflict, 2026-09-26) ──────────
-// Gotrue appends auth tokens as a SECOND '#'-fragment when the email
-// redirect target is a hash route: …/#/reset-password#access_token=… —
-// supabase-js can't parse the nested fragment (its URL parser sees
-// '/reset-password#access_token' as one key), so recovery/sign-in sessions
-// from email links never establish and the reset page waits forever.
-// Runs FIRST, before anything reads the URL: lift the auth params into
-// sessionStorage and restore the clean route so the router renders the
-// right page; the target page establishes the session from the params.
-(function normalizeNestedAuthHash() {
-  try {
-    const raw = window.location.hash;
-    if (!raw || raw.indexOf("#", 1) === -1) return;
-    const splitAt = raw.indexOf("#", 1);
-    const route = raw.slice(0, splitAt);
-    const authParams = raw.slice(splitAt + 1);
-    if (!/[&=]/.test(authParams)) return;
-    if (!/access_token=|error_code=|error_description=/.test(authParams)) return;
-    sessionStorage.setItem("cb:auth-callback-params", authParams);
-    sessionStorage.setItem("cb:auth-callback-route", route.replace(/^#/, ""));
-    sessionStorage.setItem("cb:auth-callback-at", String(Date.now()));
-    window.location.replace(
-      window.location.pathname + window.location.search + route,
-    );
-  } catch { /* never block app boot on the normalizer */ }
-})();
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
