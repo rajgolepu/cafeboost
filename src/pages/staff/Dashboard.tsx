@@ -72,7 +72,9 @@ export default function StaffDashboard() {
 
     const ch = supabase.channel(`staff-orders:${cafe.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, () => invalidate())
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") invalidate();
+      });
     channelRef.current = ch;
 
     return () => { if (channelRef.current) void supabase.removeChannel(channelRef.current); };

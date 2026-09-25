@@ -145,7 +145,7 @@ export default function CustomerOrders() {
     // updates (see the channel below); the 60s interval is only a fallback
     // in case a realtime event is ever missed.
     staleTime: 60_000,
-    refetchInterval: 60_000,
+    refetchInterval: 30_000, // also the dropped-realtime-socket safety net
   });
 
   const invalidate = useDebouncedCallback(() => {
@@ -226,7 +226,11 @@ export default function CustomerOrders() {
         }
         invalidate();
       })
-      .subscribe();
+      .subscribe((status) => {
+        // A dropped socket used to mean stale status badges until reload —
+        // refetch once on the failure states (the poll below is the net).
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") invalidate();
+      });
     return () => { void supabase.removeChannel(sub); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);

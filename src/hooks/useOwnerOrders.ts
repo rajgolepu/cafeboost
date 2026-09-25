@@ -86,6 +86,11 @@ export function useOwnerOrders(cafeId: string | undefined, tab: "live" | "comple
     },
     enabled: !!cafeId,
     staleTime: 1000 * 15, // 15 seconds — realtime subscription invalidates on changes
+    // Realtime is the primary live path, but a silently-dropped websocket
+    // (backgrounded tab, laptop sleep, network hop) used to leave the board
+    // stale until reload — refetchOnWindowFocus is off and staleTime is 5min
+    // globally. A visible-only 20s poll is the cheap safety net (2026-09-26).
+    refetchInterval: 20_000,
   });
 }
 
@@ -134,5 +139,6 @@ export function useOwnerOrderCounts(cafeId: string | undefined) {
     },
     enabled: !!cafeId,
     staleTime: 1000 * 30,
+    refetchInterval: 20_000, // same dropped-socket safety net as the board
   });
 }

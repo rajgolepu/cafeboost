@@ -39,8 +39,10 @@ export function useStaffOrders(cafeId: string | undefined, isCheckedIn: boolean)
     },
     enabled: !!cafeId && isCheckedIn,
     staleTime: 1000 * 10,
-    // Realtime subscription in Staff Dashboard invalidates this query.
-    // No polling needed — realtime handles live updates.
+    // Realtime subscription in Staff Dashboard invalidates this query;
+    // the visible-only poll covers a silently-dropped realtime socket
+    // (the KDS must never show a stale board, 2026-09-26).
     refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
   });
 }

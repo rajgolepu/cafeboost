@@ -110,7 +110,9 @@ export default function OwnerOrders() {
         // Debounced full refresh: repairs joins on INSERT and keeps tab counts fresh.
         invalidate();
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") invalidate();
+      });
     channelRef.current = ch;
     return () => { if (channelRef.current) void supabase.removeChannel(channelRef.current); };
   }, [cafe, invalidate, queryClient]);
