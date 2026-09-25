@@ -24,7 +24,7 @@
     if (!/[&=]/.test(authParams)) return;
     if (!/access_token=|error_code=|error_description=/.test(authParams)) return;
     sessionStorage.setItem("cb:auth-callback-params", authParams);
-    sessionStorage.setItem("cb:auth-callback-route", route.replace(/^#/, ""));
+    sessionStorage.setItem("cb:auth-callback-route", route.replace(/^#\/?/, ""));
     sessionStorage.setItem("cb:auth-callback-at", String(Date.now()));
     // Same-document hash rewrite: the router renders the clean route and
     // no reload is needed (module evaluation continues synchronously).
