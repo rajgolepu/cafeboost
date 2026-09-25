@@ -1,91 +1,115 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
+/**
+ * Database RPC sanity tests for the analytics function family.
+ *
+ * Catches migration drift where an RPC goes missing or its signature
+ * breaks (the "owner analytics permanently blank" failure mode from the
+ * 2026-09 audit). Talks to a REAL local Supabase DB over the Postgres
+ * wire; skips loudly (ctx.skip) when no DB is reachable — never a
+ * silent pass. (The previous version of this file used a supabase-js
+ * client with a cross-realm AbortSignal whose connection always failed,
+ * then early-returned from every test: green tests, zero assertions.)
+ *
+ * Run the DB first:  npm run supabase:start
+ */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Pool } from 'pg';
 
-// Load .env.local if it exists
-dotenv.config({ path: '.env.local' });
+const DB_URL =
+  process.env.CAFEBOOST_TEST_DB_URL ||
+  'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
-// Get credentials - empty string means missing
-const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
-const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+const pool = new Pool({ connectionString: DB_URL, connectionTimeoutMillis: 4000 });
+
+/** RPC name → required argument list (order-insensitive, names matter). */
+const ANALYTICS_RPCS: Record<string, string[]> = {
+  get_owner_analytics: ['_cafe_id', '_start', '_end'],
+  get_payments_dashboard: ['_cafe_id', '_start', '_end'],
+  refresh_cafe_analytics: [],
+};
 
 describe('Database RPC Tests', () => {
-  let supabase: SupabaseClient;
+  let reachable = false;
   let testCafeId: string | null = null;
-  let skipTests = false;
+  let testOwnerId: string | null = null;
 
-  // Skip all tests in this describe block if no credentials
   beforeAll(async () => {
-    // If we're in a test environment that doesn't provide real DB access, skip
-    if (process.env.VITE_ENVIRONMENT === 'test' && (!supabaseUrl || supabaseUrl.includes('localhost'))) {
-      console.warn('Skipping Database RPC Tests: Running in test environment without real Supabase connection');
-      skipTests = true;
-      return;
-    }
-
-    // Check if we have valid credentials (non-empty, valid URL format)
-    if (!supabaseUrl || !supabaseKey || !supabaseUrl.startsWith('http')) {
-      console.warn('Skipping Database RPC Tests: Supabase credentials missing or invalid');
-      skipTests = true;
-      return;
-    }
-
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-      supabase = createClient(supabaseUrl, supabaseKey, {
-        auth: { persistSession: false },
-        global: {
-          fetch: (url, options) =>
-            fetch(url, { ...options, signal: controller.signal })
-              .finally(() => clearTimeout(timeoutId))
-        }
-      });
-      // Find a valid cafe to test with
-      const { data: cafe, error: cafeError } = await supabase.from('cafes_safe').select('id').limit(1).maybeSingle();
-      if (cafeError) throw cafeError;
-      if (cafe) {
-        testCafeId = cafe.id;
-      } else {
-        console.warn('No cafe found for testing, skipping...');
-        skipTests = true;
-      }
-    } catch (e) {
-      console.warn('Failed to connect to Supabase, skipping tests:', e);
-      skipTests = true;
+      await pool.query('SELECT 1');
+      reachable = true;
+      const { rows } = await pool.query<{ id: string; owner_user_id: string }>(
+        'SELECT id, owner_user_id FROM public.cafes ORDER BY created_at LIMIT 1'
+      );
+      testCafeId = rows[0]?.id ?? null;
+      testOwnerId = rows[0]?.owner_user_id ?? null;
+    } catch {
+      reachable = false;
     }
   });
 
-  it('should be able to call get_owner_analytics without syntax errors', async () => {
-    // Skip if no credentials or no test data
-    if (skipTests || !testCafeId) {
-      return;
-    }
+  afterAll(async () => {
+    await pool.end();
+  });
 
-    const { data, error } = await supabase.rpc('get_owner_analytics', {
-      _cafe_id: testCafeId,
-      _start: '2026-05-01',
-      _end: '2026-05-31'
-    });
+  it('analytics RPCs exist with their documented signatures', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
 
-    // If it fails with "Not authorised", that's expected since we are using anon key.
-    // The important thing is it didn't fail with a SQL syntax error (like 42P01).
-    if (error) {
-      // Network errors (like fetch failed) should not break CI
-      if (error.message.includes('fetch failed') ||
-          error.message.includes('ECONNREFUSED') ||
-          error.message.includes('no connection to the server') ||
-          error.code === 'PGRST001') {
-        console.warn('Network error connecting to Supabase - test skipped:', error.message);
-        return;
+    for (const [fn, args] of Object.entries(ANALYTICS_RPCS)) {
+      const { rows } = await pool.query<{ arguments: string }>(
+        `SELECT pg_get_function_arguments(p.oid) AS arguments
+           FROM pg_proc p
+           JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE p.proname = $1 AND n.nspname = 'public'`,
+        [fn]
+      );
+      if (rows.length === 0) {
+        throw new Error(
+          `public.${fn} is missing — the owner analytics surfaces will 404. ` +
+            'Check the v2 analytics migration.'
+        );
       }
-      const isAuthError = error.message.includes('Not authorised') ||
-                          error.message.includes('permission denied');
-      expect(isAuthError).toBe(true);
-    } else {
-      expect(data).toBeDefined();
-      expect(data.kpis).toBeDefined();
+      for (const arg of args) {
+        const present = rows.some((r) => r.arguments.includes(arg));
+        if (!present) {
+          throw new Error(
+            `public.${fn} no longer takes ${arg} (found: ${rows
+              .map((r) => r.arguments)
+              .join(' | ')}) — callers in src/ will fail.`
+          );
+        }
+      }
+    }
+  });
+
+  it('get_owner_analytics authorises the cafe owner and returns the kpis shape', async (ctx) => {
+    if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+    if (!testCafeId || !testOwnerId)
+      return ctx.skip('no cafes seeded — run supabase/seed.sql');
+
+    // Impersonate the cafe's owner the way PostgREST does: authenticated
+    // role + request.jwt.claims. This exercises the real authorisation
+    // path (is_cafe_owner(auth.uid(), _cafe_id)), not a superuser bypass.
+    // SET LOCAL only holds inside a transaction, so run on one client.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL role authenticated');
+      // SET cannot be parameterised — inline the uuid after asserting shape.
+      if (!/^[0-9a-f-]{36}$/i.test(testOwnerId)) throw new Error('bad owner id shape');
+      await client.query(
+        `SET LOCAL request.jwt.claims = '${JSON.stringify({ sub: testOwnerId })}'`
+      );
+      const { rows } = await client.query<{ result: string }>(
+        `SELECT public.get_owner_analytics($1::uuid, '2026-05-01'::date, '2026-05-31'::date)::text AS result`,
+        [testCafeId]
+      );
+      await client.query('ROLLBACK');
+
+      const parsed = JSON.parse(rows[0].result);
+      expect(parsed.kpis).toBeDefined();
+      expect(parsed.kpis.orders).toBeDefined();
+      expect(parsed.kpis.revenue).toBeDefined();
+    } finally {
+      client.release();
     }
   });
 });
