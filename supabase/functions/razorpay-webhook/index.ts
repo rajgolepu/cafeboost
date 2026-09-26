@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     return new Response("malformed payload", { status: 400 });
   }
 
-  if (evt.payload == null || typeof evt.payload !== "object") {
+  if (evt == null || typeof evt !== "object" || evt.payload == null || typeof evt.payload !== "object") {
     return new Response("malformed payload", { status: 400 });
   }
   const paymentEntity = evt.payload?.payment?.entity;
