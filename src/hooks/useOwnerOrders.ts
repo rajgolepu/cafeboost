@@ -48,12 +48,12 @@ export function useOwnerOrders(cafeId: string | undefined, tab: "live" | "comple
         const itemMap: Record<string, OrderItem[]> = {};
         (items ?? []).forEach(i => (itemMap[i.order_id] ||= []).push(i));
 
-        const localToday = new Date();
-        localToday.setHours(0, 0, 0, 0);
-        const todayMs = localToday.getTime();
-
+        // NO client-side midnight filter (2026-09-26 review): "live" means
+        // unresolved — the RPC already scopes to placed…served. The old
+        // local-midnight filter silently hid still-open orders that crossed
+        // midnight, desyncing this board from the staff board (which has no
+        // filter) and making them impossible to complete from the owner UI.
         return b.orders
-          .filter(o => new Date(o.created_at).getTime() >= todayMs)
           .map(o => ({ ...o, order_items: itemMap[o.id] || [] }));
       } else {
         const statuses = tab === "completed" ? ["completed"] : ["cancelled"];
@@ -100,10 +100,6 @@ export function useOwnerOrderCounts(cafeId: string | undefined) {
     queryFn: async () => {
       if (!cafeId) return { live: 0, completed: 0, cancelled: 0 };
 
-      const now = new Date();
-      const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const today = localMidnight.toISOString();
-
       const [
         { count: liveCount, error: liveError },
         { count: completedCount, error: completedError },
@@ -113,8 +109,7 @@ export function useOwnerOrderCounts(cafeId: string | undefined) {
           .from("orders")
           .select("*", { count: "exact", head: true })
           .eq("cafe_id", cafeId)
-          .in("status", ["placed", "accepted", "preparing", "ready", "served"])
-          .gte("created_at", today),
+          .in("status", ["placed", "accepted", "preparing", "ready", "served"]),
         supabase
           .from("orders")
           .select("*", { count: "exact", head: true })

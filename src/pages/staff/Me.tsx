@@ -22,17 +22,25 @@ export default function StaffMe() {
   const navigate = useNavigate();
   const [days, setDays] = useState(7);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [errored, setErrored] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     void (async () => {
-      const { data } = await supabase.rpc("get_my_staff_stats", { _days: days });
-      if (!cancelled) { setStats((data as Stats) ?? null); setLoading(false); }
+      const { data, error } = await supabase.rpc("get_my_staff_stats", { _days: days });
+      if (!cancelled) {
+        // An RPC error used to strand the page on an infinite spinner —
+        // null and error are distinct states now (2026-09-26 review).
+        setErrored(Boolean(error));
+        setStats((data as Stats) ?? null);
+        setLoading(false);
+      }
     })();
     return () => { cancelled = true; };
-  }, [days]);
+  }, [days, retryNonce]);
 
   if (cafeLoading) return <StaffLayout title="My stats"><div className="grid place-items-center py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div></StaffLayout>;
 

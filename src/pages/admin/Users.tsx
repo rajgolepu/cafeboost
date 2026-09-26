@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -31,15 +32,25 @@ export default function AdminUsers() {
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const qRef = useRef("");
   const load = useCallback(async (needle: string) => {
     setLoading(true);
     const { data, error } = await supabase.rpc("admin_list_users", { p_search: needle.trim() || null });
+    // Stale-response guard: a slow search for "a" must not overwrite the
+    // table after a faster "abc" resolved (2026-09-26 review).
+    if (needle.trim() !== qRef.current) return;
     setLoading(false);
     if (error) { setRows([]); return; }
     setRows((data as unknown as AdminUser[]) ?? []);
   }, []);
 
   useEffect(() => { void load(""); }, [load]);
+  // Debounce per-keystroke searches (2026-09-26 review).
+  useEffect(() => {
+    if (q === "") return;
+    const t = setTimeout(() => { qRef.current = q; void load(q); }, 300);
+    return () => clearTimeout(t);
+  }, [q, load]);
 
   const removeUser = async () => {
     if (!confirmUser) return;
@@ -50,7 +61,12 @@ export default function AdminUsers() {
     });
     setBusy(false);
     const r = data as { error?: string } | null;
-    if (error || r?.error) { setConfirmUser(null); return; }
+    if (error || r?.error) {
+      // A failed deletion must not look like a success no-op (2026-09-26).
+      toast.error(error?.message ?? r?.error ?? "Delete failed");
+      setConfirmUser(null);
+      return;
+    }
     setConfirmUser(null); setConfirmText("");
     void load(q);
   };
@@ -62,7 +78,7 @@ export default function AdminUsers() {
         <Input
           placeholder="Search name, email, phone…"
           value={q}
-          onChange={(e) => { setQ(e.target.value); void load(e.target.value); }}
+          onChange={(e) => { qRef.current = e.target.value; setQ(e.target.value); }}
         />
       </div>
 

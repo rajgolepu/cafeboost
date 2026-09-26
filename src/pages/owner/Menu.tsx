@@ -23,6 +23,7 @@ export default function OwnerMenu() {
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [editForm, setEditForm] = useState({ category: "", name: "", description: "", price: 0, image_url: "" });
   const [editSaving, setEditSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   const [search, setSearch] = useState("");
 
@@ -48,16 +49,18 @@ export default function OwnerMenu() {
   }, [cafe]);
 
   const add = async () => {
-    if (!cafe) return;
+    if (!cafe || adding) return;
+    setAdding(true);
     const parsed = menuItemSchema.safeParse(draft);
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
     const { data, error } = await supabase.from("menu_items").insert({
       cafe_id: cafe.id, category: parsed.data.category, name: parsed.data.name,
       description: parsed.data.description || null, price: parsed.data.price, tags: [],
     }).select().single();
-    if (error) { toast.error(error.message); return; }
+    if (error) { toast.error(error.message); setAdding(false); return; }
     setItems(p => [...p, data as MenuItem]);
     setDraft({ category: "", name: "", description: "", price: 0 });
+    setAdding(false);
     toast.success("Item added");
   };
 
@@ -160,7 +163,7 @@ export default function OwnerMenu() {
             <Input id="add-price" type="number" step="0.01" min="0" placeholder="0" value={draft.price || ""} onChange={e => setDraft(p => ({ ...p, price: parseFloat(e.target.value) || 0 }))} className="h-10" />
           </div>
           <div className="sm:col-span-1">
-            <Button variant="hero" onClick={add} className="w-full h-10" aria-label="Add menu item"><Plus className="w-4 h-4" /></Button>
+            <Button variant="hero" onClick={add} disabled={adding} className="w-full h-10" aria-label="Add menu item"><Plus className="w-4 h-4" /></Button>
           </div>
         </div>
       </Card>

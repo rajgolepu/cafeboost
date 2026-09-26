@@ -142,7 +142,10 @@ export default function OwnerOrders() {
     if (!cancelDialog.orderId) return;
     const orderId = cancelDialog.orderId;
     setCancelDialog({ open: false, orderId: null });
-    queryClient.setQueryData<OwnerOrder[]>(["owner-orders", cafe?.id], (old) =>
+    // setQueriesData (prefix) — the per-tab key is ["owner-orders", cafeId, tab];
+    // a plain setQueryData wrote an orphan entry and the optimistic update
+    // never applied (2026-09-26 review).
+    queryClient.setQueriesData<OwnerOrder[]>({ queryKey: ["owner-orders", cafe?.id] }, (old) =>
       old?.map((o) => (o.id === orderId ? { ...o, status: "cancelled" } : o)),
     );
     const { error } = await supabase.rpc("cancel_order_by_staff", { _order_id: orderId });

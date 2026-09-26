@@ -292,6 +292,14 @@ export default function OwnerSettings() {
           <TabsTrigger value="notifications"><Bell className="w-4 h-4 mr-1.5" /> Notifications</TabsTrigger>
         </TabsList>
       </div>
+      {/* Persistent save (2026-09-26 review): the only save button used to
+          live inside the Features tab, so General-tab edits had no visible
+          way to save. The form state is shared across tabs. */}
+      <div className="flex justify-end mb-3">
+        <Button variant="hero" onClick={save} disabled={saving}>
+          {saving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : "Save changes"}
+        </Button>
+      </div>
       <TabsContent value="general">
       <Card className="p-6 space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">

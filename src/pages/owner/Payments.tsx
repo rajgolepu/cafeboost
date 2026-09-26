@@ -85,8 +85,15 @@ export default function OwnerPayments() {
     setLoading(true);
     const { start, end } = rangeDates(range);
     const { data: res, error } = await supabase.rpc("get_payments_dashboard", { _cafe_id: cafe.id, _start: start, _end: end });
-    if (error) toast.error(error.message);
-    else setData(res as Dashboard);
+    if (error) {
+      // Surface a retryable error card instead of spinning forever —
+      // data stays null and the guard below never released (2026-09-26).
+      toast.error(error.message);
+      setData(null);
+      setLoading(false);
+      return;
+    }
+    setData(res as Dashboard);
     setLoading(false);
   }, [cafe, range]);
 
@@ -119,7 +126,16 @@ export default function OwnerPayments() {
     setRefundingId(orderId);
     try {
       const { error } = await supabase.functions.invoke("razorpay-refund", { body: { order_id: orderId } });
-      if (error) throw error;
+      if (error) {
+        // Non-2xx: the real reason lives in error.context (Response) — the
+        // generic message is useless (2026-09-26 review).
+        let msg = (error as Error).message;
+        try {
+          const body = await (error as { context?: Response }).context?.json();
+          if (body && typeof body.error === "string") msg = body.error;
+        } catch { /* keep generic */ }
+        throw new Error(msg);
+      }
       toast.success("Refund initiated");
       await load();
     } catch (e) {

@@ -114,9 +114,17 @@ export default function OwnerLoyalty() {
     toast.success("Reward added");
   };
 
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const remove = async (id: string) => {
-    await supabase.from("loyalty_rewards").delete().eq("id", id);
+    if (!window.confirm("Delete this reward? Customers will no longer see it.")) return;
+    setRemovingId(id);
+    const { error } = await supabase.from("loyalty_rewards").delete().eq("id", id);
+    setRemovingId(null);
+    // Check the result — deleting locally on failure showed the reward as
+    // gone until reload (2026-09-26 review).
+    if (error) { toast.error(error.message); return; }
     setRewards(p => p.filter(r => r.id !== id));
+    toast.success("Reward deleted");
   };
 
   const approve = async (id: string) => {
@@ -197,7 +205,7 @@ export default function OwnerLoyalty() {
               {rewards.map(r => (
                 <Card key={r.id} className="p-4 flex items-center justify-between">
                   <div><p className="font-medium text-sm">{r.title}</p>{r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}<p className="text-xs text-accent-foreground/70 mt-1">{r.required_points} points</p></div>
-                  <Button variant="ghost" size="icon" onClick={() => remove(r.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                  <Button variant="ghost" size="icon" disabled={removingId === r.id} onClick={() => remove(r.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                 </Card>
               ))}
             </div>

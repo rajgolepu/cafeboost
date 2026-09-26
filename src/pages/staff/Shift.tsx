@@ -95,11 +95,11 @@ export default function StaffShift() {
           toast.error(error.message);
         }
       } else {
-        // Sync on_break status to cafe_staff so dashboard orders can be gated
-        // start_break and end_break also need to sync since the RPCs don't do it
-        if (rpc === "start_break" || rpc === "end_break") {
-          await supabase.rpc("set_staff_break", { _on_break: rpc === "start_break" });
-        }
+        // NOTE: the RPCs own cafe_staff.on_break now (2026-09-26 migration) —
+        // the old client-side set_staff_break call here re-ran start_break
+        // internally, hit "Break already in progress", and its raise rolled
+        // back the flag update, so on_break was never actually set and the
+        // orders gate never engaged. Don't reintroduce it.
         toast.success(ok);
         await refresh(); // refresh useStaffCafe so StaffDashboard re-fetches orders
       }

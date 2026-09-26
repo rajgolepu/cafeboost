@@ -40,10 +40,16 @@ export async function fetchCafeCustomers(cafeId: string): Promise<CustomerRow[]>
 
   // 2) Distinct customer_user_ids from orders for this cafe (covers
   //    customers who ordered but never enrolled in loyalty).
+  // Capped to the 2000 most recent orders (2026-09-26 review): this used to
+  // ship the cafe's ENTIRE orders table to the browser on every visit,
+  // growing linearly with volume. A proper server-side aggregate RPC is the
+  // long-term fix; the cap keeps recent customers correct and bounded.
   const { data: orderUsers } = await supabase
     .from("orders")
     .select("customer_user_id, customer_name, created_at")
     .eq("cafe_id", cafeId)
+    .order("created_at", { ascending: false })
+    .limit(2000)
     .not("customer_user_id", "is", null);
 
   const ids = new Set<string>();
