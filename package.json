@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:local": "vite --mode development",
     "dev:staging": "vite --mode staging",
-    "build": "vite build",
+    "build": "vite build && node scripts/strip-source-maps.mjs",
     "build:dev": "vite build --mode development",
     "build:staging": "vite build --mode staging",
     "lint": "eslint .",
