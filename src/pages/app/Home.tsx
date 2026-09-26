@@ -81,6 +81,9 @@ export default function CustomerHome() {
     },
     enabled: !!cafe && !!user,
     staleTime: 1000 * 60 * 1, // 1 min — recent orders change during active sessions
+    // Same dropped-socket safety net as the Orders page (2026-09-26): the
+    // home card has no realtime channel of its own, so poll visibly.
+    refetchInterval: 20_000,
   });
 
   const timeGreeting = useMemo(() => {

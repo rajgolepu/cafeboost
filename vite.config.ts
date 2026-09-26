@@ -196,7 +196,12 @@ export default defineConfig(() => ({
       org: process.env.SENTRY_ORG,
       project: process.env.SENTRY_PROJECT,
       authToken: process.env.SENTRY_AUTH_TOKEN,
-      sourcemaps: { assets: "./dist/**" },
+      // SECURITY (2026-09-26): the .map files contain the complete original
+      // source (pre-minification, comments included) and were publicly
+      // served from /assets/*.map — anyone could download the whole
+      // codebase. Sentry only needs them during upload, so delete them
+      // from the deployment afterwards.
+      sourcemaps: { assets: "./dist/**", filesToDeleteAfterUpload: ["./dist/assets/**/*.map", "./dist/**/*.map"] },
     }),
   ].filter(Boolean),
   resolve: {

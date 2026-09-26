@@ -31,8 +31,10 @@ type RzpOpts = {
 export async function openRazorpayCheckout(opts: RzpOpts) {
   await loadScript();
   if (!window.Razorpay) throw new Error("Razorpay failed to initialize");
-  // Use the key returned by the edge function (authoritative), fall back to env var
-  const key = opts.key_id || import.meta.env.VITE_RAZORPAY_KEY_ID;
+  // The edge function returns the authoritative per-cafe key id. Never a
+  // client-side platform key — a VITE_ fallback here used to bake the
+  // platform LIVE key id into every visitor's bundle (removed 2026-09-26).
+  const key = opts.key_id;
   if (!key) throw new Error("Razorpay key not configured");
 
   const rzp = new window.Razorpay({

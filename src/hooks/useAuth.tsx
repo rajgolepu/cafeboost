@@ -227,8 +227,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // (pending_reacceptance returned "both pending" → legal sheets
           // everywhere) and profile/roles read empty forever. getUser() goes
           // to the network: a deleted/invalid user comes back null.
-          const { data: { user: verified }, error: verifyErr } = await supabase.auth.getUser();
-          if (verifyErr || !verified) {
+          //
+          // RELOAD PERF (2026-09-26): profile/roles used to WAIT for getUser
+          // (two serial round-trips before the app rendered). Fetch them in
+          // parallel off the session JWT and VALIDATE after — if getUser
+          // rejects the session (zombie/deleted user) or returns a different
+          // id, the fetched profile is discarded and the local session is
+          // signed out. Same security property, one round-trip less.
+          const [verifyRes, profileRes] = await Promise.all([
+            supabase.auth.getUser(),
+            fetchProfileAndRoles(s.user.id),
+          ]);
+          const { data: { user: verified }, error: verifyErr } = verifyRes;
+          if (verifyErr || !verified || verified.id !== s.user.id) {
             await supabase.auth.signOut({ scope: "local" });
             setSession(null);
             setUser(null);
@@ -242,8 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // fetch must not flip rolesLoaded while the winner is still in
           // flight — that was the dashboard-reload bounce. The fetch that
           // actually writes owns the flag.
-          const applied = await fetchProfileAndRoles(verified.id);
-          if (mounted.current && applied) {
+          if (mounted.current && profileRes) {
             setRolesLoaded(true);
             setLoading(false);
           }

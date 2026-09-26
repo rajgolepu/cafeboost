@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, LogIn, Download, ShieldCheck } from "lucide-react";
+import { Loader2, LogIn, Download, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -144,53 +148,55 @@ export default function CustomerProfile() {
           <h3 className="text-sm font-bold">Privacy &amp; your data</h3>
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Get a copy of everything we hold about you, withdraw consent, or ask us to
-          erase your account — any of it, anytime.
+          Get a copy of everything we hold about you — anytime, in one file.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={downloadMyData} disabled={exporting}>
             {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             Download my data
           </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate("/privacy")}>
-            Manage privacy
-          </Button>
         </div>
       </Card>
 
       <Card className="p-5 mt-4 space-y-3 border-destructive/40">
-        <h3 className="text-sm font-bold text-destructive">Delete account</h3>
+        <div className="flex items-center gap-2">
+          <Trash2 className="w-4 h-4 text-destructive" />
+          <h3 className="text-sm font-bold text-destructive">Delete account</h3>
+        </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
           Erases your account and personal data — orders stay with the cafe but
-          no longer carry your name or number. Your login identity is kept on a
-          blocklist so one account cannot claim a free trial twice. This cannot
-          be undone.
+          no longer carry your name or number. This cannot be undone.
         </p>
-        {!showDelete ? (
-          <Button variant="destructive" size="sm" onClick={() => setShowDelete(true)}>
-            Delete my account
-          </Button>
-        ) : (
-          <div className="space-y-2">
+        <AlertDialog open={showDelete} onOpenChange={setShowDelete}>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm">Delete my account</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This erases your profile, loyalty data and login. Orders stay
+                with the cafe but lose your name and number. Type DELETE to
+                confirm — this cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
             <Input
               value={deleteConfirm}
               onChange={(e) => setDeleteConfirm(e.target.value)}
               placeholder="Type DELETE to confirm"
             />
-            <div className="flex gap-2">
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setDeleteConfirm("")}>Cancel</AlertDialogCancel>
               <Button
-                variant="destructive" size="sm"
+                variant="destructive"
                 disabled={deleteConfirm.trim() !== "DELETE" || deleting}
                 onClick={deleteMyAccount}
               >
                 {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Permanently delete"}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => { setShowDelete(false); setDeleteConfirm(""); }}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Card>
     </>
   );

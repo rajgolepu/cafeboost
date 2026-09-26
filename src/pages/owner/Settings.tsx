@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Copy, CreditCard, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, Bell } from "lucide-react";
+import { Copy, CreditCard, Loader2, Monitor, RefreshCw, Store, Settings2, Wifi, Bell, Trash2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { useNavigate } from "react-router-dom";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
@@ -339,28 +339,39 @@ export default function OwnerSettings() {
         </Card>
 
         <Card className="p-6 space-y-3 border-destructive/40">
-          <h2 className="text-lg font-bold text-destructive">Delete account & close cafe</h2>
+          <div className="flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-destructive" />
+            <h2 className="text-lg font-bold text-destructive">Delete account & close cafe</h2>
+          </div>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Erases your account and personal data and closes this cafe on
             CafeBoost: payment secrets are destroyed, staff access is revoked
             and the cafe stops accepting orders. Order history is kept for
-            accounting without customer identities. Your login identity is
-            retained on a blocklist — the same email or phone cannot claim a
-            free trial again. Type DELETE to confirm. This cannot be undone.
+            accounting without customer identities. This cannot be undone.
           </p>
-          {!showDelete ? (
-            <Button variant="destructive" onClick={() => setShowDelete(true)}>Delete account & cafe</Button>
-          ) : (
-            <div className="space-y-2 max-w-xs">
+          <AlertDialog open={showDelete} onOpenChange={setShowDelete}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive">Delete account & cafe</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete your account and close {form.name || "your cafe"}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Payment secrets are destroyed, staff access is revoked and the
+                  cafe stops accepting orders. Order history is kept for
+                  accounting without customer identities. Type DELETE to confirm —
+                  this cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
               <Input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder="Type DELETE to confirm" />
-              <div className="flex gap-2">
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setDeleteConfirm("")}>Cancel</AlertDialogCancel>
                 <Button variant="destructive" disabled={deleting || deleteConfirm.trim() !== "DELETE"} onClick={deleteOwnerAccount}>
                   {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Permanently delete"}
                 </Button>
-                <Button variant="ghost" onClick={() => { setShowDelete(false); setDeleteConfirm(""); }}>Cancel</Button>
-              </div>
-            </div>
-          )}
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </Card>
       </TabsContent>
       <TabsContent value="features">
