@@ -52,7 +52,7 @@ export default function OwnerMenu() {
     if (!cafe || adding) return;
     setAdding(true);
     const parsed = menuItemSchema.safeParse(draft);
-    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    if (!parsed.success) { toast.error(parsed.error.issues[0].message); setAdding(false); return; }
     const { data, error } = await supabase.from("menu_items").insert({
       cafe_id: cafe.id, category: parsed.data.category, name: parsed.data.name,
       description: parsed.data.description || null, price: parsed.data.price, tags: [],
@@ -107,6 +107,13 @@ export default function OwnerMenu() {
     if (!editing) return;
     const parsed = menuItemSchema.safeParse(editForm);
     if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    // Production CSP img-src only allows same-origin + Supabase hosts — an
+    // external image URL would be silently blocked for customers (and the
+    // live preview here is already broken for them). Validate early.
+    if (editForm.image_url.trim() && !editForm.image_url.trim().startsWith("https://")) {
+      toast.error("Image URL must start with https:// (or leave it empty)");
+      return;
+    }
     setEditSaving(true);
     const { data, error } = await supabase.from("menu_items").update({
       category: parsed.data.category,

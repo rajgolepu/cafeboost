@@ -59,7 +59,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
 
   const sig = req.headers.get("x-razorpay-signature") ?? "";
+  // Cheap flood control: Razorpay webhook payloads are small; anything
+  // larger is abuse and costs us DB reads before the HMAC check.
+  if (req.headers.get("content-length") && Number(req.headers.get("content-length")) > 256 * 1024) {
+    return new Response("payload too large", { status: 413 });
+  }
   const body = await req.text();
+  if (body.length > 256 * 1024) return new Response("payload too large", { status: 413 });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   // Identify the cafe this event belongs to from the payload (untrusted —
@@ -73,9 +79,17 @@ Deno.serve(async (req) => {
     return new Response("malformed payload", { status: 400 });
   }
 
-  const entity = evt.payload?.payment?.entity ?? evt.payload?.refund?.entity ?? {};
+  const paymentEntity = evt.payload?.payment?.entity;
+  const refundEntity = evt.payload?.refund?.entity;
+  const entity = paymentEntity ?? refundEntity ?? {};
   const orderIdFromNotes = typeof entity.notes?.cafe_order_id === "string" ? entity.notes.cafe_order_id : null;
-  const paymentId = typeof entity.id === "string" ? entity.id : null;
+  // Refund events: entity.id is the REFUND id (rfp_…) which matches nothing
+  // in orders.razorpay_payment_id — resolve the cafe by the refund's
+  // payment_id instead (found 2026-09-26: dashboard-refund webhooks 500'd
+  // forever and the reconciliation RPC never ran).
+  const paymentId = evt.event.startsWith("refund.")
+    ? (typeof refundEntity?.payment_id === "string" ? refundEntity.payment_id : null)
+    : (typeof entity.id === "string" ? entity.id : null);
 
   const resolved = await keysForWebhookOrder(admin, orderIdFromNotes, paymentId);
   const secret = resolved ? await webhookSecretFor(admin, resolved.keys) : null;
@@ -167,17 +181,22 @@ Deno.serve(async (req) => {
       const paymentId2 = r?.payment_id;
       const { data: ord } = await admin.from("orders").select("id, cafe_id").eq("razorpay_payment_id", paymentId2).maybeSingle();
       if (ord) {
-        // Log the refund id FIRST: record_external_refund uses it for
-        // idempotency (replayed deliveries + app-refund echoes must not
-        // double-count — see the 2026-09-26 review).
+        // RPC FIRST, attempt-log AFTER (2026-09-26 review): the RPC's replay
+        // guard matches attempt rows by refund id — logging before calling
+        // made the very first delivery see its own row and skip, so external
+        // (dashboard) refunds were never applied. Replay protection now:
+        //   1. orders.refund_id = this refund id (set by a previous apply —
+        //      covers app-refund echoes and immediate retries),
+        //   2. the attempt row written after each successful apply (covers
+        //      replays of older partial refunds).
+        await admin.rpc("record_external_refund", {
+          _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
+        });
         await admin.from("payment_attempts").upsert({
           order_id: ord.id, cafe_id: ord.cafe_id, event: evt.event,
           razorpay_payment_id: paymentId2, razorpay_refund_id: r.id,
           amount: (r.amount ?? 0) / 100, status: r.status, raw: evt,
         }, { onConflict: "order_id,event,razorpay_payment_id", ignoreDuplicates: true });
-        await admin.rpc("record_external_refund", {
-          _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
-        });
       }
     }
     return new Response("ok");

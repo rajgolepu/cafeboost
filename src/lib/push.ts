@@ -98,8 +98,12 @@ export async function getPushStatus(): Promise<PushStatus> {
       .eq("endpoint", sub.endpoint)
       .maybeSingle();
     if (!data) {
-      // Server lost this endpoint — repair it in place.
-      await persistSubscription(sub).catch(() => null);
+      // Server lost this endpoint — repair it in place. If the ownership
+      // guard refuses (endpoint belongs to another account), report the
+      // truth instead of a false "subscribed" that receives nothing
+      // (2026-09-26 review).
+      const repaired = await persistSubscription(sub).catch(() => ({ ok: false as const }));
+      if (!repaired.ok) return "default";
     }
     return "subscribed";
   }
@@ -182,6 +186,14 @@ export async function unsubscribeFromPush(): Promise<{ ok: boolean; reason?: str
   if (!sub) return { ok: true };
   const endpoint = sub.endpoint;
   await sub.unsubscribe();
+  // Release the endpoint-ownership marker (2026-09-26 review): without
+  // this a different account on a shared browser stays blocked on the
+  // endpoint forever.
+  try {
+    const marker = JSON.parse(localStorage.getItem(PUSH_ENDPOINT_OWNER_KEY) ?? "{}");
+    delete marker[endpoint];
+    localStorage.setItem(PUSH_ENDPOINT_OWNER_KEY, JSON.stringify(marker));
+  } catch { /* best-effort */ }
   const { data: { session } } = await supabase.auth.getSession();
   if (session) {
     await supabase.from("push_subscriptions")

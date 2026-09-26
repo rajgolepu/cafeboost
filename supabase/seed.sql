@@ -100,6 +100,14 @@ INSERT INTO public.user_roles (user_id, role)
 VALUES ('00000000-0000-4000-8000-0000000000ad'::uuid, 'super_admin')
 ON CONFLICT (user_id, role) DO NOTHING;
 
+-- Account isolation (matches migration 20260926000009): handle_new_user
+-- defaults everyone to 'customer'; the demo owner/admin must not ALSO be
+-- customers or the landing 'Coffee lovers' count includes them.
+DELETE FROM public.user_roles ur
+WHERE ur.role = 'customer'
+  AND EXISTS (SELECT 1 FROM public.user_roles o
+              WHERE o.user_id = ur.user_id AND o.role IN ('owner', 'super_admin'));
+
 -- ─── 3. Subscription plans (landing pricing + Billing read these live) ────
 -- Codes starter/growth/roastery are referenced by name in
 -- src/pages/Landing.tsx and src/pages/admin/Settings.tsx — do not rename.

@@ -47,7 +47,12 @@ export default function AdminUsers() {
   useEffect(() => { void load(""); }, [load]);
   // Debounce per-keystroke searches (2026-09-26 review).
   useEffect(() => {
-    if (q === "") return;
+    if (q === "") {
+      // Clearing the search must restore the full list (2026-09-26 review).
+      qRef.current = "";
+      void load("");
+      return;
+    }
     const t = setTimeout(() => { qRef.current = q; void load(q); }, 300);
     return () => clearTimeout(t);
   }, [q, load]);

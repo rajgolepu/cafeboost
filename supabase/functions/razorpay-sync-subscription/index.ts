@@ -105,10 +105,14 @@ Deno.serve(async (req) => {
     // (can_accept_orders blocks paused cafes) — never auto-flip it back to
     // active from Razorpay state, mirroring the webhook's
     // subscription.charged .neq("status","paused") guard.
-    const paused = row.status === "paused";
+    // Admin terminal states (paused/cancelled) are DB-only controls —
+    // Razorpay still reports 'active' for them, so the sync must never
+    // resurrect them (found 2026-09-26 review: admin-cancelled rows were
+    // flipped back to 'active' on every Billing visit).
+    const adminLocked = row.status === "paused" || row.status === "cancelled";
 
     if (rzpStatus === "active") {
-      if (row.status === "active" || paused) {
+      if (row.status === "active" || adminLocked) {
         return json({ ...base, synced: true, razorpay_status: rzpStatus, platform_key_mode: keyMode }, 200, origin);
       }
       const internalPlanId = (sub.notes?.internal_plan_id as string | undefined) ?? null;
@@ -154,7 +158,7 @@ Deno.serve(async (req) => {
     }
 
     if (rzpStatus === "halted") {
-      if (row.status === "past_due" || paused) {
+      if (row.status === "past_due" || adminLocked) {
         return json({ ...base, synced: true, razorpay_status: rzpStatus, platform_key_mode: keyMode }, 200, origin);
       }
       const { error: upErr } = await admin

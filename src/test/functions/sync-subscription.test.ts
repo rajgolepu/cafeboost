@@ -208,6 +208,22 @@ describe('Razorpay Sync Subscription (pull-based reconciliation)', () => {
     expect(json.status).toBe('paused');
   });
 
+  it('never resurrects an admin-cancelled row when Razorpay says active', async () => {
+    subRow.status = 'cancelled';
+    const { json } = await callSync();
+    expect(json.synced).toBe(true);
+    expect(json.changed).toBeUndefined();
+    expect(json.status).toBe('cancelled');
+  });
+
+  it('never flips an admin-cancelled row to past_due on halted', async () => {
+    subRow.status = 'cancelled';
+    rzpResponse.json = async () => ({ id: 'sub_SYNC1', status: 'halted' });
+    const { json } = await callSync();
+    expect(json.changed).toBeUndefined();
+    expect(json.status).toBe('cancelled');
+  });
+
   it('maps Razorpay cancelled/completed/expired to cancelled', async () => {
     for (const s of ['cancelled', 'completed', 'expired']) {
       rzpResponse.json = async () => ({ id: 'sub_SYNC1', status: s });

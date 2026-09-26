@@ -36,9 +36,13 @@ const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
 
 /** Best-effort device fingerprint: hash of caller IP + user-agent. */
 async function requestIdentifier(req: Request): Promise<string> {
+  // Prefer the platform-set header: x-forwarded-for's FIRST entry is
+  // client-spoofable (any caller can prepend an IP and rotate the device
+  // fingerprint past the per-device cap — 2026-09-26 audit). x-real-ip is
+  // written by the gateway and not client-controlled.
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     req.headers.get("x-real-ip") ??
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "unknown";
   const ua = req.headers.get("user-agent") ?? "unknown";
   const bytes = new TextEncoder().encode(`${ip}|${ua}`);
