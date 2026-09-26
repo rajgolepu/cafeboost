@@ -282,20 +282,25 @@ export function PaymentDialog({
                       </div>
                     </Button>
 
-                    <Button
-                      onClick={payUpi}
-                      variant="outline"
-                      size="lg"
-                      className="w-full gap-2 h-14"
-                      disabled={busy}
-                      hidden={!onlinePayments}
-                    >
-                      <Smartphone className="w-5 h-5" />
-                      <div className="text-left flex-1">
-                        <p className="font-semibold">Show UPI QR to Customer</p>
-                        <p className="text-[11px] opacity-80 font-normal">Customer scans and pays via GPay / PhonePe</p>
-                      </div>
-                    </Button>
+                    {/* Conditional RENDER, not `hidden`: Tailwind's inline-flex
+                        on the button defeats the [hidden] attribute, which
+                        showed the UPI option for cafes WITHOUT Razorpay
+                        (owner report 2026-09-26). */}
+                    {onlinePayments && (
+                      <Button
+                        onClick={payUpi}
+                        variant="outline"
+                        size="lg"
+                        className="w-full gap-2 h-14"
+                        disabled={busy}
+                      >
+                        <Smartphone className="w-5 h-5" />
+                        <div className="text-left flex-1">
+                          <p className="font-semibold">Show UPI QR to Customer</p>
+                          <p className="text-[11px] opacity-80 font-normal">Customer scans and pays via GPay / PhonePe</p>
+                        </div>
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">
