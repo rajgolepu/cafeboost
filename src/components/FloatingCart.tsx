@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Trash2, ShoppingBag, X, Lock, Loader2, ChevronUp, Minus, Plus, UtensilsCrossed, Receipt, ChefHat } from "lucide-react";
 import { useCart } from "@/lib/cartContext";
+import { useQueryClient } from "@tanstack/react-query";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,6 +24,7 @@ const ORDER_DONE_STATUSES = ["served", "completed", "cancelled"];
 
 export function FloatingCart() {
   const { cart, total, count, remove, clear, inc, dec, add } = useCart();
+  const queryClient = useQueryClient();
   const { user, profile, loginSession } = useAuth();
   const cafe = useActiveCafe();
   const navigate = useNavigate();
@@ -462,6 +464,27 @@ export function FloatingCart() {
       toast.error("Table " + lockedTable + " doesn't exist at this cafe. Please scan the cafe QR or ask staff.");
       return;
     }
+    // Prune sold-out/deleted items BEFORE submitting (2026-09-26 review):
+    // the cart is a localStorage snapshot; without this the customer hits a
+    // raw DB error at the RPC instead of a friendly removal.
+    let items = cart;
+    try {
+      const { data: liveItems } = await supabase
+        .from("menu_items")
+        .select("id, available")
+        .in("id", cart.map((c) => c.id))
+        .eq("cafe_id", cafe.id);
+      if (liveItems) {
+        const live = new Map(liveItems.map((d) => [d.id, d.available === true]));
+        const drop = cart.filter((c) => live.get(c.id) !== true);
+        for (const c of drop) remove(c.id);
+        if (drop.length) {
+          toast.error(`${drop.map((c) => c.name).join(", ")} no longer available — removed from cart`);
+          return;
+        }
+      }
+      items = cart;
+    } catch { /* network hiccup — let the RPC be the backstop */ }
     setPlacing(true);
     try {
       const result = await placeOrder({
@@ -469,12 +492,15 @@ export function FloatingCart() {
         customerUserId: user.id,
         customerName: ticketName(profile?.full_name, profile?.phone),
         customerPhone: profile?.phone ?? null,
-        cart: cart.map(c => ({ id: c.id, qty: c.qty })),
+        cart: items.map(c => ({ id: c.id, qty: c.qty })),
         source: lockedTable ? "table" : "app",
         tableNo: tableNo.trim() || null,
         loginSession,
       });
       if (result) {
+        // Points change on placement — keep loyalty cards fresh (2026-09-26).
+        void queryClient.invalidateQueries({ queryKey: ["loyalty"] });
+        void queryClient.invalidateQueries({ queryKey: ["loyalty-membership"] });
         // Save cart items before clearing, then show payment dialog
         const orderTotal = result.totalAmount;
         setExpanded(false);

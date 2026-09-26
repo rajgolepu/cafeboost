@@ -43,9 +43,15 @@ export default function CustomerFavorites() {
   }, [cafe, user]);
 
   useEffect(() => {
-    if (cafe && user) {
-      void loadData();
+    if (!cafe || !user) {
+      // Guests / no-active-cafe must resolve loading — the skeleton gate
+      // below sits before the NoCafeSelected branch (2026-09-26 review:
+      // signed-out visitors saw an infinite skeleton here).
+      setFavorites([]);
+      setLoading(false);
+      return;
     }
+    void loadData();
   }, [cafe, user, loadData]);
 
   const handleRemoveFavorite = async (favoriteId: string) => {

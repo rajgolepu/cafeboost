@@ -101,8 +101,14 @@ Deno.serve(async (req) => {
     const rzpStatus = sub.status ?? "unknown";
 
     // ── Map Razorpay status -> our state (mirror the webhook) ──────────
+    // A super-admin 'paused' row is an intentional platform control
+    // (can_accept_orders blocks paused cafes) — never auto-flip it back to
+    // active from Razorpay state, mirroring the webhook's
+    // subscription.charged .neq("status","paused") guard.
+    const paused = row.status === "paused";
+
     if (rzpStatus === "active") {
-      if (row.status === "active") {
+      if (row.status === "active" || paused) {
         return json({ ...base, synced: true, razorpay_status: rzpStatus, platform_key_mode: keyMode }, 200, origin);
       }
       const internalPlanId = (sub.notes?.internal_plan_id as string | undefined) ?? null;
@@ -148,7 +154,7 @@ Deno.serve(async (req) => {
     }
 
     if (rzpStatus === "halted") {
-      if (row.status === "past_due") {
+      if (row.status === "past_due" || paused) {
         return json({ ...base, synced: true, razorpay_status: rzpStatus, platform_key_mode: keyMode }, 200, origin);
       }
       const { error: upErr } = await admin

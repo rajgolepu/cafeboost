@@ -115,16 +115,34 @@ describe('P0 product bug regressions (integration)', () => {
        values ($1,'P0 Metrics Cafe','p0-metrics-'||gen_random_uuid()::text, true)`,
       [cafeId],
     );
-    const before = await asUser(ownerId, (c) =>
-      c.query("select (get_platform_metrics()->>'gmv_30d_inr')::numeric as gmv"));
-    await pool.query(
-      `insert into public.orders (cafe_id, customer_user_id, customer_name, status, payment_status, subtotal, tax_amount, total_amount)
-       values ($1,$2,'P0 Tester','completed','paid',123.45,0,123.45)`,
-      [cafeId, customerId],
-    );
-    const after = await asUser(ownerId, (c) =>
-      c.query("select (get_platform_metrics()->>'gmv_30d_inr')::numeric as gmv"));
-    expect(Number(after.rows[0].gmv) - Number(before.rows[0].gmv)).toBeCloseTo(123.45, 2);
+    // Both snapshots + the insert run inside ONE repeatable-read
+    // transaction: parallel test files share this database and insert paid
+    // orders concurrently, which made the strict delta flake (the flake
+    // blocked commits at random). The transaction hides concurrent
+    // committed changes while still seeing our own insert.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+      await client.query('SET LOCAL role authenticated');
+      await client.query(`SET LOCAL request.jwt.claims = '${JSON.stringify({ sub: ownerId })}'`);
+      const before = await client.query("select (get_platform_metrics()->>'gmv_30d_inr')::numeric as gmv");
+      await client.query('SET LOCAL role postgres');
+      await client.query(
+        `insert into public.orders (cafe_id, customer_user_id, customer_name, status, payment_status, subtotal, tax_amount, total_amount)
+         values ($1,$2,'P0 Tester','completed','paid',123.45,0,123.45)`,
+        [cafeId, customerId],
+      );
+      await client.query('SET LOCAL role authenticated');
+      const after = await client.query("select (get_platform_metrics()->>'gmv_30d_inr')::numeric as gmv");
+      await client.query('COMMIT');
+      expect(Number(after.rows[0].gmv) - Number(before.rows[0].gmv)).toBeCloseTo(123.45, 2);
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch { /* already aborted */ }
+      client.release();
+      throw e;
+    }
+    client.release();
   });
 
   it('B4: placing an order records one customer_visit per session', async (ctx) => {

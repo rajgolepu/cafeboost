@@ -20,6 +20,7 @@ export interface LiveCafe {
   slug: string;
   address: string | null;
   city: string | null;
+  currency?: string | null;
 }
 
 export interface LiveStats {
@@ -43,7 +44,7 @@ export function useLiveCafes(limit = 12): { cafes: LiveCafe[]; isLoading: boolea
     const fetchCafes = async () => {
       const { data, error } = await supabase
         .from("cafes_safe")
-        .select("id, name, slug, address, city")
+        .select("id, name, slug, address, city, currency")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (!cancelled) {

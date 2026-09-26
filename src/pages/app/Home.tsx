@@ -13,11 +13,12 @@ import { realName } from "@/lib/profileDisplay";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cartContext";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { Database } from "@/integrations/supabase/types";
 import { currencySymbol } from "@/lib/currency";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
-type Featured = { id: string; name: string; price: number; description: string | null; category: string };
+type Featured = { id: string; name: string; price: number; description: string | null; category: string; available?: boolean | null };
 type RecentOrder = { id: string; total_amount: number; status: string; created_at: string };
 
 export default function CustomerHome() {
@@ -46,7 +47,7 @@ export default function CustomerHome() {
     queryKey: ["customer-favorites", cafe?.id, user?.id],
     queryFn: async () => {
       if (!cafe || !user) return [];
-      const { data } = await supabase.from("customer_favorites").select("menu_items(id, name, price, description, category)")
+      const { data } = await supabase.from("customer_favorites").select("menu_items(id, name, price, description, category, available)")
         .eq("cafe_id", cafe.id).eq("customer_user_id", user.id).limit(6);
       return (data?.map(d => d.menu_items).filter(Boolean) as Featured[]) || [];
     },
@@ -113,6 +114,7 @@ export default function CustomerHome() {
   const firstName = realName(profile?.full_name, profile?.phone)?.split(" ")[0];
 
   const handleAdd = (f: Featured) => {
+    if (f.available === false) { toast.error(`${f.name} is sold out`); return; }
     add({ id: f.id, category: f.category, name: f.name, description: f.description, price: f.price, available: true } as MenuItem);
   };
 

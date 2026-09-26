@@ -22,6 +22,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import { setActiveCafe } from "@/lib/cafeContext";
 import { toast } from "sonner";
 
 type Booking = {
@@ -346,9 +347,23 @@ export default function CustomerBookings() {
         <RebookHint
           booking={rebookSeed}
           onClose={() => setRebookSeed(null)}
-          onProceed={(hints) => {
+          onProceed={async (hints) => {
             setRebookSeed(null);
-            navigate(`/app/book?v=cafe=${rebookSeed.cafe.slug}&ps=${hints.persons}&t=${hints.time}&tbl=${hints.tableNo ?? ""}`);
+            // Switch the active cafe to the booked one BEFORE navigating —
+            // the Book form renders from useActiveCafe, and the rebooked
+            // booking may belong to a different cafe than the active one
+            // (the list spans all of the customer's bookings).
+            try {
+              const { data: cafe } = await supabase
+                .from("cafes_safe")
+                .select("id, slug, name, currency")
+                .eq("slug", rebookSeed.cafe.slug)
+                .maybeSingle();
+              if (cafe) {
+                setActiveCafe({ id: cafe.id, slug: cafe.slug, name: cafe.name, currency: cafe.currency ?? null, table: null });
+              }
+            } catch { /* fall through with the current active cafe */ }
+            navigate("/app/book", { state: { rebook: { persons: hints.persons, time: hints.time, tableNo: hints.tableNo } } });
           }}
         />
       )}
@@ -505,7 +520,7 @@ function ModifyBookingDialog({ booking, onClose, onSaved }: { booking: Booking; 
         </div>
         <div className="flex gap-2 mt-5">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button variant="hero" className="flex-1" onClick={save} disabled={saving}>
+          <Button variant="hero" className="flex-1" onClick={save} disabled={saving || !time}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Check className="w-4 h-4 mr-1" />} Save changes
           </Button>
         </div>

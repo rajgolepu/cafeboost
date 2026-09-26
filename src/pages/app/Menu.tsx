@@ -26,6 +26,9 @@ export default function CustomerMenu() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState<string>("All");
+  // Reset the category filter when the active cafe changes — a stale filter
+  // rendered a blank menu with a dead highlighted chip (2026-09-26 review).
+  useEffect(() => { setActiveCat("All"); }, [cafe?.id]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -162,6 +165,12 @@ export default function CustomerMenu() {
             <UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
             <p className="text-lg font-bold">No Menu Items Yet</p>
             <p className="text-xs text-muted-foreground mt-1">This cafe hasn't populated their digital menu.</p>
+          </SurfaceCard>
+        ) : filtered.length === 0 ? (
+          <SurfaceCard className="p-10 text-center border-dashed">
+            <UtensilsCrossed className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
+            <p className="text-lg font-bold">Nothing in "{activeCat}"</p>
+            <p className="text-xs text-muted-foreground mt-1">Try another category or clear the search.</p>
           </SurfaceCard>
         ) : (
           <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">

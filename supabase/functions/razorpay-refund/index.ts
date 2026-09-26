@@ -66,25 +66,49 @@ Deno.serve(async (req) => {
     // the cafe's own keys (no platform fallback for food money). An order
     // paid online can only have been paid by the cafe's account, so this
     // always resolves for refundable orders.
+    // Resolve keys BEFORE claiming: any failure here must not leave the
+    // reservation in place (a leaked claim makes the order permanently
+    // unrefundable — "Nothing left to refund" on every retry).
     const keys = await keysForCafe(admin, order.cafe_id);
-    if (!keys) throw new Error("No payment account configured for this cafe");
+    if (!keys) {
+      await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount })
+        .catch((e: unknown) => console.error("release_refund_claim failed:", e));
+      throw new Error("No payment account configured for this cafe");
+    }
 
     const refundAmount = Math.round(Number(claim.claim_amount) * 100);
     if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
       await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount });
       return json({ error: "Invalid claim amount" }, 400, req.headers.get("origin"));
     }
-    const r = await fetch(`https://api.razorpay.com/v1/payments/${claim.payment_id}/refund`, {
-      method: "POST",
-      headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order_id } }),
-    });
-    const j = await r.json();
+    let r: Response;
+    try {
+      r = await fetch(`https://api.razorpay.com/v1/payments/${claim.payment_id}/refund`, {
+        method: "POST",
+        headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order_id } }),
+      });
+    } catch (e) {
+      // Network failure — release the reservation and surface the error.
+      await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount })
+        .catch((e2: unknown) => console.error("release_refund_claim failed:", e2));
+      throw e;
+    }
+    // Read as text first: a non-JSON error body (gateway 5xx/HTML) must not
+    // throw before the release below runs.
+    const raw = await r.text();
+    let j: { id?: string; error?: { description?: string } } = {};
+    try { j = JSON.parse(raw); } catch { /* non-JSON body — handled below */ }
     if (!r.ok) {
       // Give the reservation back so the owner can retry.
       await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount })
         .catch((e: unknown) => console.error("release_refund_claim failed:", e));
       return json({ error: j?.error?.description || "Refund failed" }, r.status, req.headers.get("origin"));
+    }
+    if (!j.id) {
+      await admin.rpc("release_refund_claim", { _order_id: order_id, _amount: claim.claim_amount })
+        .catch((e: unknown) => console.error("release_refund_claim failed:", e));
+      throw new Error("Razorpay returned an unexpected refund response");
     }
 
     await admin.rpc("record_payment_refund", { _order_id: order_id, _refund_id: j.id, _amount: claim.claim_amount });

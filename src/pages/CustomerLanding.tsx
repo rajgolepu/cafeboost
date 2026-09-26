@@ -15,6 +15,7 @@ import { AnimatedCounter } from "@/components/design-system/AnimatedCounter";
 import { LiveMarquee } from "@/components/LiveMarquee";
 import { MeshGradient } from "@/components/MeshGradient";
 import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
+import { setActiveCafe } from "@/lib/cafeContext";
 import {
   FadeInOnView,
   MagneticButton,
@@ -463,6 +464,13 @@ export default function CustomerLanding() {
                       </span>
                       <Link
                         to={`/app/menu?cafe=${c.slug}`}
+                        onClick={() => {
+                          // Switch the active cafe BEFORE navigating — the Menu
+                          // page renders from useActiveCafe and ignores the
+                          // query param; without this the customer gets the
+                          // previously-active cafe's menu (2026-09-26 review).
+                          setActiveCafe({ id: c.id, slug: c.slug, name: c.name, currency: c.currency ?? null, table: null });
+                        }}
                         className="text-xs font-bold uppercase tracking-wider text-accent group-hover:underline"
                       >
                         View menu →

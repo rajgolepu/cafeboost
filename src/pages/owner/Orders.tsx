@@ -183,8 +183,16 @@ export default function OwnerOrders() {
            throw new Error(msg);
          }
          if (edgeData?.error) throw new Error(edgeData.error);
+         // The edge function already finalised via record_payment_refund
+         // (payment_status='refunded'); calling finalize_order_refund here
+         // always raised "Not eligible for refund" on the SUCCESS path
+         // (found 2026-09-26 review).
+         toast.success("Refund processed successfully");
+         invalidate();
+         return;
       }
 
+      // Cash orders: no Razorpay call — the RPC finalises the refund.
       type RpcResponse = { success?: boolean; error?: string };
       const { data, error } = await supabase.rpc('finalize_order_refund', { _order_id: orderId });
       if (error) throw error;

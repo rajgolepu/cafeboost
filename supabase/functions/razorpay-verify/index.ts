@@ -27,6 +27,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, isNonEmptyString, isUuid } from "../_shared/http.ts";
 import { keysForCafe, rzpAuthHeader, refundPayment, NO_CAFE_ACCOUNT } from "../_shared/razorpayKeys.ts";
+import { canManageOrdersFor, staffRoleAtCafe } from "../_shared/tenancy.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -97,7 +98,18 @@ Deno.serve(async (req) => {
       .eq("id", order_id)
       .single();
     if (!order) return json({ error: "Order not found" }, 404, req.headers.get("origin"));
-    if (order.customer_user_id !== user.id) return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
+    // The payer is usually the customer themself, but runner mode opens the
+    // checkout on STAFF's device ("Show UPI QR to Customer"): whoever
+    // presents the QR must be able to complete verification for the order.
+    // Allow the customer OR the cafe's payment-capable staff (owner/manager/
+    // cashier/runner — matching the DB's can_user_act_on('payment') set).
+    // Found 2026-09-26: a runner's JWT was always 403 here, so captured money
+    // stayed 'pending' forever with no webhook secret configured to heal it.
+    if (order.customer_user_id !== user.id) {
+      const staffAllowed = await canManageOrdersFor(admin, user.id, order.cafe_id) ||
+        (await staffRoleAtCafe(admin, user.id, order.cafe_id)) === "runner";
+      if (!staffAllowed) return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
+    }
     if (!order.razorpay_order_id || order.razorpay_order_id !== razorpay_order_id) {
       // Kills the cross-order replay: a signature from order A's checkout
       // cannot be used to mark order B paid.

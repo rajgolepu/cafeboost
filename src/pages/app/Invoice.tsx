@@ -26,20 +26,35 @@ export default function CustomerInvoice() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { document.title = "Invoice — CafeBoost"; }, []);
+  // Refetch while unpaid (2026-09-26 review): payment can confirm in another
+  // tab or at the counter AFTER this page opened — a single-shot fetch left
+  // the "Invoice not available yet" screen up forever.
   useEffect(() => {
     if (!id) return;
-    void (async () => {
+    let cancelled = false;
+    let confirmed = false;
+    const load = async () => {
+      if (confirmed) return;
       const { data: o } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
+      if (cancelled) return;
       if (!o) { setLoading(false); return; }
+      if (o.payment_status === "paid") { confirmed = true; clearInterval(timer); }
       setOrder(o);
       const [{ data: oi }, { data: c }] = await Promise.all([
         supabase.from("order_items").select("id, name, price, quantity").eq("order_id", id),
         supabase.from("cafes_safe").select("name, address, city, phone, email, currency, tax_rate, gstin").eq("id", o.cafe_id).maybeSingle(),
       ]);
+      if (cancelled) return;
       setItems((oi as Item[]) ?? []);
       setCafe((c as Cafe) ?? null);
       setLoading(false);
-    })();
+    };
+    const timer = setInterval(() => {
+      // Keep polling only until the invoice becomes payable.
+      if (!cancelled) void load();
+    }, 10_000);
+    void load();
+    return () => { cancelled = true; clearInterval(timer); };
   }, [id]);
 
   if (loading) return <div className="min-h-screen grid place-items-center"><PageSkeleton variant="detail" /></div>;

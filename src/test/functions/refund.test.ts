@@ -120,7 +120,7 @@ describe('Razorpay Refund Edge Function', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (fetch as any).mockResolvedValue({
       ok: true,
-      json: async () => ({ id: 'ref_123', status: 'processed' })
+      text: async () => JSON.stringify({ id: 'ref_123', status: 'processed' })
     });
 
     const req = new Request('https://test.co', {
@@ -158,7 +158,7 @@ describe('Razorpay Refund Edge Function', () => {
     (fetch as any).mockResolvedValue({
       ok: false,
       status: 400,
-      json: async () => ({ error: { description: 'Refund amount exceeded' } })
+      text: async () => JSON.stringify({ error: { description: 'Refund amount exceeded' } })
     });
 
     const req = new Request('https://test.co', {
@@ -186,7 +186,7 @@ describe('Razorpay Refund Edge Function', () => {
       return Promise.resolve({ data: null, error: null });
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (fetch as any).mockResolvedValue({ ok: true, json: async () => ({ id: 'ref_dup' }) });
+    (fetch as any).mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'ref_dup' }) });
 
     const req = new Request('https://test.co', {
       method: 'POST',

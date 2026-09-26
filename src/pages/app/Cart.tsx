@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCart } from "@/lib/cartContext";
 import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +31,7 @@ export default function Cart() {
   const cafe = useActiveCafe();
   const { user, profile, loginSession } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const [placing, setPlacing] = useState(false);
   const [paidOrder, setPaidOrder] = useState<{ id: string; total: number } | null>(null);
@@ -37,6 +39,34 @@ export default function Cart() {
   const onlinePayments = paymentOpts?.online_payments === true;
 
   useEffect(() => { document.title = "Cart · CafeBoost"; }, []);
+
+  // Prune cart items the cafe has since deleted or sold out (2026-09-26
+  // review): the cart is a localStorage snapshot, so without this the
+  // customer only discovers the problem at checkout as a raw DB error.
+  useEffect(() => {
+    if (!cafe || cart.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+      const { data } = await supabase
+        .from("menu_items")
+        .select("id, available")
+        .in("id", cart.map((c) => c.id))
+        .eq("cafe_id", cafe.id);
+      if (cancelled || !data) return;
+      const live = new Map(data.map((d) => [d.id, d.available === true]));
+      const dead = cart.filter((c) => live.get(c.id) === false);
+      const gone = cart.filter((c) => !live.has(c.id));
+      for (const c of dead) remove(c.id);
+      for (const c of gone) remove(c.id);
+      if (dead.length) toast.error(`${dead.map((c) => c.name).join(", ")} ${dead.length === 1 ? "is" : "are"} sold out — removed from cart`);
+      if (gone.length) toast.error(`${gone.map((c) => c.name).join(", ")} no longer on the menu — removed from cart`);
+      } catch { /* pruning is best-effort — the RPC is the real backstop */ }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cafe?.id, cart.length === 0]);
+
 
   // Auto-open the cart on entry if we got here via the "View cart" sheet link.
   useEffect(() => {
@@ -91,6 +121,10 @@ export default function Cart() {
       if (result) {
         setPaidOrder({ id: result.id, total: result.totalAmount });
         clear();
+        // Points just changed — stale loyalty cards were showing old
+        // balances for up to their staleTime (2026-09-26 review).
+        void queryClient.invalidateQueries({ queryKey: ["loyalty"] });
+        void queryClient.invalidateQueries({ queryKey: ["loyalty-membership"] });
       }
     } catch (e: unknown) {
       toast.error((e as Error).message || "Could not place order");

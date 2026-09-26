@@ -167,13 +167,17 @@ Deno.serve(async (req) => {
       const paymentId2 = r?.payment_id;
       const { data: ord } = await admin.from("orders").select("id, cafe_id").eq("razorpay_payment_id", paymentId2).maybeSingle();
       if (ord) {
-        await admin.rpc("record_payment_refund", {
-          _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
-        });
+        // Log the refund id FIRST: record_external_refund uses it for
+        // idempotency (replayed deliveries + app-refund echoes must not
+        // double-count — see the 2026-09-26 review).
         await admin.from("payment_attempts").upsert({
           order_id: ord.id, cafe_id: ord.cafe_id, event: evt.event,
-          razorpay_payment_id: paymentId2, amount: (r.amount ?? 0) / 100, status: r.status, raw: evt,
+          razorpay_payment_id: paymentId2, razorpay_refund_id: r.id,
+          amount: (r.amount ?? 0) / 100, status: r.status, raw: evt,
         }, { onConflict: "order_id,event,razorpay_payment_id", ignoreDuplicates: true });
+        await admin.rpc("record_external_refund", {
+          _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
+        });
       }
     }
     return new Response("ok");

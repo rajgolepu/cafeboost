@@ -17,8 +17,8 @@
  *   - Direct onClick on the submit button (works around browser-MCP bug
  *     where type=submit on form didn't fire in some envs)
  */
-import { useEffect, useMemo, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -184,6 +184,7 @@ export default function CustomerBook() {
   const cafe = useActiveCafe();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   // Today in the user's local timezone (NOT UTC). For single-region deploys
   // this is also the cafe's local day. Multi-region would require cafe.timezone.
   const today = localDateStr();
@@ -194,6 +195,27 @@ export default function CustomerBook() {
   const [notes, setNotes] = useState("");
   const [name, setName] = useState(realName(profile?.full_name, profile?.phone) ?? "");
   const [phone, setPhone] = useState((profile?.phone ?? "").replace(/\D/g, "").slice(-10));
+  // Rebook hints (from the Bookings page) + profile prefill both resolve
+  // AFTER first render on cold starts — apply each exactly once.
+  const seededProfile = useRef(false);
+  const appliedRebook = useRef(false);
+  useEffect(() => {
+    const rebook = (location.state as { rebook?: { persons: number; time: string; tableNo: string | null } } | null)?.rebook;
+    if (rebook && !appliedRebook.current) {
+      appliedRebook.current = true;
+      setPersons(rebook.persons);
+      setTime(rebook.time);
+      if (rebook.tableNo) setSelectedTable(rebook.tableNo);
+      if (rebook.tableNo) setTableType("specific");
+    }
+  }, [location.state]);
+  useEffect(() => {
+    if (profile && !seededProfile.current) {
+      seededProfile.current = true;
+      setName(realName(profile.full_name, profile.phone) ?? "");
+      setPhone((profile.phone ?? "").replace(/\D/g, "").slice(-10));
+    }
+  }, [profile]);
   const [occasion, setOccasion] = useState<string>("");
   const [requests, setRequests] = useState<string[]>([]);
   const [tableType, setTableType] = useState<string>("any");

@@ -106,6 +106,9 @@ export async function getPushStatus(): Promise<PushStatus> {
   return "default";
 }
 
+/** Local record of which account owns each push endpoint (see persistSubscription). */
+const PUSH_ENDPOINT_OWNER_KEY = "cb:push-endpoint-owners";
+
 /** Upsert the browser PushSubscription into push_subscriptions (best-effort). */
 async function persistSubscription(
   sub: PushSubscription,
@@ -117,6 +120,20 @@ async function persistSubscription(
   }
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return { ok: false, reason: "Sign in to enable notifications" };
+
+  // CROSS-IDENTITY GUARD (2026-09-26 review): on a shared browser the same
+  // endpoint must not silently re-register under a second identity — the
+  // keep-alive would attach user B's row to a subscription user A opted
+  // into, leaking A's notifications to B and vice versa. Record who owns
+  // the endpoint locally; a different identity requires an explicit toggle.
+  let ownerMarker: Record<string, string> = {};
+  try { ownerMarker = JSON.parse(localStorage.getItem(PUSH_ENDPOINT_OWNER_KEY) ?? "{}"); } catch { ownerMarker = {}; }
+  const previousOwner = ownerMarker[json.endpoint];
+  if (previousOwner && previousOwner !== session.user.id) {
+    return { ok: false, reason: "This device's push subscription belongs to another account" };
+  }
+  ownerMarker[json.endpoint] = session.user.id;
+  try { localStorage.setItem(PUSH_ENDPOINT_OWNER_KEY, JSON.stringify(ownerMarker)); } catch { /* best-effort */ }
 
   const { error } = await supabase.from("push_subscriptions").upsert({
     user_id: session.user.id,

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Cart from "@/pages/app/Cart";
 
@@ -25,7 +26,11 @@ describe("full-page checkout context", () => {
     { table: null, source: "app" },
   ])("preserves table $table and source $source with the visit session", async ({ table, source }) => {
     state.table = table;
-    render(<MemoryRouter><Cart /></MemoryRouter>);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><Cart /></MemoryRouter>
+      </QueryClientProvider>
+    );
     fireEvent.click(screen.getByRole("button", { name: /^Pay / }));
     await waitFor(() => expect(state.placeOrder).toHaveBeenCalledWith(expect.objectContaining({
       cafeId: "cafe-a", customerUserId: "customer", tableNo: table, source, loginSession: "visit-session",
