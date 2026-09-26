@@ -117,6 +117,7 @@ const PUSH_ENDPOINT_OWNER_KEY = "cb:push-endpoint-owners";
 async function persistSubscription(
   sub: PushSubscription,
   cafeId?: string,
+  opts?: { allowSteal?: boolean },
 ): Promise<{ ok: boolean; reason?: string }> {
   const json = sub.toJSON() as { endpoint: string; keys?: { p256dh?: string; auth?: string } };
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
@@ -134,6 +135,12 @@ async function persistSubscription(
   try { ownerMarker = JSON.parse(localStorage.getItem(PUSH_ENDPOINT_OWNER_KEY) ?? "{}"); } catch { ownerMarker = {}; }
   const previousOwner = ownerMarker[json.endpoint];
   const stolen = Boolean(previousOwner && previousOwner !== session.user.id);
+  if (stolen && !opts?.allowSteal) {
+    // Silent paths (page-load repair, keep-alive resync) must never steal
+    // another account's endpoint — only the explicit toggle may (round-3
+    // review: silent steal contradicted the design and flip-flopped owners).
+    return { ok: false, reason: "This device's push subscription belongs to another account" };
+  }
   if (stolen) {
     // Account A left the endpoint registered; account B explicitly pressing
     // the toggle STEALS it via claim_push_endpoint (RLS is own-only, so a
@@ -186,7 +193,7 @@ export async function subscribeToPush(opts?: { cafeId?: string }): Promise<{ ok:
     applicationServerKey: urlBase64ToUint8Array(publicKey),
   });
 
-  const persisted = await persistSubscription(sub, opts?.cafeId);
+  const persisted = await persistSubscription(sub, opts?.cafeId, { allowSteal: true });
   if (!persisted.ok) return persisted;
   return { ok: true };
 }

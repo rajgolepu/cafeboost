@@ -79,6 +79,9 @@ Deno.serve(async (req) => {
     return new Response("malformed payload", { status: 400 });
   }
 
+  if (evt.payload == null || typeof evt.payload !== "object") {
+    return new Response("malformed payload", { status: 400 });
+  }
   const paymentEntity = evt.payload?.payment?.entity;
   const refundEntity = evt.payload?.refund?.entity;
   const entity = paymentEntity ?? refundEntity ?? {};
@@ -191,9 +194,12 @@ Deno.serve(async (req) => {
         // marker — see migration 20260926000013). The webhook must NOT also
         // write an attempt row: the shared (order_id,event,payment_id)
         // upsert key would swallow second-refund rows and poison replays.
-        await admin.rpc("record_external_refund", {
+        // Surface RPC failures as 500: Razorpay retries on non-2xx. A 200
+        // here would silently drop the refund reconciliation (round-3).
+        const { error: refundRpcErr } = await admin.rpc("record_external_refund", {
           _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
         });
+        if (refundRpcErr) throw new Error(refundRpcErr.message);
       }
     }
     return new Response("ok");

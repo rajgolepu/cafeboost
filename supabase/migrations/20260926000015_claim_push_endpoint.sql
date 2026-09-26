@@ -35,7 +35,7 @@ begin
   insert into public.push_subscriptions (user_id, cafe_id, endpoint, p256dh, auth, user_agent)
   values (_u, _cafe_id, _endpoint, _p256dh, _auth_key, left(current_setting('request.headers', true)::json ->> 'user-agent', 200))
   on conflict (user_id, endpoint) do update
-    set p256dh = excluded.p256dh, auth = excluded.auth, updated_at = now();
+    set p256dh = excluded.p256dh, auth = excluded.auth;
 end $$;
 
 -- Crash-safety law: grant + in-body guard.
