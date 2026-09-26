@@ -275,7 +275,7 @@ export default function CustomerLanding() {
                 col-span-7, so negative offsets would push it into empty
                 column space). */}
             <motion.div
-              className="absolute -bottom-3 left-4 sm:left-6 w-52 hidden sm:block z-30"
+              className="absolute -bottom-3 left-4 sm:left-6 w-48 hidden sm:block z-30"
               initial={{ opacity: 0, y: 30, rotate: -8, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, rotate: -3, scale: 1 }}
               transition={{ type: "spring", stiffness: 120, damping: 18, delay: 1 }}
@@ -284,15 +284,16 @@ export default function CustomerLanding() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(34, 197, 94, 0.18)"
-                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
-                      <Gift className="w-3.5 h-3.5 text-success" />
+                  <div className="flex items-center justify-between gap-2 flex-1">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">Rewards</p>
+                      <p className="font-bold text-xs text-foreground mt-0.5 whitespace-nowrap">Free Drink Unlocked</p>
+                      <p className="text-[10px] font-bold text-success mt-0.5">Gold · Ananya S.</p>
                     </div>
-                    <div className="text-left min-w-0">
-                      <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wide whitespace-nowrap">Free drink unlocked</p>
-                      <p className="font-bold text-xs text-foreground mt-0.5 truncate">Ananya S. (Gold)</p>
+                    <div className="shrink-0 w-7 h-7 rounded-lg bg-success/10 flex items-center justify-center float-icon-pulse">
+                      <Gift className="w-3.5 h-3.5 text-success" />
                     </div>
                   </div>
                 </SurfaceCard>
@@ -315,9 +316,9 @@ export default function CustomerLanding() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(255, 120, 73, 0.18)"
-                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-1">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">In your cart</p>
                       <p className="font-bold text-xs text-foreground mt-0.5 whitespace-nowrap">Iced Latte · Oat Milk</p>
