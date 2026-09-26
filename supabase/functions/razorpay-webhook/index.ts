@@ -181,22 +181,13 @@ Deno.serve(async (req) => {
       const paymentId2 = r?.payment_id;
       const { data: ord } = await admin.from("orders").select("id, cafe_id").eq("razorpay_payment_id", paymentId2).maybeSingle();
       if (ord) {
-        // RPC FIRST, attempt-log AFTER (2026-09-26 review): the RPC's replay
-        // guard matches attempt rows by refund id — logging before calling
-        // made the very first delivery see its own row and skip, so external
-        // (dashboard) refunds were never applied. Replay protection now:
-        //   1. orders.refund_id = this refund id (set by a previous apply —
-        //      covers app-refund echoes and immediate retries),
-        //   2. the attempt row written after each successful apply (covers
-        //      replays of older partial refunds).
+        // The RPC owns the refund ledger (per-refund idempotency + apply
+        // marker — see migration 20260926000013). The webhook must NOT also
+        // write an attempt row: the shared (order_id,event,payment_id)
+        // upsert key would swallow second-refund rows and poison replays.
         await admin.rpc("record_external_refund", {
           _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
         });
-        await admin.from("payment_attempts").upsert({
-          order_id: ord.id, cafe_id: ord.cafe_id, event: evt.event,
-          razorpay_payment_id: paymentId2, razorpay_refund_id: r.id,
-          amount: (r.amount ?? 0) / 100, status: r.status, raw: evt,
-        }, { onConflict: "order_id,event,razorpay_payment_id", ignoreDuplicates: true });
       }
     }
     return new Response("ok");

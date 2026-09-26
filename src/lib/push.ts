@@ -134,7 +134,14 @@ async function persistSubscription(
   try { ownerMarker = JSON.parse(localStorage.getItem(PUSH_ENDPOINT_OWNER_KEY) ?? "{}"); } catch { ownerMarker = {}; }
   const previousOwner = ownerMarker[json.endpoint];
   if (previousOwner && previousOwner !== session.user.id) {
-    return { ok: false, reason: "This device's push subscription belongs to another account" };
+    // Account A left the endpoint registered; account B explicitly pressing
+    // the toggle STEALS it: B becomes the owner and A's server row for this
+    // endpoint is removed so A stops receiving pushes on this device
+    // (silent repair is still refused — see getPushStatus).
+    await supabase.from("push_subscriptions")
+      .delete()
+      .eq("user_id", previousOwner)
+      .eq("endpoint", json.endpoint);
   }
   ownerMarker[json.endpoint] = session.user.id;
   try { localStorage.setItem(PUSH_ENDPOINT_OWNER_KEY, JSON.stringify(ownerMarker)); } catch { /* best-effort */ }

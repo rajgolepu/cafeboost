@@ -20,7 +20,7 @@ const PROD_ORIGINS = [
 // must not ship in the production allowlist (2026-09-26 audit).
 function defaultOrigins(): string[] {
   const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const isLocal = /localhost|127\.0\.0\.1/.test(url);
+  const isLocal = /localhost|127\.0\.0\.1|kong:8000/.test(url);
   return isLocal ? [...PROD_ORIGINS, "http://localhost:5173", "http://localhost:8080"] : [...PROD_ORIGINS];
 }
 
