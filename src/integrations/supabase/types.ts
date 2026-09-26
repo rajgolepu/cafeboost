@@ -800,6 +800,52 @@ export type Database = {
         }
         Relationships: []
       }
+      external_refund_ledger: {
+        Row: {
+          amount: number
+          applied_at: string
+          cafe_id: string
+          order_id: string
+          refund_id: string
+        }
+        Insert: {
+          amount: number
+          applied_at?: string
+          cafe_id: string
+          order_id: string
+          refund_id: string
+        }
+        Update: {
+          amount?: number
+          applied_at?: string
+          cafe_id?: string
+          order_id?: string
+          refund_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_refund_ledger_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_refund_ledger_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "external_refund_ledger_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kds_devices: {
         Row: {
           active: boolean
@@ -1434,6 +1480,7 @@ export type Database = {
           raw: Json | null
           razorpay_order_id: string | null
           razorpay_payment_id: string | null
+          razorpay_refund_id: string | null
           status: string
         }
         Insert: {
@@ -1447,6 +1494,7 @@ export type Database = {
           raw?: Json | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
+          razorpay_refund_id?: string | null
           status: string
         }
         Update: {
@@ -1460,6 +1508,7 @@ export type Database = {
           raw?: Json | null
           razorpay_order_id?: string | null
           razorpay_payment_id?: string | null
+          razorpay_refund_id?: string | null
           status?: string
         }
         Relationships: [
@@ -2568,6 +2617,15 @@ export type Database = {
         Args: { _cafe_id: string; _date: string; _time: string }
         Returns: Json
       }
+      claim_push_endpoint: {
+        Args: {
+          _auth_key: string
+          _cafe_id: string
+          _endpoint: string
+          _p256dh: string
+        }
+        Returns: undefined
+      }
       claim_refund_amount: {
         Args: { _amount?: number; _order_id: string }
         Returns: Json
@@ -2822,6 +2880,10 @@ export type Database = {
       }
       is_service_caller: { Args: never; Returns: boolean }
       is_super_admin: { Args: { _user_id?: string }; Returns: boolean }
+      is_table_session_member: {
+        Args: { _session_id: string }
+        Returns: boolean
+      }
       join_staff_with_code: {
         Args: { _code: string; _full_name?: string }
         Returns: Json
@@ -3052,6 +3114,10 @@ export type Database = {
         }
         Returns: Json
       }
+      record_external_refund: {
+        Args: { _amount: number; _order_id: string; _refund_id: string }
+        Returns: Json
+      }
       record_payment_capture: {
         Args: {
           _method: string
@@ -3143,7 +3209,12 @@ export type Database = {
         | "served"
         | "completed"
         | "cancelled"
-      payment_status: "pending" | "paid" | "failed" | "refunded"
+      payment_status:
+        | "pending"
+        | "paid"
+        | "partially_refunded"
+        | "failed"
+        | "refunded"
       redemption_status: "pending" | "redeemed" | "cancelled"
       refund_status: "none" | "requested" | "refunded" | "rejected"
       reward_kind: "points" | "visits" | "birthday" | "referral"
@@ -3329,7 +3400,13 @@ export const Constants = {
         "completed",
         "cancelled",
       ],
-      payment_status: ["pending", "paid", "failed", "refunded"],
+      payment_status: [
+        "pending",
+        "paid",
+        "partially_refunded",
+        "failed",
+        "refunded",
+      ],
       redemption_status: ["pending", "redeemed", "cancelled"],
       refund_status: ["none", "requested", "refunded", "rejected"],
       reward_kind: ["points", "visits", "birthday", "referral"],

@@ -133,15 +133,21 @@ async function persistSubscription(
   let ownerMarker: Record<string, string> = {};
   try { ownerMarker = JSON.parse(localStorage.getItem(PUSH_ENDPOINT_OWNER_KEY) ?? "{}"); } catch { ownerMarker = {}; }
   const previousOwner = ownerMarker[json.endpoint];
-  if (previousOwner && previousOwner !== session.user.id) {
+  const stolen = Boolean(previousOwner && previousOwner !== session.user.id);
+  if (stolen) {
     // Account A left the endpoint registered; account B explicitly pressing
-    // the toggle STEALS it: B becomes the owner and A's server row for this
-    // endpoint is removed so A stops receiving pushes on this device
-    // (silent repair is still refused — see getPushStatus).
-    await supabase.from("push_subscriptions")
-      .delete()
-      .eq("user_id", previousOwner)
-      .eq("endpoint", json.endpoint);
+    // the toggle STEALS it via claim_push_endpoint (RLS is own-only, so a
+    // client-side delete of A's row is a no-op — round-3 review): B becomes
+    // the owner and A's server row for this endpoint is removed so A stops
+    // receiving pushes on this device. Silent repair (getPushStatus) still
+    // refuses — only an explicit toggle can steal.
+    const { error: claimErr } = await supabase.rpc("claim_push_endpoint", {
+      _endpoint: json.endpoint, _p256dh: json.keys.p256dh, _auth_key: json.keys.auth, _cafe_id: cafeId ?? null,
+    });
+    if (claimErr) return { ok: false, reason: claimErr.message };
+    ownerMarker[json.endpoint] = session.user.id;
+    try { localStorage.setItem(PUSH_ENDPOINT_OWNER_KEY, JSON.stringify(ownerMarker)); } catch { /* best-effort */ }
+    return { ok: true };
   }
   ownerMarker[json.endpoint] = session.user.id;
   try { localStorage.setItem(PUSH_ENDPOINT_OWNER_KEY, JSON.stringify(ownerMarker)); } catch { /* best-effort */ }

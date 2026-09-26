@@ -87,6 +87,12 @@ Deno.serve(async (req) => {
   // in orders.razorpay_payment_id — resolve the cafe by the refund's
   // payment_id instead (found 2026-09-26: dashboard-refund webhooks 500'd
   // forever and the reconciliation RPC never ran).
+  // Null/type guard BEFORE any dereference (verified gap, round-3 review):
+  // a JSON body without a string `event` must fail the param check below —
+  // not crash with a 500 before HMAC verification.
+  if (typeof evt.event !== "string") {
+    return new Response("malformed payload", { status: 400 });
+  }
   const paymentId = evt.event.startsWith("refund.")
     ? (typeof refundEntity?.payment_id === "string" ? refundEntity.payment_id : null)
     : (typeof entity.id === "string" ? entity.id : null);
