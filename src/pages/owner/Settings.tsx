@@ -221,6 +221,7 @@ export default function OwnerSettings() {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [signingOutOthers, setSigningOutOthers] = useState(false);
   const navigate = useNavigate();
   const deleteOwnerAccount = async () => {
     if (deleteConfirm.trim() !== "DELETE") return;
@@ -344,6 +345,29 @@ export default function OwnerSettings() {
           <div className="space-y-2 sm:col-span-2"><Label>Address</Label><Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
           <div className="space-y-2 sm:col-span-2"><Label>Description</Label><Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
         </div>
+        </Card>
+
+        <Card className="p-6 space-y-3">
+          <h2 className="text-lg font-bold">Devices & sessions</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            You stay signed in on this device until you sign out. If you left
+            yourself signed in on another phone or tablet, sign those sessions
+            out here. This device stays signed in.
+          </p>
+          <Button
+            variant="outline"
+            disabled={signingOutOthers}
+            onClick={async () => {
+              setSigningOutOthers(true);
+              const { error } = await supabase.auth.signOut({ scope: "others" });
+              setSigningOutOthers(false);
+              if (error) toast.error(error.message);
+              else toast.success("Signed out on all other devices");
+            }}
+          >
+            {signingOutOthers ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Sign out of other devices
+          </Button>
         </Card>
 
         <Card className="p-6 space-y-3 border-destructive/40">

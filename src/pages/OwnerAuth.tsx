@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,29 @@ export default function OwnerAuth() {
   const [agreed, setAgreed] = useState(false);
   const navigate = useNavigate();
   const { refreshProfile } = useAuth();
+
+  // AUTO-LOGIN (2026-09-26, owner report): an operator session already in
+  // this browser must sign the owner straight into the dashboard — the
+  // sign-in form asked them to re-authenticate every visit while the
+  // customer side auto-logged-in. Only the default sign-in view redirects
+  // (signup/forgot flows stay put; the mid-signup resume path needs the
+  // form and has no operator role yet by definition).
+  useEffect(() => {
+    if (mode !== "signin") return;
+    let cancelled = false;
+    void (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (cancelled || !session?.user) return;
+      const { data: roles } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", session.user.id);
+      const list = (roles ?? []).map((r) => r.role);
+      if (list.includes("owner")) { navigate("/dashboard", { replace: true }); return; }
+      if (list.includes("super_admin")) { navigate("/admin", { replace: true }); return; }
+    })();
+    return () => { cancelled = true; };
+  }, [mode, navigate]);
 
   const handleCafeNameChange = (value: string) => {
     setCafeName(value);

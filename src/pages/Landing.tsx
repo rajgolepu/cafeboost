@@ -8,6 +8,8 @@ import { HeroParallax } from "@/components/HeroParallax";
 import { LiveMarquee } from "@/components/LiveMarquee";
 import { ScrollToSection } from "@/components/ScrollToSection";
 import { useLiveStats, useLiveCafes } from "@/hooks/useLiveData";
+import { mostRecentLiveUserId } from "@/integrations/supabase/sessionSlots";
+import { crossWorkspaceNavigate } from "@/lib/workspace";
 import {
   FadeInOnView,
   MagneticButton,
@@ -212,6 +214,9 @@ const testimonials = [
 ];
 
 export default function Landing() {
+  // Operator session present → "Open dashboard" instead of Sign in (2026-09-26).
+  const [hasOperatorSession, setHasOperatorSession] = useState(false);
+  useEffect(() => { setHasOperatorSession(Boolean(mostRecentLiveUserId("operator"))); }, []);
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
   const liveStats = useLiveStats();
   const { cafes } = useLiveCafes(1);
@@ -291,9 +296,13 @@ export default function Landing() {
             <ScrollToSection targetId="testimonials" className="hover:text-foreground transition-colors">Customers</ScrollToSection>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/for-cafes/auth">
-              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button>
-            </Link>
+            {hasOperatorSession ? (
+              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex" onClick={() => crossWorkspaceNavigate("/dashboard")}>Open dashboard</Button>
+            ) : (
+              <Link to="/for-cafes/auth">
+                <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button>
+              </Link>
+            )}
             <Link to="/for-cafes/auth">
               <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow whitespace-nowrap">Start free</Button>
             </Link>

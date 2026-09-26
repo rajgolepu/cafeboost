@@ -16,6 +16,8 @@ import { LiveMarquee } from "@/components/LiveMarquee";
 import { MeshGradient } from "@/components/MeshGradient";
 import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
 import { setActiveCafe } from "@/lib/cafeContext";
+import { mostRecentLiveUserId } from "@/integrations/supabase/sessionSlots";
+import { crossWorkspaceNavigate } from "@/lib/workspace";
 import {
   FadeInOnView,
   MagneticButton,
@@ -89,6 +91,11 @@ const testimonials = [
 export default function CustomerLanding() {
   const navigate = useNavigate();
   const { cafes } = useLiveCafes(3);
+  // Operator session present → offer "Open dashboard" instead of Sign in
+  // (the owner complaint: customer logins auto-applied on return, owner
+  // logins were invisible on the public pages).
+  const [hasOperatorSession, setHasOperatorSession] = useState(false);
+  useEffect(() => { setHasOperatorSession(Boolean(mostRecentLiveUserId("operator"))); }, []);
   const liveStats = useLiveStats();
 
   useEffect(() => {
@@ -108,9 +115,15 @@ export default function CustomerLanding() {
             <Link to="/for-cafes" className="hover:text-foreground transition-colors text-accent">For cafes</Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/auth">
-              <Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button>
-            </Link>
+            {hasOperatorSession ? (
+              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={() => crossWorkspaceNavigate("/dashboard")}>
+                Open dashboard
+              </Button>
+            ) : (
+              <Link to="/auth">
+                <Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button>
+              </Link>
+            )}
             <Link to="/discover">
               <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow">
                 Find a cafe

@@ -27,6 +27,7 @@ export default function CustomerProfile() {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [signingOutOthers, setSigningOutOthers] = useState(false);
 
   const deleteMyAccount = async () => {
     setDeleting(true);
@@ -156,6 +157,29 @@ export default function CustomerProfile() {
             Download my data
           </Button>
         </div>
+      </Card>
+
+      <Card className="p-5 mt-4 space-y-3">
+        <h3 className="text-sm font-bold">Devices & sessions</h3>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          You stay signed in on this device. Signed in somewhere else too?
+          Sign those sessions out — this device stays signed in.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={signingOutOthers}
+          onClick={async () => {
+            setSigningOutOthers(true);
+            const { error } = await supabase.auth.signOut({ scope: "others" });
+            setSigningOutOthers(false);
+            if (error) toast.error(error.message);
+            else toast.success("Signed out on all other devices");
+          }}
+        >
+          {signingOutOthers ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          Sign out of other devices
+        </Button>
       </Card>
 
       <Card className="p-5 mt-4 space-y-3 border-destructive/40">
