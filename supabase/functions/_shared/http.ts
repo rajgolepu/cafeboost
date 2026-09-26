@@ -10,20 +10,26 @@
 // ALLOWED_EXTRA_ORIGINS env var (comma-separated).
 // ═══════════════════════════════════════════════════════════════════════
 
-const DEFAULT_ORIGINS = [
+const PROD_ORIGINS = [
   "https://cafeboost.vercel.app",
   "https://cafeboost.golepu.in",
   "https://cafeboost-staged.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:8080",
 ];
+
+// Localhost dev origins only when actually serving a local runtime — they
+// must not ship in the production allowlist (2026-09-26 audit).
+function defaultOrigins(): string[] {
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const isLocal = /localhost|127\.0\.0\.1/.test(url);
+  return isLocal ? [...PROD_ORIGINS, "http://localhost:5173", "http://localhost:8080"] : [...PROD_ORIGINS];
+}
 
 export function allowedOrigins(): string[] {
   const extra = (Deno.env.get("ALLOWED_EXTRA_ORIGINS") ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  return [...DEFAULT_ORIGINS, ...extra];
+  return [...defaultOrigins(), ...extra];
 }
 
 export function corsHeaders(origin: string | null): Record<string, string> {
@@ -31,6 +37,9 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = origin && list.includes(origin) ? origin : list[0];
   return {
     "Access-Control-Allow-Origin": allowed,
+    // Origin echo varies per request — caches must not serve one origin's
+    // CORS response to another (2026-09-26 audit).
+    "Vary": "Origin",
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, baggage, sentry-trace",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
