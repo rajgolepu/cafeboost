@@ -279,7 +279,12 @@ export default function Dashboard() {
   return (
     <OwnerLayout title={`Welcome back${cafe?.name ? `, ${cafe.name}` : ""}`} subtitle="Here's what's happening across your cafe.">
       <PushEnablePrompt cafeId={cafe?.id} audience="owner" />
-      <SubscriptionBanner />
+      {/* Don't show the trial countdown until the cafe is actually live —
+          while onboarding is incomplete the customer-facing menu still
+          shows "This cafe isn't ready for orders yet", so a "13 days
+          left" banner contradicts reality and tricks owners into thinking
+          they're live. */}
+      {cafe && cafe.onboarding_completed && <SubscriptionBanner />}
       {cafe && !cafe.onboarding_completed && (
         <OnboardingChecklist cafe={cafe} onCompleted={() => { void refreshCafe(); void fetchAnalytics(); }} />
       )}

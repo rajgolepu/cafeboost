@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
         // role=customer + a readable placeholder name (they can change
         // it in Profile settings; Auth.tsx's email-signup flow asks for
         // it, an SMS flow can't).
-        data: { role: "customer", full_name: phone, phone },
+        data: { role: "customer", phone },
       },
     });
     if (linkError || !link?.properties?.hashed_token) {

@@ -132,8 +132,9 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
     },
   ];
 
-  const requiredDone = steps.filter((s) => s.required).every((s) => s.done);
-  const totalDone = steps.filter((s) => s.done).length;
+  const requiredCount = steps.filter((s) => s.required).length;
+  const requiredDoneCount = steps.filter((s) => s.required && s.done).length;
+  const requiredDone = requiredDoneCount === requiredCount;
 
   return (
     <Card className="p-6 mb-6 border-accent/30 bg-gradient-to-br from-accent-soft/40 to-card">
@@ -148,7 +149,7 @@ export function OnboardingChecklist({ cafe, onCompleted }: Props) {
           </p>
         </div>
         <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-1 rounded-full shrink-0">
-          {totalDone}/{steps.length} done
+          {requiredDoneCount}/{requiredCount} required done
         </span>
       </div>
 

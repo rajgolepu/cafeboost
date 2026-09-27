@@ -17,10 +17,15 @@ import { INDIA_STATE_NAMES, INDIA_STATES, resolveIndiaCity } from "@/lib/indiaCi
 export function StateCitySelect({
   city,
   onCityChange,
+  onStateChange,
   cityId = "cafe_city",
 }: {
   city: string;
   onCityChange: (city: string) => void;
+  /** Optional callback so the parent can persist the chosen state (e.g. to
+   *  cafes.state for the GST place-of-supply). v2.27 makes this required by
+   *  the owner signup flow — state used to be silently dropped. */
+  onStateChange?: (state: string) => void;
   cityId?: string;
 }) {
   const resolved = useMemo(() => resolveIndiaCity(city), [city]);
@@ -43,10 +48,12 @@ export function StateCitySelect({
           id={`${cityId}_state`}
           value={state}
           onChange={(e) => {
-            setState(e.target.value);
+            const next = e.target.value;
+            setState(next);
             // Changing state resets the city — the old city belongs to the
             // old state.
             onCityChange("");
+            onStateChange?.(next);
           }}
           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Trash2, Gift, Check, Users, Star, TrendingUp, Calendar, Filter } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
+import { ticketName } from "@/lib/profileDisplay";
 import { toast } from "sonner";
 import { rewardSchema } from "@/lib/validation";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +83,7 @@ export default function OwnerLoyalty() {
       const ids = Array.from(new Set(list.map(m => m.customer_user_id)));
       const { data: profiles } = await supabase.from("profiles")
         .select("user_id, full_name, email").in("user_id", ids);
-      const profileMap = new Map((profiles ?? []).map(p => [p.user_id, { name: p.full_name, email: p.email }]));
+      const profileMap = new Map((profiles ?? []).map(p => [p.user_id, { name: ticketName(p.full_name, p.phone), email: p.email }]));
       list.forEach(m => {
         const profile = profileMap.get(m.customer_user_id);
         m.customer_name = profile?.name || "Guest";

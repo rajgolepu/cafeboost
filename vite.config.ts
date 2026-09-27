@@ -43,10 +43,15 @@ export default defineConfig(() => ({
         name: 'CafeBoost',
         short_name: 'CafeBoost',
         description: 'QR ordering, loyalty, bookings, payments, and live cafe operations in one platform.',
-        theme_color: '#0f172a',
-        background_color: '#ffffff',
+        // Must match the meta theme-color pair in index.html — a slate value
+        // here drove the Android install splash and status bar to a colour
+        // the design system doesn't use.
+        theme_color: '#131110',
+        background_color: '#fbf9f7',
         display: 'standalone',
-        orientation: 'portrait',
+        // The KDS is a landscape kitchen tablet. Pinning to portrait forced
+        // it to rotate; let the install follow the device orientation.
+        orientation: 'any',
         scope: '/',
         start_url: '/',
         icons: [
@@ -187,7 +192,13 @@ export default defineConfig(() => ({
         ]
       },
       devOptions: {
-        enabled: false
+        // Enable in dev so the install prompt and PWA manifest can be
+        // exercised without a production build (was disabled — every page
+        // load logged a manifest parse error because dev served the SPA
+        // fallback at /manifest.webmanifest).
+        enabled: true,
+        suppressWarnings: true,
+        type: 'module',
       }
     }),
     spaFallbackPlugin(),

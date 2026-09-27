@@ -70,11 +70,13 @@ export function NoCafeSelected({ message = "Pick a cafe to start ordering, booki
           </div>
         ) : (
           filtered.map((c) => (
-            <button
+            <div
               key={c.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => setActiveCafe(c)}
-              className="w-full flex items-center justify-between gap-3 p-3 bg-card border border-border/60 rounded-xl hover:border-accent/40 hover:shadow-soft transition-all text-left"
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveCafe(c); } }}
+              className="w-full flex items-center justify-between gap-3 p-3 bg-card border border-border/60 rounded-xl hover:border-accent/40 hover:shadow-soft transition-all text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-lg bg-accent-soft grid place-items-center text-sm shrink-0">☕</div>
@@ -89,7 +91,7 @@ export function NoCafeSelected({ message = "Pick a cafe to start ordering, booki
               <Button size="sm" variant="hero" className="h-9 text-xs font-bold rounded-lg px-3 shrink-0">
                 Open
               </Button>
-            </button>
+            </div>
           ))
         )}
       </div>

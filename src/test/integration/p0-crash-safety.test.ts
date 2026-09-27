@@ -298,6 +298,127 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       }
     });
   });
+
+  // ── E. Pre-auth SECURITY DEFINER RPCs ────────────────────────────────
+  // The 2026-09-27 audit found three pre-auth leaks that the ACL-shape
+  // tests above CANNOT catch (they only check the grant shape, not what
+  // the function returns to the caller):
+  //
+  //   1. admin_list_tombstones()      — deleted-account email/phone, anon-callable
+  //   2. admin_list_privacy_requests() — every user's DSAR, anon-callable
+  //   3. _get_push_auth()             — vault secret, anon-callable
+  //
+  // All three are SECURITY DEFINER (so they step straight over the RLS
+  // that correctly protects the underlying tables) and used to have NO
+  // in-body auth check. They were closed in migration
+  // 20260927000001_p0_security_authz_guards.sql. This section is the
+  // regression that keeps them closed.
+  describe('E. anon-reachable SECURITY DEFINER functions reject pre-auth callers', () => {
+    it('admin_list_tombstones refuses anon with the in-band error JSON, never the row', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client.query('select public.admin_list_tombstones() as r');
+        expect(res.rows[0].r, 'must be in-band error, never an array of tombstones')
+          .toEqual({ error: 'Admin access required' });
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('admin_list_privacy_requests refuses anon with the in-band error JSON', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client.query('select public.admin_list_privacy_requests() as r');
+        expect(res.rows[0].r, 'must be in-band error, never an array of DSARs')
+          .toEqual({ error: 'Admin access required' });
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('_get_push_auth returns NULL for anon, NOT a vault secret', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        const res = await client.query('select public._get_push_auth() as k');
+        expect(res.rows[0].k, 'must be NULL, not a vault secret').toBeNull();
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('_get_push_auth returns NULL for authenticated (the regression that mattered)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role authenticated');
+        const claim = JSON.stringify({ role: 'authenticated', sub: '00000000-0000-4000-8000-0000000000c0' });
+        await client.query("select set_config('request.jwt.claims', $1, false)", [claim]);
+        const res = await client.query('select public._get_push_auth() as k');
+        expect(res.rows[0].k, 'must be NULL for browser-role authenticated').toBeNull();
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('_get_push_auth is reachable for service_role (push trigger path intact)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      // The push trigger fires as the trigger function's definer (postgres)
+      // with no jwt claim set — the production shape for new-style
+      // sb_secret keys and for cron-driven calls. The guard must let
+      // both through to the vault lookup. We assert non-throw; the
+      // vault itself is unwritable from psql in this dev stack
+      // (sodium nonce permission), so the return is NULL here but the
+      // call is the important regression.
+      const c1 = await pool.connect();
+      try {
+        await c1.query('set role service_role');
+        await c1.query("select set_config('request.jwt.claims', '', false)");
+        const threw: string | null = await c1
+          .query('select public._get_push_auth() is null as is_null')
+          .then(() => null)
+          .catch((e: Error) => e.message);
+        expect(threw, `service_role call must not throw — was: ${threw}`).toBeNull();
+      } finally {
+        await c1.query("select set_config('request.jwt.claims', '', false)");
+        await c1.query('reset role');
+        c1.release();
+      }
+    });
+
+    it('admin_list_tombstones still works for the real super_admin (no false-positive guard)', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const admin = '00000000-0000-4000-8000-0000000000ad'; // super_admin from seed.sql
+      const client = await pool.connect();
+      try {
+        await client.query('set role authenticated');
+        const claim = JSON.stringify({ role: 'authenticated', sub: admin });
+        await client.query("select set_config('request.jwt.claims', $1, false)", [claim]);
+        const res = await client.query('select public.admin_list_tombstones() as r');
+        expect(Array.isArray(res.rows[0].r), 'super_admin must still get an array').toBe(true);
+      } finally {
+        await client.query("select set_config('request.jwt.claims', '', false)");
+        await client.query('reset role');
+        client.release();
+      }
+    });
+  });
 });
 
 /** Identity signature strings for has_function_privilege. */

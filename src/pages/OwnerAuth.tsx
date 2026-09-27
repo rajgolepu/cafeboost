@@ -25,6 +25,7 @@ export default function OwnerAuth() {
   const [cafeName, setCafeName] = useState("");
   const [cafeSlug, setCafeSlug] = useState("");
   const [cafeCity, setCafeCity] = useState("");
+  const [cafeState, setCafeState] = useState("");
   const [cafeDescription, setCafeDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,6 +238,7 @@ export default function OwnerAuth() {
           name: cafeName.trim(),
           slug: slugify(cafeSlug.trim()),
           city: cafeCity.trim() || null,
+          state: cafeState.trim() || null,
           description: cafeDescription.trim() || null,
           owner_user_id: userId,
           onboarding_completed: false,
@@ -417,7 +419,7 @@ export default function OwnerAuth() {
                         <p className="text-xs text-muted-foreground">Your cafe will be at /cafe/{cafeSlug || "your-cafe"}</p>
                       </div>
                       <div className="space-y-2">
-                        <StateCitySelect city={cafeCity} onCityChange={setCafeCity} />
+                        <StateCitySelect city={cafeCity} onCityChange={setCafeCity} onStateChange={setCafeState} />
                         <p className="text-xs text-muted-foreground">Where your cafe operates — customers find you by city.</p>
                       </div>
                       <div className="space-y-2">

@@ -308,7 +308,7 @@ describe('Phone-OTP edge functions', () => {
       expect(generateLink).toHaveBeenCalledWith({
         type: 'magiclink',
         email: '919876543210@otp.cafeboost.app',
-        options: { data: { role: 'customer', full_name: '+919876543210', phone: '+919876543210' } },
+        options: { data: { role: 'customer', phone: '+919876543210' } },
       });
     });
 

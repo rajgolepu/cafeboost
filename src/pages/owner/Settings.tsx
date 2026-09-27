@@ -14,6 +14,7 @@ import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { currencySymbol } from "@/lib/currency";
+import { INDIA_STATE_NAMES } from "@/lib/indiaCities";
 import type { Tables } from "@/integrations/supabase/types";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
@@ -30,8 +31,8 @@ const makePairingCode = () => {
 
 export default function OwnerSettings() {
   const { cafe, loading, refresh } = useOwnerCafe();
-  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; booking_duration_minutes: number; points_per_rupee: number; }>({
-    name: "", email: "", phone: "", address: "", city: "", description: "",
+  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; state: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; booking_duration_minutes: number; points_per_rupee: number; }>({
+    name: "", email: "", phone: "", address: "", city: "", state: "", description: "",
     accept_online_orders: true, accept_reservations: true, loyalty_enabled: true,
     table_ordering_enabled: false, sound_alerts_enabled: true,
     staff_runner_enabled: true, kds_enabled: true,
@@ -57,7 +58,7 @@ export default function OwnerSettings() {
     if (!cafe) return;
     setForm({
       name: cafe.name, email: cafe.email ?? "", phone: cafe.phone ?? "",
-      address: cafe.address ?? "", city: cafe.city ?? "", description: cafe.description ?? "",
+      address: cafe.address ?? "", city: cafe.city ?? "", state: cafe.state ?? "", description: cafe.description ?? "",
       // These columns are nullable in the DB; default to true so a fresh cafe
       // is open for business until the owner explicitly opts out.
       accept_online_orders: cafe.accept_online_orders ?? true,
@@ -159,7 +160,7 @@ export default function OwnerSettings() {
       if (cancel) return;
       setPayLoading(false);
       if (error) { toast.error(error.message); return; }
-      setPayAcct((data ?? { configured: false }) as PaymentAccount);
+      setPayAcct((data ?? { configured: false }) as unknown as PaymentAccount);
     });
     return () => { cancel = true; };
   }, [paySaving, payClearing]);
@@ -256,7 +257,7 @@ export default function OwnerSettings() {
     const presets = form.eta_presets.split(",").map(s => parseInt(s.trim(), 10)).filter(n => Number.isFinite(n) && n >= 0 && n <= 240);
     const { error } = await supabase.from("cafes").update({
       name: form.name, email: form.email || null, phone: form.phone || null,
-      address: form.address || null, city: form.city || null, description: form.description || null,
+      address: form.address || null, city: form.city || null, state: form.state || null, description: form.description || null,
       accept_online_orders: form.accept_online_orders, accept_reservations: form.accept_reservations, loyalty_enabled: form.loyalty_enabled,
       table_ordering_enabled: form.table_ordering_enabled, sound_alerts_enabled: form.sound_alerts_enabled,
       staff_runner_enabled: form.staff_runner_enabled, kds_enabled: form.kds_enabled,
@@ -308,6 +309,20 @@ export default function OwnerSettings() {
           <div className="space-y-2"><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
           <div className="space-y-2"><Label>Phone</Label><Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
           <div className="space-y-2"><Label>City</Label><Input value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} /></div>
+          <div className="space-y-2">
+            <Label htmlFor="cafe_state">State</Label>
+            <select
+              id="cafe_state"
+              value={form.state}
+              onChange={e => setForm(f => ({ ...f, state: e.target.value }))}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="">(unspecified)</option>
+              {INDIA_STATE_NAMES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
           {/* GST Rate */}
           <div className="space-y-1.5">
             <Label htmlFor="tax_rate">GST Rate (%)</Label>
