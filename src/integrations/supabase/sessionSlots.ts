@@ -38,7 +38,12 @@
  * gotrue user id (which the session keys already contain).
  */
 
-import { currentWorkspace, workspaceForPath, type Workspace } from "@/lib/workspace";
+import {
+  currentWorkspace,
+  workspaceForPath,
+  unpinWorkspace,
+  type Workspace,
+} from "@/lib/workspace";
 
 export const BASE_STORAGE_KEY = (() => {
   const SUPABASE_URL =
@@ -56,6 +61,20 @@ export const BASE_STORAGE_KEY = (() => {
 const REGISTRY_KEY = "cafeboost:session-slots";
 const TAB_BINDING_KEY = "cafeboost:tab-session-slot";
 const SLOT_KEY_PREFIX = "cafeboost:slot:";
+
+/**
+ * A deliberate, user-initiated cross-side identity switch queued for the
+ * next page load (see `queueSlotAdoption`).
+ *
+ * WHY A PENDING MARKER + RELOAD instead of rebinding in place: the Supabase
+ * client keeps the active session in MEMORY as well as in the storage
+ * adapter. Rebinding the tab to another slot under a live client would leave
+ * that client still authenticated as the previous identity, so the very next
+ * `user_roles` read would be answered for the WRONG user. A reload rebuilds
+ * the client from scratch against the newly bound slot, which is the only
+ * way to make the switch atomic.
+ */
+const PENDING_ADOPT_KEY = "cafeboost:pending-adopt-slot";
 
 export type SessionSlot = { id: string; userId: string | null; lastActiveAt: number; workspace?: Workspace };
 
@@ -154,6 +173,18 @@ function ensureBootstrap(): void {
   if (bootstrapped) return;
   bootstrapped = true;
   bootstrapRegistry();
+
+  // A queued deliberate adoption WINS over every side rule below: the user
+  // explicitly asked to continue as that identity (the "Open dashboard"
+  // control on a neutral landing page, or a cross-side dashboard link), and
+  // that intent must not be second-guessed by route-side heuristics.
+  const pending = session()?.getItem(PENDING_ADOPT_KEY) ?? null;
+  if (pending && liveSlots().some((s) => s.id === pending)) {
+    session()?.removeItem(PENDING_ADOPT_KEY);
+    bindTab(pending);
+    return;
+  }
+
   const bound = session()?.getItem(TAB_BINDING_KEY) ?? null;
   const live = liveSlots();
 
@@ -194,6 +225,67 @@ function ensureBootstrap(): void {
 export function currentSlotId(): string {
   ensureBootstrap();
   return session()?.getItem(TAB_BINDING_KEY) ?? "primary";
+}
+
+/**
+ * The most recent live login on a side of the product, WITHOUT this tab
+ * adopting it. This is a factual statement about the browser profile
+ * ("there is an owner session available here"), never an authorization
+ * signal — nothing about the current visitor changes because of it. It is
+ * only safe to render as an explicit control whose click performs a
+ * deliberate adoption, never as a privilege grant.
+ */
+export function peekRecentSlotId(side: Workspace): string | null {
+  const candidates = liveSlots().filter((s) => slotFitsSide(s, side));
+  const mostRecent = [...candidates].sort((a, b) => b.lastActiveAt - a.lastActiveAt)[0];
+  return mostRecent?.id ?? null;
+}
+
+/**
+ * Queue a deliberate adoption of `slotId`, to be consumed by
+ * `ensureBootstrap` on the next page load. Returns false when that slot no
+ * longer holds a live session, so the caller can fall back to an ordinary
+ * sign-in instead of adopting nothing.
+ *
+ * This does NOT reload by itself — see `adoptSlotAndNavigate` for the
+ * adopt-and-navigate convenience wrapper that does.
+ *
+ * This is the ONLY supported way for a tab to change which identity it is
+ * authenticated as, and it always originates from an explicit user action.
+ * It is not a privilege escalation path: it can only ever adopt a session
+ * that already exists in THIS browser profile (which the user could reach
+ * anyway through the normal sign-in pages), it is stored per-tab, it is
+ * consumed exactly once, and after the reload `useAuth` resolves roles from
+ * `user_roles` for the adopted identity under RLS while every route guard
+ * and database policy re-checks from scratch.
+ */
+export function queueSlotAdoption(slotId: string): boolean {
+  const s = session();
+  if (!s) return false;
+  if (!liveSlots().some((x) => x.id === slotId)) return false;
+  try {
+    s.setItem(PENDING_ADOPT_KEY, slotId);
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The one-call version of "adopt this identity and go there": queue the
+ * adoption, unpin the tab's workspace, point the router at `to`, then hard
+ * reload so the next page load constructs the Supabase client against the
+ * adopted slot.
+ *
+ * Lives here rather than in workspace.ts because sessionSlots already
+ * depends on workspace; importing back the other way would be a cycle.
+ */
+export function adoptSlotAndNavigate(slotId: string, to: string): boolean {
+  if (!queueSlotAdoption(slotId)) return false;
+  unpinWorkspace();
+  window.location.hash = `#${to}`;
+  window.location.reload();
+  return true;
 }
 
 /** The gotrue user id bound to THIS tab's slot (registry lookup, live). */

@@ -158,10 +158,22 @@ export const workspaceStorage = {
 };
 
 /**
- * Explicit cross-side navigation (e.g. "Open your dashboard" links in
- * the customer app for owners): unpin this tab so the next route pins
- * the right workspace, then navigate. Hash-router raw hash assignment
- * fires a full hashchange → the app remounts on the new side.
+ * Explicit cross-side navigation (e.g. "Open your dashboard" links in the
+ * customer app for owners): unpin this tab so the next route pins the right
+ * workspace, then navigate.
+ *
+ * ROUTE ONLY — this deliberately does NOT rebind the tab's SESSION SLOT.
+ * Changing which identity a tab is authenticated as is a security decision,
+ * not a routing one: it must be an explicit, user-initiated act, and it has
+ * to be applied BEFORE the Supabase client is constructed.
+ *
+ * That is why a hash change alone cannot cross into another identity: the
+ * already-constructed client keeps serving the previous session from memory,
+ * which is exactly how the Dashboard button used to bounce everyone to
+ * /discover. Callers that genuinely need to switch identity (the owner's
+ * "Continue as owner" control) use `adoptSlotAndNavigate` in sessionSlots.ts,
+ * which queues the adoption and hard-reloads so the next page load binds the
+ * tab before `useAuth` ever runs.
  */
 export function crossWorkspaceNavigate(to: string): void {
   unpinWorkspace();

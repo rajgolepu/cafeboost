@@ -8,8 +8,7 @@ import { HeroParallax } from "@/components/HeroParallax";
 import { LiveMarquee } from "@/components/LiveMarquee";
 import { ScrollToSection } from "@/components/ScrollToSection";
 import { useLiveStats, useLiveCafes } from "@/hooks/useLiveData";
-import { useAuth } from "@/hooks/useAuth";
-import { crossWorkspaceNavigate } from "@/lib/workspace";
+import { useOwnerDashboardEntry } from "@/hooks/useOwnerDashboardEntry";
 import {
   FadeInOnView,
   MagneticButton,
@@ -222,8 +221,10 @@ export default function Landing() {
   // and is NOT an authorization check. Now gated on the role of the identity
   // this tab is actually authenticated as (user_roles under RLS), and it
   // re-evaluates as the session/roles resolve instead of running once on mount.
-  const { hasRole, loading: authLoading } = useAuth();
-  const hasOperatorSession = !authLoading && (hasRole("owner") || hasRole("super_admin"));
+  // See useOwnerDashboardEntry: `isOwnerHere` is the authorization answer for
+  // THIS tab's identity; `hasAdoptableOperatorSlot` is only a statement about
+  // the browser and renders an explicit opt-in control, never a silent grant.
+  const { isOwnerHere, hasAdoptableOperatorSlot, openDashboard } = useOwnerDashboardEntry();
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
   const liveStats = useLiveStats();
   const { cafes } = useLiveCafes(1);
@@ -303,8 +304,10 @@ export default function Landing() {
             <ScrollToSection targetId="testimonials" className="hover:text-foreground transition-colors">Customers</ScrollToSection>
           </nav>
           <div className="flex items-center gap-2">
-            {hasOperatorSession ? (
-              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex" onClick={() => crossWorkspaceNavigate("/dashboard")}>Open dashboard</Button>
+            {isOwnerHere ? (
+              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex" onClick={openDashboard}>Open dashboard</Button>
+            ) : hasAdoptableOperatorSlot ? (
+              <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex" onClick={openDashboard}>Continue as owner</Button>
             ) : (
               <Link to="/for-cafes/auth">
                 <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button>

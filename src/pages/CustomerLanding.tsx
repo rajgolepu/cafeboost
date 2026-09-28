@@ -16,8 +16,7 @@ import { LiveMarquee } from "@/components/LiveMarquee";
 import { MeshGradient } from "@/components/MeshGradient";
 import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
 import { setActiveCafe } from "@/lib/cafeContext";
-import { useAuth } from "@/hooks/useAuth";
-import { crossWorkspaceNavigate } from "@/lib/workspace";
+import { useOwnerDashboardEntry } from "@/hooks/useOwnerDashboardEntry";
 import {
   FadeInOnView,
   MagneticButton,
@@ -101,13 +100,22 @@ export default function CustomerLanding() {
   // "Open dashboard" button on "/"). It also never re-evaluated, because it
   // ran once in a mount-only effect and did not track the auth session.
   //
-  // The correct signal is the role of the identity THIS tab is actually
-  // authenticated as, resolved by useAuth from `user_roles` under the
-  // Own-roles RLS policy — the same trusted source every route guard uses.
-  // `loading` is included so the button cannot flash "Sign in" for an owner
-  // whose roles are still resolving (or the reverse).
-  const { hasRole, loading: authLoading } = useAuth();
-  const hasOperatorSession = !authLoading && (hasRole("owner") || hasRole("super_admin"));
+  // Owner-only header control. The role check and the "this browser still
+  // holds an owner login" check are SEPARATE signals with different jobs:
+  //
+  //  - `isOwnerHere` is an authorization answer for the identity THIS tab is
+  //    authenticated as (user_roles under RLS, the same source RequireRole
+  //    uses). Only this may render an owner-only affordance by itself.
+  //  - `hasAdoptableOperatorSlot` is a statement about the BROWSER, not the
+  //    visitor. It only ever renders an explicit, opt-in "Continue as
+  //    owner" control; clicking it performs a deliberate identity switch
+  //    that the app then re-validates. It is deliberately NOT shown to
+  //    someone already signed in as a different user.
+  //
+  // Both are gated on `rolesLoaded`, so nothing renders while the role
+  // lookup is in flight (which previously let the previous user's roles
+  // show through).
+  const { isOwnerHere, hasAdoptableOperatorSlot, openDashboard } = useOwnerDashboardEntry();
   const liveStats = useLiveStats();
 
   useEffect(() => {
@@ -127,9 +135,17 @@ export default function CustomerLanding() {
             <Link to="/for-cafes" className="hover:text-foreground transition-colors text-accent">For cafes</Link>
           </nav>
           <div className="flex items-center gap-2">
-            {hasOperatorSession ? (
-              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={() => crossWorkspaceNavigate("/dashboard")}>
+            {isOwnerHere ? (
+              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={openDashboard}>
                 Open dashboard
+              </Button>
+            ) : hasAdoptableOperatorSlot ? (
+              // The browser holds an owner login but THIS tab is anonymous.
+              // Offer an explicit, opt-in continuation — nothing is adopted
+              // until this is clicked, so a customer sharing the machine is
+              // never silently authenticated as the owner.
+              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={openDashboard}>
+                Continue as owner
               </Button>
             ) : (
               <Link to="/auth">

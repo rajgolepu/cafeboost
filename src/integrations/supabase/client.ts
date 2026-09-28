@@ -43,27 +43,34 @@ function createSupabaseClient() {
       storageKey: BASE_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
-      // 2026-09-28: set EXPLICITLY rather than relying on the library default.
+      // 2026-09-28, corrected 2026-09-29: set EXPLICITLY rather than relying
+      // on the library default, which is 5000ms in both 2.105.0 and current.
       //
       // gotrue-js serialises session refresh across tabs with the LockManager.
       // A timeout of 0 switches it to the `ifAvailable: true` path, which
-      // THROWS the instant another tab holds the lock
-      // ("Acquiring an exclusive Navigator LockManager lock ... immediately
-      // failed") — and that throw is raised inside a fire-and-forget auth
-      // path with no `.catch`, so it surfaces as an unhandled rejection.
+      // THROWS the instant another tab holds the lock instead of waiting. A
+      // non-zero timeout waits and, on expiry, steals an orphaned lock --
+      // strictly better, since a tab that crashed while holding the lock can
+      // no longer wedge auth for the whole browser.
       //
-      // With a non-zero timeout it instead waits for the lock and, on expiry,
-      // STEALS it. That is strictly better for launch: a tab that crashed
-      // while holding the lock can no longer wedge auth for the whole browser,
-      // and normal multi-tab contention resolves quietly instead of throwing.
+      // SCOPE -- read before assuming this fixes the console error: this
+      // option does NOT reach the auto-refresh path. Of the 14
+      // `_acquireLock` call sites in @supabase/auth-js, 13 pass
+      // `this.lockAcquireTimeout`; `_autoRefreshTokenTick` passes a HARDCODED
+      // 0. So the reported "immediately failed" unhandled rejection comes
+      // from auto-refresh and is governed by that hardcoded 0, not by this
+      // setting (upstream still ships it, with a TODO(v3), in 2.117.2). This
+      // value still matters for the other 13 sites; the auto-refresh case is
+      // filtered narrowly in src/lib/auth-lock-noise.ts, and auto-refresh is
+      // deliberately NOT disabled.
       //
       // NOTE: @supabase/auth-js documents this option (lib/types.d.ts
       // "lockAcquireTimeout?: number") but supabase-js's `auth` type does not
       // re-export it, so an object literal here is an excess-property error
-      // and — worse — fails the `createClient<Database>` overload, which
+      // and -- worse -- fails the `createClient<Database>` overload, which
       // strips the Database generic and cascades into hundreds of unrelated
       // errors across the app. The cast keeps the generic intact and confines
-      // the untyped surface to this one option.
+      // the untyped surface to that one option.
       lockAcquireTimeout: 10_000,
     } as SupabaseClientOptions<Database>['auth'],
     realtime: {

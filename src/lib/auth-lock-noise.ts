@@ -1,27 +1,43 @@
 /**
- * Suppress one specific, benign, known vendor error.
+ * Suppress one specific, known VENDOR defect.
  *
  * 2026-09-28 — production console showed:
  *   "Uncaught (in promise) Error: Acquiring an exclusive Navigator
  *    LockManager lock "lock:sb-<ref>-auth-token" immediately failed"
  *
- * What it actually is: `@supabase/auth-js` guards auth-token storage with the
- * browser LockManager so several tabs cannot refresh a session simultaneously.
- * When another tab already holds that lock, a fire-and-forget auth path in
- * gotrue-js rejects, and because the library does not attach a `.catch`, the
- * rejection reaches `window.onunhandledrejection` unhandled. The session is
- * NOT broken — the tab that held the lock performed the refresh, and this tab
- * re-reads the result. It is purely console noise that also mis-reports
- * itself to Sentry as a production error.
+ * ── Root cause, verified against the installed library (2026-09-29) ──
+ * `@supabase/auth-js` guards auth-token storage with the browser LockManager
+ * so two tabs cannot refresh the same session at once. In `lib/locks.js` the
+ * message above is thrown from exactly one place: the `acquireTimeout === 0`
+ * branch, which requests the lock with `ifAvailable: true` and throws the
+ * instant another tab already holds it.
  *
- * Why not fix it upstream: the rejection is raised inside the library, not in
- * application code, and it only surfaces under real multi-tab contention, so
- * it cannot be caught at the call site.
+ * The important detail: `GoTrueClient._autoRefreshTokenTick` calls
+ * `_acquireLock(0, …)` with a HARDCODED 0. Every other lock call site (13 of
+ * them: getSession, refreshSession, signOut, setSession, _getUser, …) passes
+ * `this.lockAcquireTimeout`. So the `lockAcquireTimeout` option configured in
+ * `integrations/supabase/client.ts` does NOT reach the auto-refresh path and
+ * cannot prevent this error. (An earlier commit's note claimed the library
+ * defaulted to 0; it does not — 2.105.0 and current 2.117.2 both default to
+ * 5000. The default was never the problem.)
  *
- * Why this is NOT a blanket catch: the filter matches ONE exact message shape
- * from this one subsystem. Every other unhandled rejection still propagates
- * untouched to Sentry and the console. The event is also logged (debug only)
- * so continued occurrences stay visible instead of vanishing silently.
+ * It is also not fixed by upgrading: as of @supabase/auth-js 2.117.2 the
+ * hardcoded 0 is still there, carrying Supabase's own
+ * `TODO(v3): remove legacy lock path` comment. The throw is raised inside a
+ * `setInterval` callback that returns the promise, so there is no `.catch` at
+ * any call site in this codebase — the only ways to stop it are to disable
+ * auto-refresh (forbidden: it would let long-lived sessions expire) or to
+ * filter the event.
+ *
+ * The session is NOT broken: the tab holding the lock performed the refresh,
+ * and this tab re-reads the result from storage via the cross-tab broadcast.
+ * So this is console noise that also mis-reports itself to Sentry as a
+ * production fault.
+ *
+ * Why this is NOT a blanket catch: the filter matches ONE exact anchored
+ * message from this one subsystem. Every other unhandled rejection still
+ * propagates untouched to Sentry and the console, which the negative cases in
+ * auth-lock-noise.test.ts assert explicitly.
  */
 export function installAuthLockNoiseFilter(): void {
   // Only the exact library-generated message for the auth-token storage lock.

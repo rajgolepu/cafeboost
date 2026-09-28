@@ -190,6 +190,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setSession(s);
         setUser(s.user);
+        // Drop the PREVIOUS identity's roles immediately. Between this event
+        // and the role fetch resolving there is a window in which `roles`
+        // still holds the last user's roles; anything gated on `roles`
+        // without also gating on `rolesLoaded` renders the previous user's
+        // privileges for that window — which is how a customer who had just
+        // signed out of an owner session could still be offered the
+        // owner-only Dashboard. Clearing here makes the window fail CLOSED
+        // (no roles) instead of open.
+        setRoles([]);
+        setProfile(null);
         setRolesLoaded(false);
         fetchProfileAndRoles(s.user.id)
           .then((applied) => {
