@@ -511,3 +511,125 @@ regression introduced by `214c8a8`.
 - RLS/PostgREST remain the final data-access boundary in every scenario tested.
 - The prod CSP hash `sha256-95Lh1L4…` authorises a byte-string this app has
   never shipped; it is inert and can be removed for hygiene.
+
+---
+
+# Release decision (2026-09-29)
+
+**Commit to deploy: `214c8a8` on `fix/role-isolation-2026-09-29`.**
+(`6150b81` adds only test harness + this document; deploying the branch tip is
+equivalent for runtime behaviour. To ship the smallest possible change, deploy
+`214c8a8`.)
+
+Lineage verified: `214c8a8` is a direct descendant of `0cb0d11`, exactly one
+product commit, and `git log 214c8a8..backend-v2` is **empty** — deploying it
+cannot pull in unrelated `backend-v2` work. Product-code delta vs `0cb0d11` is
+8 files / +288 / −49, all in `src/hooks`, `src/integrations/supabase`,
+`src/lib`, `src/pages`. Nothing outside `src/`/`scripts/`/`docs/` is touched.
+
+Production correspondence verified by content, not just timestamp: the deployed
+`CustomerLanding` chunk contains `"Open dashboard"` and **no**
+`mostRecentLiveUserId` (i.e. it is `0cb0d11`'s version), and contains **no**
+`"Continue as owner"` / `pending-adopt-slot` / `peekRecentSlotId` (i.e. the fix
+is definitely not live). `etag` and `last-modified` unchanged across the whole
+review.
+
+## Independent findings on auth / session isolation
+
+- The diff is **additive**. `slotFitsSide` — the side-scoping security
+  primitive — is untouched. No RLS policy, no Supabase config, no dependency
+  was changed.
+- Adoption is reachable **only** from a click handler. The slot id comes from
+  `peekRecentSlotId()` (registry-derived) and `openDashboard` is only wired to
+  `onClick`. No URL, query, hash or route param reaches it. Verified at runtime
+  (F1).
+- The marker is per-`sessionStorage`, **consumed exactly once**, and refused
+  outright when the target slot no longer holds a live session (F2).
+- Every adoption is re-validated by `getUser()` on the next load; an invalid
+  token yields sign-out, not a role (G1). RLS/PostgREST remain the final
+  data-access boundary — proven by impersonation tests and by the fact that the
+  tampered-token run made **zero** successful authorised reads.
+- Identity switch owner1 → owner2 retains no roles, no cafe, no session
+  identity (E1–E4).
+
+## Test results (final, clean environment)
+
+| Gate | Result |
+|---|---|
+| typecheck | 75 = baseline, 0 new |
+| lint | 0 errors |
+| unit (vitest) | **270 / 270** |
+| e2e (Playwright) | **21 / 21** |
+| release-readiness harness | **21 / 21** |
+| session-lifetime matrix | 4 / 4 as expected (fail-closed) |
+| build | clean |
+
+### Two false alarms I ran down — recorded so they are not re-investigated
+
+1. **"D3 failed: expired session restored as owner."** Test bug, not a defect.
+   `page.goto()` to a URL differing only in the hash is a **same-document
+   navigation** — the page never re-boots, so the tampered session was never
+   re-read and the assertion observed the still-live post-sign-in page. Using
+   `page.reload()` shows the correct behaviour, and the *same* harness run
+   against a baseline build of `0cb0d11` gives identical results.
+2. **"11 e2e failures."** Self-inflicted test-environment rate limiting:
+   `otp_create_request` enforces 30 requests / rolling hour per device
+   fingerprint, and the suite mints a fresh `fp30-*` fingerprint per browser
+   context. After several full runs, **11 identifiers were all sitting at
+   exactly the 30 cap** and every customer-OTP flow was refused with
+   `Too many code requests from this device`. Clearing the local
+   `otp_send_log` rate-limit evidence table (local Docker stack only) and
+   re-running gives 21/21. **Pre-existing suite behaviour, unrelated to this
+   change** — worth fixing separately so CI is not self-saturating.
+
+### Local environment changes made during review (disclosed)
+
+- Created a second owner (`owner2@cafeboost.test`) + cafe to test owner→owner
+  switching. **Deleted afterwards**; the DB is back to a single cafe
+  (Brew & Bite) and the seeded owner.
+- Deleted all rows from local `public.otp_send_log` to clear the OTP rate-limit
+  counters. This is an ephemeral rate-limit evidence table with a 1-day purge
+  policy. **Local Docker only — production untouched.**
+
+## Remaining risks
+
+1. **Shared-device takeover by one click (accepted trade-off).** "Continue as
+   owner" lets anyone with access to a browser profile holding an operator
+   session take it without a password. Bounded: same profile required, and
+   anyone who can open DevTools there can already read the tokens from
+   localStorage. If you would rather not accept this, say so and I will gate
+   the control behind an explicit confirmation dialog.
+2. **CSP inline script — still unidentified.** Not from our code, Razorpay,
+   Sentry or Vercel. Needs the DevTools *Initiator* column. No broad exception
+   was added and none is recommended without that evidence.
+3. **Service-worker asset error — not reproduced** in three simulations.
+4. **Not verified at all:** live Razorpay checkout, webhook delivery, KDS on
+   real hardware, Safari/iOS, production signed-in flows, Sentry event
+   delivery. I am **not** claiming these work.
+5. Pre-existing: `product-audit.test.ts` uses `limit 1` with no `ORDER BY` and
+   no filter for a cafe that has menu items; the e2e OTP self-saturation above;
+   75 typecheck errors (ratchet baseline); 23 lint warnings.
+
+## Deployment / rollback commands — NOT EXECUTED
+
+```bash
+# pre-flight
+cd /home/ubuntu/cafeboost
+git checkout fix/role-isolation-2026-09-29
+git log --oneline -1                 # expect 6150b81 (or 214c8a8 for minimal)
+git log --oneline 214c8a8..backend-v2   # expect EMPTY
+npm run typecheck && npm run lint && npm run test && npm run build
+
+# deploy
+git push origin fix/role-isolation-2026-09-29
+npx vercel --prod
+
+# rollback (one line; no DB rollback needed — this change is frontend-only)
+git checkout backend-v2 && npx vercel --prod
+# or
+npx vercel rollback
+```
+
+**No database migration is required or permitted for this release.** If anyone
+proposes running a migration as part of this deploy, stop — there is no schema
+delta.
