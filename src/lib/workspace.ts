@@ -64,13 +64,17 @@ export function unpinWorkspace(): void {
   try { sessionStorage.removeItem(WORKSPACE_KEY); } catch { /* ignore */ }
 }
 
-/** The workspace this tab is running. Defaults to "customer". */
-export function currentWorkspace(): Workspace {
+/** This tab's pinned workspace, or null if it has never been pinned. */
+export function peekWorkspace(): Workspace | null {
   try {
     const ws = sessionStorage.getItem(WORKSPACE_KEY);
-    if (ws === "operator" || ws === "customer") return ws;
-  } catch { /* ignore */ }
-  return "customer";
+    return ws === "operator" || ws === "customer" ? ws : null;
+  } catch { return null; }
+}
+
+/** The workspace this tab is running. Defaults to "customer". */
+export function currentWorkspace(): Workspace {
+  return peekWorkspace() ?? "customer";
 }
 
 /**
@@ -169,17 +173,11 @@ export const workspaceStorage = {
  * identity use `adoptSlotAndNavigate` in sessionSlots.ts, which queues the
  * adoption and hard-reloads.
  *
- * WHY THIS FORCES A RELOAD (2026-09-29, production incident): a bare hash
- * change keeps the tab's existing slot binding, while a manual reload
- * re-derives it from the route's workspace. Crossing a workspace boundary
- * therefore produced DIFFERENT identities depending on how you got there —
- * "open the customer app from the dashboard" showed the owner as a customer,
- * and refreshing the same URL then showed a different (signed-out) state.
- * Reloading makes client-side navigation and a manual refresh resolve the
- * identity identically, by construction.
+ * Crossing a side boundary is handled centrally by WorkspaceRouter, which
+ * detects the route's workspace changing and re-derives the slot binding.
+ * Doing it here as well would only double-reload.
  */
 export function crossWorkspaceNavigate(to: string): void {
   unpinWorkspace();
   window.location.hash = `#${to}`;
-  window.location.reload();
 }

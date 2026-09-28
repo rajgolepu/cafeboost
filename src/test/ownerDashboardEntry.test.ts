@@ -114,36 +114,47 @@ describe("useOwnerDashboardEntry — who may be offered an owner handoff", () =>
   });
 });
 
-describe("crossWorkspaceNavigate — client-nav and reload must agree", () => {
+describe("crossWorkspaceNavigate — route change only", () => {
   beforeEach(() => vi.resetModules());
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { /* restore location below */ });
 
-  it("REGRESSION: forces a full reload so the slot binding is re-derived", async () => {
-    // jsdom's real `Location.reload` is non-configurable and would attempt a
-    // navigation, so swap the whole `location` object (which IS configurable).
+  it("moves the route and clears the pin WITHOUT reloading", async () => {
+    // Side crossings are re-derived centrally by WorkspaceRouter, which
+    // detects the route's workspace changing. Reloading here as well would
+    // only double-reload.
     const reload = vi.fn();
     const realLocation = window.location;
     Object.defineProperty(window, "location", {
-      value: { hash: "", reload },
-      configurable: true,
-      writable: true,
+      value: { hash: "", reload }, configurable: true, writable: true,
     });
     try {
-      // @/lib/workspace is mocked file-wide for the hook tests above, so the
-      // real implementation has to be pulled in explicitly here.
       const { crossWorkspaceNavigate } = await vi.importActual<typeof import("@/lib/workspace")>(
         "@/lib/workspace",
       );
+      window.sessionStorage.setItem("cafeboost:workspace", "customer");
       crossWorkspaceNavigate("/dashboard");
       expect(window.location.hash).toBe("#/dashboard");
-      // Without this reload, client-side navigation kept the previous slot
-      // binding while a manual refresh re-derived it — the same URL then
-      // resolved a different identity depending on how it was reached.
-      expect(reload).toHaveBeenCalledTimes(1);
+      // The pin is cleared so the next render/reload re-derives the side.
+      expect(window.sessionStorage.getItem("cafeboost:workspace")).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, "location", {
         value: realLocation, configurable: true, writable: true,
       });
     }
+  });
+
+  it("peekWorkspace reports an unpinned tab as null (not 'customer')", async () => {
+    const { peekWorkspace, pinWorkspace, currentWorkspace } = await vi.importActual<
+      typeof import("@/lib/workspace")
+    >("@/lib/workspace");
+    window.sessionStorage.removeItem("cafeboost:workspace");
+    // currentWorkspace() has a UI-facing default; peekWorkspace() must not,
+    // or WorkspaceRouter cannot tell "never pinned" from "pinned elsewhere"
+    // and would reload in a loop.
+    expect(peekWorkspace()).toBeNull();
+    expect(currentWorkspace()).toBe("customer");
+    pinWorkspace("operator");
+    expect(peekWorkspace()).toBe("operator");
   });
 });
