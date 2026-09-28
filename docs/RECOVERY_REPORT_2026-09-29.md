@@ -844,3 +844,80 @@ Supabase stores auth tokens in **localStorage, not cookies**, so this cannot
 affect authentication, and it is not a CafeBoost cookie setting.
 **No change made** — and changing cookie/security settings without evidence
 would be harmful.
+
+---
+
+## Persona isolation sweep — `eed4b43` (local only, NOT deployed)
+
+Reported: the customer landing still offered "Continue as owner", an owner
+saw "Start free" / "Sign in" next to their own dashboard control, and the
+personas felt blended across customer / owner / KDS / runner.
+
+### Application defects fixed
+
+1. **`CustomerLanding.tsx` — owner handoff on the customer surface.** The
+   "Continue as owner" branch is removed. A visitor who is not signed in is a
+   customer there, full stop, even when the browser profile holds an owner
+   session. Only a tab that *is* the owner sees "Open dashboard".
+2. **`Landing.tsx` — marketing CTA beside an owner control.** "Start free"
+   was gated on `!isOwnerHere` only, so an anonymous tab on the operator side
+   still rendered it next to "Continue as owner". Now gated on
+   `!isOwnerHere && !hasAdoptableOperatorSlot`.
+
+The owner handoff **stays on `/for-cafes`**, where the person is
+unambiguously on the owner side. An owner stranded on `/` recovers through the
+existing "Cafe owner? Sign in to manage your cafe" link on `/auth` — a real
+re-authentication rather than a silent session adoption, which is strictly
+safer on a shared device.
+
+### Non-defects confirmed (no code change)
+
+- **`/for-cafes/auth` rejects staff — correct.** It only accepts `owner` /
+  `super_admin`. Staff have their own entry, `/staff/join`
+  ("Sign in as staff", email + password + invite code → `join_staff_with_code`).
+  The "This account isn't a cafe owner" copy points at the *customer* page and
+  should arguably name the staff page; left alone as cosmetic.
+- **Local CSP blocks local Supabase — correct.** `connect-src` allows only
+  `*.supabase.co`, so the production-shaped server on :4183 cannot complete
+  any auth flow against `127.0.0.1:54321`. Not weakened. Auth/isolation
+  harnesses must run against the dev server, which sends no CSP header.
+- **Blank frame at a reserved route — a measurement race, not a leak.**
+  Crossing a workspace boundary makes `WorkspaceRouter` unpin and reload
+  (the `414b80b` fix); that destroys the execution context mid-probe
+  (`Execution context was destroyed`). The guarded console never rendered.
+
+### Local fixture repairs (test data only, no migration)
+
+The local `runner@cafeboost.test` had a `cafe_staff` row (`runner`, `active`)
+but **no matching `user_roles` row** — it had been inserted directly, skipping
+`join_staff_with_code`, which is what normally grants the role. `RequireStaff`
+requires role `runner`, so `/staff` was unreachable. Added the grant (the
+`profiles.role` cache trigger synced itself) plus an active invite code
+`RUN1234`. No schema change; no migration.
+
+### Verification
+
+`scripts/verify-persona-isolation.mjs` — 34 checks, all passing:
+landing-control exclusivity per persona, cross-persona route refusal,
+identity stability across two reloads, two personas in one browser profile,
+and the anonymous-tab-holding-an-owner-slot case.
+
+| Gate | Result |
+|---|---|
+| Persona isolation matrix | **34/34** |
+| Unit (vitest) | **278/278** |
+| E2E (Playwright) | **21/21** |
+| typecheck | 75 — baseline, no new errors |
+| lint | 0 errors (23 pre-existing warnings) |
+| build | clean |
+
+Harness notes worth keeping: the account controls live in the page `<header>`
+(hero "Start free trial" copy is page content, not a competing control), and
+hash **paths** must be matched exactly — the guards redirect to
+`/auth?...&returnTo=/admin`, whose query string contains the reserved path as
+a substring.
+
+**Not verified:** production owner sign-in and customer flows (no production
+owner credentials); KDS pairing on real hardware; live Razorpay checkout and
+webhook delivery; Safari/iOS. **Not deployed** — production still runs
+`8db8a28`.
