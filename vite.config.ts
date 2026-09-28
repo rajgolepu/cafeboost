@@ -164,25 +164,22 @@ export default defineConfig(() => ({
             }
           },
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            // Self-hosted Inter (public/fonts/*.woff2). Same-origin, so the
+            // precache already covers it — a runtime rule here would
+            // re-fetch it through Workbox and, on a network failure, throw
+            // the unhandled `no-response` rejection the console showed.
+            // The old fonts.googleapis.com / fonts.gstatic.com rules were
+            // removed with the @import they served (2026-09-28).
+            urlPattern: /\/fonts\/.*\.woff2$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'google-fonts-cache',
+              cacheName: 'fonts-cache',
               expiration: {
-                maxEntries: 10,
+                maxEntries: 6,
                 maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'gstatic-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              }
+              },
+              // Never let a font failure take down the page render.
+              cacheableResponse: { statuses: [0, 200] }
             }
           },
           {
