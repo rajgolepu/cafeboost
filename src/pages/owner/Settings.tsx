@@ -152,6 +152,9 @@ export default function OwnerSettings() {
   const [rzpWebhookSecret, setRzpWebhookSecret] = useState("");
   const [paySaving, setPaySaving] = useState(false);
   const [payClearing, setPayClearing] = useState(false);
+  // Disconnecting the payment account is irreversible and breaks refunds for
+  // already-paid online orders, so it is behind an explicit confirmation.
+  const [showDisconnectPay, setShowDisconnectPay] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -593,9 +596,36 @@ export default function OwnerSettings() {
             {paySaving ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Saving…</> : payAcct?.configured ? "Replace keys" : "Connect account"}
           </Button>
           {payAcct?.configured && (
-            <Button variant="ghost" onClick={clearPaymentAccount} disabled={payClearing}>
-              {payClearing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Disconnect"}
-            </Button>
+            <AlertDialog open={showDisconnectPay} onOpenChange={setShowDisconnectPay}>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" disabled={payClearing}>
+                  {payClearing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Disconnect"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Disconnect your Razorpay account?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently deletes your Razorpay Key ID, Key Secret and webhook secret.
+                    Online checkout switches off immediately and customers will see{" "}
+                    <strong>Pay at Counter</strong> instead.
+                    <br /><br />
+                    <strong>This cannot be undone, and it will break refunds.</strong> A refund can
+                    only be issued by the Razorpay account that took the payment. Once these keys are
+                    gone, any order already paid online can no longer be refunded through CafeBoost,
+                    and you must issue that refund directly in the Razorpay dashboard.
+                    <br /><br />
+                    Reconnecting the same keys later restores online payments.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep connected</AlertDialogCancel>
+                  <AlertDialogAction onClick={clearPaymentAccount}>
+                    Disconnect permanently
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       </Card>

@@ -24,12 +24,17 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    // Deno edge functions import siblings with explicit .ts extensions
+    // (required by the Deno runtime). Without this flag every edge-function
+    // import raised TS5097, which drowned real errors in the ratchet.
+    "allowImportingTsExtensions": true,
     "types": [
       "vite/client"
     ]
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx"
+    "src/**/*.tsx",
+    "src/**/*.d.ts"
   ]
 }

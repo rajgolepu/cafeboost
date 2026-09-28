@@ -172,8 +172,15 @@ Deno.serve(async (req) => {
 
           case "subscription.charged": {
             if (cafeSubId) {
-              // Don't override 'paused' — a super-admin pause is intentional and
-              // should not be undone by an auto-renewal charge.
+              // Don't override the admin-locked terminal states. 'paused' is
+              // an intentional super-admin pause; 'cancelled' is a terminal
+              // state that Razorpay STILL reports as active/charged for the
+              // final cycle. Excluding only 'paused' let a late or
+              // out-of-order `subscription.charged` resurrect a cancelled
+              // cafe to 'active' — permanently re-enabling order and
+              // booking acceptance, because no later event would re-cancel
+              // it. This mirrors razorpay-sync-subscription's `adminLocked`
+              // rule exactly (the two are documented mirrors).
               await admin
                 .from("cafe_subscriptions")
                 .update({
@@ -183,7 +190,8 @@ Deno.serve(async (req) => {
                   current_period_end:   sub?.current_end   ? new Date(sub.current_end * 1000).toISOString()   : null,
                 })
                 .eq("id", cafeSubId)
-                .neq("status", "paused");
+                .neq("status", "paused")
+                .neq("status", "cancelled");
             }
             break;
           }

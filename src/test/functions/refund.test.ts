@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 
 // Mock Deno global
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,10 +84,40 @@ const mockSupabase = {
         error: null
       });
     }
+    // In 'thenable' mode, every OTHER rpc returns a builder shaped like the
+    // real PostgrestBuilder (then-only, no .catch) — the shape that exposed
+    // the P0 refund-reservation leak.
+    if (mockSupabase._rpcMode === 'thenable') {
+      if (name === 'release_refund_claim' || name === 'record_payment_refund') {
+        return makeThenableBuilder({ data: null, error: null });
+      }
+    }
     return Promise.resolve({ data: null, error: null });
   }),
   _table: '',
+  _rpcMode: 'promise' as 'promise' | 'thenable',
 };
+
+/**
+ * A faithful stand-in for supabase-js's PostgrestBuilder: it implements
+ * PromiseLike (`then` ONLY) and has NO `catch` member.
+ *
+ * 2026-09-28: the edge function released refund claims with
+ * `admin.rpc(...).catch(...)`. Against the real client that is
+ * `TypeError: .catch is not a function` — thrown synchronously, before the
+ * RPC was sent — so every refund failure path stranded the reservation and
+ * left the order permanently unrefundable. The bug survived because this
+ * mock returned REAL Promises, which do have `.catch`.
+ *
+ * Setting `_rpcMode = 'thenable'` makes any future regression fail loudly.
+ */
+function makeThenableBuilder(result: unknown) {
+  return {
+    then(onFulfilled?: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) {
+      return Promise.resolve(result).then(onFulfilled, onRejected);
+    },
+  };
+}
 
 // Internal helper to track which table is being queried
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -217,5 +247,95 @@ describe('Razorpay Refund Edge Function', () => {
     // Nothing was claimed and Razorpay was never contacted.
     expect(mockSupabase.rpc).not.toHaveBeenCalledWith('claim_refund_amount', expect.anything());
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  // ── 2026-09-28 P0 regression: `.catch` on a raw PostgrestBuilder ──────────
+  // The real supabase-js builder is PromiseLike-only. `admin.rpc(...).catch()`
+  // threw `TypeError: .catch is not a function` synchronously, so the claim
+  // was never released and the order became permanently unrefundable. These
+  // tests run the release/finalise paths against a faithful thenable-only
+  // builder so the regression cannot come back.
+  describe('PostgrestBuilder shape (no .catch member)', () => {
+    beforeEach(() => {
+      mockSupabase._rpcMode = 'thenable';
+    });
+    afterEach(() => {
+      mockSupabase._rpcMode = 'promise';
+    });
+
+    it('still releases the claim when Razorpay rejects the refund', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (fetch as any).mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: async () => JSON.stringify({ error: { description: 'Refund amount exceeded' } })
+      });
+
+      const req = new Request('https://test.co', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer token' },
+        body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 50 })
+      });
+
+      const res = await handler(req);
+      expect(res.status).toBe(400);
+      // The release MUST have been dispatched — this is the assertion that
+      // failed against the pre-fix code.
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('release_refund_claim', expect.objectContaining({
+        _order_id: '00000000-0000-0000-0000-000000000001',
+        _amount: 50
+      }));
+    });
+
+    it('still finalises the refund on success with a thenable-only builder', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (fetch as any).mockResolvedValue({
+        ok: true,
+        text: async () => JSON.stringify({ id: 'ref_ok', status: 'processed' })
+      });
+
+      const req = new Request('https://test.co', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer token' },
+        body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 50 })
+      });
+
+      const res = await handler(req);
+      const json = await res.json();
+      expect(res.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('record_payment_refund', expect.objectContaining({
+        _refund_id: 'ref_ok',
+        _amount: 50
+      }));
+    });
+
+    it('surfaces a 5xx when the refund succeeded at Razorpay but finalising failed', async () => {
+      // Money already left Razorpay; a silent 200 would tell the owner it
+      // worked while the DB disagreed. Must not report success.
+      mockSupabase.rpc.mockImplementation((name: string) => {
+        if (name === 'claim_refund_amount') {
+          return Promise.resolve({
+            data: { id: '00000000-0000-0000-0000-000000000001', claim_amount: 50, payment_id: 'pay_123' },
+            error: null
+          });
+        }
+        if (name === 'record_payment_refund') {
+          return Promise.resolve({ data: null, error: { message: 'db down' } });
+        }
+        return Promise.resolve({ data: null, error: null });
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (fetch as any).mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'ref_partial' }) });
+
+      const req = new Request('https://test.co', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer token' },
+        body: JSON.stringify({ order_id: '00000000-0000-0000-0000-000000000001', amount: 50 })
+      });
+
+      const res = await handler(req);
+      expect(res.status).toBe(500);
+    });
   });
 });

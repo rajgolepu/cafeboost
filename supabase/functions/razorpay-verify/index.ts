@@ -173,7 +173,14 @@ Deno.serve(async (req) => {
         // Stable idempotency key: same order + same payment always produces
         // the same key, so a retry after a timeout re-uses the original
         // refund instead of paying the customer back twice.
-        await refundPayment(keys, razorpay_payment_id, `dblpay-verify-${order_id}`);
+        //
+        // The key is derived from order + payment id ONLY, and the webhook
+        // path builds the identical string. The two callers fire for the
+        // SAME logical refund (the client calls verify on success AND
+        // Razorpay delivers payment.captured), so a per-caller suffix
+        // (`-verify-` / `-webhook-`) made Razorpay treat them as two
+        // distinct refunds and pay the customer back TWICE for one charge.
+        await refundPayment(keys, razorpay_payment_id, `dblpay-${order_id}-${razorpay_payment_id}`);
         await admin.from("payment_attempts").insert({
           order_id: order_id, cafe_id: order.cafe_id, event: "double_payment.auto_refund",
           razorpay_order_id, razorpay_payment_id, amount: payment.amount / 100,

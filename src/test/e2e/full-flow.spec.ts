@@ -82,7 +82,14 @@ test.describe('full-flow', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
 
-    await signUpCustomer(page, '9123400011', 'Flow Tester');
+    // 2026-09-28 audit fix: this spec shared phone 9123400011 with
+    // comprehensive-verification.spec.ts, and Playwright runs specs in
+    // PARALLEL. `otp_create_request` supersedes any older unconsumed code
+    // for the same phone (migration 20260910000010:113-115), so the two
+    // specs kept invalidating each other's login code — a genuine
+    // cross-spec race that made all three order specs fail intermittently.
+    // Every OTP-signing spec must now use a phone unique to that spec.
+    await signUpCustomer(page, '9123400123', 'Flow Tester');
 
     // The signup gate itself is the assertion: we must reach the app.
     await expect(page, 'signup should land inside the app').toHaveURL(/#\/(app|discover)/, { timeout: 10_000 });

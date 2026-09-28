@@ -227,7 +227,11 @@ Deno.serve(async (req) => {
         if (alreadyPaidCash || duplicateOnline) {
           const reason = alreadyPaidCash ? "cash_collected_first" : "duplicate_online_capture";
           try {
-            await refundPayment(resolved.keys, pay.id!, `dblpay-webhook-${orderId}`);
+            // MUST match razorpay-verify's key byte-for-byte: both callers
+            // refund the SAME double-payment, and Razorpay de-duplicates on
+            // this header. A per-caller suffix here would let the customer's
+            // money be refunded twice for a single charge.
+            await refundPayment(resolved.keys, pay.id!, `dblpay-${orderId}-${pay.id}`);
             await admin.from("payment_attempts").insert({
               order_id: orderId, cafe_id: resolved.cafeId, event: "double_payment.auto_refund",
               razorpay_order_id: pay.order_id, razorpay_payment_id: pay.id,
@@ -273,7 +277,17 @@ Deno.serve(async (req) => {
       // body. A signed-but-forged refund could otherwise mark money returned
       // that was never refunded.
       const refundLive = await fetchLiveRefund(resolved.keys, typeof r?.id === "string" ? r.id : null);
-      const refundAmountPaise = refundLive?.amount ?? (typeof r?.amount === "number" ? r.amount : 0);
+      // Fail CLOSED, exactly like payment.captured above. Falling back to the
+      // body's amount let a cafe owner — who can read their own webhook
+      // secret and therefore sign a valid HMAC — forge a `refund.processed`
+      // for a refund id that never existed at Razorpay and mark the order
+      // refunded without a rupee moving.
+      if (!refundLive || typeof refundLive.amount !== "number" || refundLive.amount <= 0) {
+        console.error("could not re-fetch refund from Razorpay; refusing to act on the payload",
+          { refund_id: r?.id, cafe_id: resolved.cafeId, event: evt.event });
+        return new Response("could not verify refund with Razorpay", { status: 500 });
+      }
+      const refundAmountPaise = refundLive.amount;
       const { data: ord } = await admin.from("orders").select("id, cafe_id").eq("razorpay_payment_id", paymentId2).maybeSingle();
       if (ord) {
         // The RPC owns the refund ledger (per-refund idempotency + apply

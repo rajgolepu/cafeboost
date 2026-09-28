@@ -1,5 +1,24 @@
 import { defineConfig, devices } from '@playwright/test';
-import 'dotenv/config';
+import { config as loadEnv } from 'dotenv';
+import { existsSync } from 'node:fs';
+
+/**
+ * E2E credentials.
+ *
+ * 2026-09-28 audit fix: this file used `import 'dotenv/config'`, which only
+ * ever loads `.env`. The credentials actually live in `.env.e2e` (see
+ * .env.e2e.example and the gitignore), so `E2E_CUSTOMER_PHONE` /
+ * `E2E_OWNER_EMAIL` / `E2E_TARGET_CAFE` were always undefined and
+ * live-order-lifecycle.spec.ts — the single highest-value spec, the full
+ * customer → owner order lifecycle — SILENTLY SKIPPED everywhere, including
+ * CI. It reported as a pass while asserting nothing.
+ *
+ * Load `.env.e2e` first, then let `.env` fill any gaps. Real environment
+ * variables always win so CI secrets override both files.
+ */
+for (const file of ['.env.e2e', '.env']) {
+  if (existsSync(file)) loadEnv({ path: file, override: false });
+}
 
 /**
  * See https://playwright.dev/docs/test-configuration.

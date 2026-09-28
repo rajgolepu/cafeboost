@@ -2,9 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    # 2026-09-28 audit fix: CI only ran on main/develop, but the entire
+    # launch codebase lives on `backend-v2` (3 commits ahead of
+    # origin/backend-v2, not merged into main). Nothing in the launch work
+    # was ever linted, typechecked, unit-tested, DB-tested, built or
+    # smoke-tested by CI — the one branch that matters was the one branch
+    # CI ignored. Every active feature branch must be covered.
+    branches: [ main, develop, backend-v2 ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, develop, backend-v2 ]
 
 jobs:
   lint-and-typecheck:
