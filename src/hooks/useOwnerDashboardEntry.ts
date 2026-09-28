@@ -52,32 +52,44 @@ export function useOwnerDashboardEntry(): OwnerDashboardEntry {
   const resolved = !loading && rolesLoaded;
   const isOwnerHere = resolved && (hasRole("owner") || hasRole("super_admin"));
 
+  // This tab has NO authenticated identity. This is the ONLY state in which a
+  // handoff may even be offered.
+  //
+  // SECURITY (2026-09-29, production incident): a tab that is signed in as a
+  // CUSTOMER was previously offered "Continue as owner" and, on click,
+  // adopted the owner's session and landed on /dashboard — a real privilege
+  // escalation. `!isOwnerHere` is true for a signed-in customer just as much
+  // as for an anonymous visitor, so it was never a safe guard. Being signed in
+  // as *someone* is a decision: that person is a customer, and the browser
+  // holding an unrelated owner session is not their business.
+  const isAnonymous = resolved && !user;
+
   // Re-check whenever the identity changes: a slot can appear (the owner
   // signs in in another tab) or disappear (that session is signed out).
   useEffect(() => {
-    if (isOwnerHere) {
+    if (!isAnonymous || isOwnerHere) {
       setAdoptableSlotId(null);
       return;
     }
     setAdoptableSlotId(peekRecentSlotId("operator"));
-  }, [isOwnerHere, user?.id, rolesLoaded]);
+  }, [isAnonymous, isOwnerHere, rolesLoaded]);
 
   const openDashboard = useCallback(() => {
     if (isOwnerHere) {
       crossWorkspaceNavigate("/dashboard");
       return;
     }
-    // Explicit adoption. If the slot died between render and click, fall
-    // back to the normal sign-in route rather than dropping the user on an
-    // unauthenticated dashboard.
-    if (adoptableSlotId && adoptSlotAndNavigate(adoptableSlotId, "/dashboard")) return;
+    // Defence in depth: never adopt while signed in as anyone. The UI should
+    // already have hidden the control; this makes the invariant hold even if a
+    // future caller reaches this function from somewhere else.
+    if (isAnonymous && adoptableSlotId && adoptSlotAndNavigate(adoptableSlotId, "/dashboard")) return;
     window.location.hash = "#/for-cafes/auth";
-  }, [isOwnerHere, adoptableSlotId]);
+  }, [isOwnerHere, isAnonymous, adoptableSlotId]);
 
   return {
     resolved,
     isOwnerHere,
-    hasAdoptableOperatorSlot: resolved && !isOwnerHere && adoptableSlotId !== null,
+    hasAdoptableOperatorSlot: isAnonymous && !isOwnerHere && adoptableSlotId !== null,
     openDashboard,
   };
 }

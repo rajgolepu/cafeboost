@@ -708,3 +708,139 @@ is GSAP's `useGSAP` / ScrollTrigger initialising in `useLayoutEffect` before the
 render-blocking stylesheet finishes on a cold cache — a Chrome performance
 diagnostic with no functional consequence. **0 occurrences** observed in the
 audits.
+
+---
+
+# Post-deploy incident (2026-09-29)
+
+## Confirmed application defects — FIXED
+
+### D1 (SECURITY) A signed-in customer could take the owner session
+
+`useOwnerDashboardEntry` computed `hasAdoptableOperatorSlot` as
+`resolved && !isOwnerHere && adoptableSlotId !== null`, and called
+`peekRecentSlotId("operator")` for ANY non-owner. A tab signed in as a
+**customer** satisfies `!isOwnerHere`, so a customer was shown the
+owner-only "Continue as owner" control — and clicking it adopted the
+owner's session and landed on `/dashboard`.
+
+Reproduced before the fix (`scripts/repro-postdeploy.mjs`):
+
+```
+FAIL R1  control="Continue as owner"   (a customer sees an owner-only control)
+FAIL R2  landed on #/dashboard              (clicking it escalates)
+```
+
+Being signed in as *someone* is a decision; the browser holding an unrelated
+owner session is not that person's business. `!isOwnerHere` was never a safe
+guard because it is equally true for a signed-in customer. The only valid
+precondition is an entirely anonymous tab (`resolved && !user`). `openDashboard`
+re-checks it as defence in depth.
+
+### D2 Client-side navigation and reload disagreed about identity
+
+`crossWorkspaceNavigate` changed the hash without a reload, so the tab kept
+its previous slot binding; a manual refresh re-derived that binding from the
+route. Crossing a workspace boundary therefore produced a different identity
+depending on how the user got there ("open the customer app from the
+dashboard" showed the owner as a customer; refreshing the same URL then
+showed a signed-out state). It now forces a full reload, so client-side
+navigation and a manual refresh resolve identically **by construction**.
+
+### After the fix
+
+```
+PASS R1  control="Sign in"      (no owner control for a signed-in customer)
+PASS R2  control absent
+PASS R3  Open dashboard == Open dashboard across reload
+PASS R4  client-nav == reload
+```
+
+---
+
+## Zen-only errors — environment attribution
+
+The two environments are not comparable as browser-only variables:
+
+| | Brave (OCI VPS) | Zen (Omarchy laptop) |
+|---|---|---|
+| Browser engine | Chromium | **Gecko/Firefox** |
+| Extensions | none (bare XFCE session) | unknown, typically a personal profile |
+| Network path | direct, data-centre egress | laptop — may use DNS filtering / proxy / VPN |
+| Built-in blockers | Brave Shields (Chromium) | uBlock-origin or equivalent, if present |
+
+That is four variables at once, so "Zen has a bug" is not established.
+
+### 1. CSP inline script — NOT application code
+
+Evidence:
+
+- The **live production HTML is byte-stable** across repeated requests
+  (5 requests → 1 distinct SHA-256), so nothing is being injected at the edge.
+- It contains **zero inline `<script>` with a body**. The only three script tags
+  are `/theme-init.js`, `/assets/index-*.js`, `/registerSW.js` — all external
+  and all covered by `script-src 'self'`.
+- The reported hash `sha256-dTqiAyJs+Kas7MuqaBnjUxeu99m6XOIx7PMZ5pWgg2s=`
+  appears **nowhere** in `src/`, `public/` or `dist/`, and does not match any
+  content we ship.
+- The hash **varies between runs**, which our build cannot do: our HTML is a
+  fixed artifact. Per-request or per-session variance is the signature of
+  something generating the script at runtime.
+
+**Ranked causes:** (1) a browser extension injecting an inline script into the
+page — Gecko enforces `script-src-elem` against page-injected scripts, and
+content that a Chromium build's blocker simply suppresses would surface here;
+(2) a DNS-filters/proxy block page (NextDNS / AdGuard / router-level) served as
+an inline script; (3) a translation or dark-mode extension rewriting the DOM.
+
+**Action taken: none.** Adding that hash would authorise arbitrary unknown
+inline code under a payments CSP. To close this, read the **Initiator** column
+of the blocked request in the Zen console, or run Zen with extensions disabled
+on a fresh profile — if the violation disappears, it is the environment.
+
+### 2. Supabase LockManager — vendor defect, and it does NOT affect auth
+
+The stack (`_autoRefreshTokenTick` → `_acquireLock`) plus the static proof in
+`scripts/repro-auth-lock.mjs` identifies this as
+`@supabase/auth-js` calling `_acquireLock(0, …)` with a hardcoded timeout,
+which takes the `ifAvailable` branch and throws when another tab holds the lock.
+It is raised inside a `setInterval` callback, so nothing in app code can catch
+it, and it still exists upstream in 2.117.2 with a `TODO(v3)`.
+
+**The specific question — does it break authentication? — was tested, not
+assumed.** `scripts/verify-lockimpact.mjs` opens two pages in ONE browser
+context (so they share one auth-token storage key, i.e. genuine two-tab
+contention) and forces five rounds of the visibility-change path that triggers
+auto-refresh:
+
+```
+lock errors seen in console: 0
+unhandled rejections:       0
+session token before: true   after: true
+route before: #/dashboard    after: #/dashboard
+still authenticated: true  ("Welcome back, Brew & Bite", "Demo Owner")
+VERDICT: session survived = true; authentication still working = true
+```
+
+The tab holding the lock performs the refresh; the other tab re-reads the
+result. **Authentication is unaffected.** Weakening or disabling auto-refresh
+to silence it would let long-lived sessions silently expire, so it stays on.
+
+It appearing only in Zen is explained by lock contention frequency, not by the
+error itself: Chromium and Gecko differ in when background tabs are throttled
+and when `visibilitychange` fires, so the two-tab race is hit at different
+rates. Nothing application-side is different between the machines.
+
+### 3. `__cf_bm` cookie warning — third-party, out of our control
+
+`cafeboost.golepu.in` resolves to `cname.vercel-dns.com` → Vercel IPs, so the
+app is **not** behind Cloudflare. The production Supabase project
+`qeocxmqqhhvulfwvahdg.supabase.co` resolves to Cloudflare IPs
+(`172.64.149.246`, `104.18.38.10`) — the same project ref that appears in the
+lock name. `__cf_bm` is Cloudflare's bot-management cookie being set over the
+Supabase Realtime WebSocket with a `Domain` attribute the browser rejects.
+
+Supabase stores auth tokens in **localStorage, not cookies**, so this cannot
+affect authentication, and it is not a CafeBoost cookie setting.
+**No change made** — and changing cookie/security settings without evidence
+would be harmful.

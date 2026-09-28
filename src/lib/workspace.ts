@@ -158,24 +158,28 @@ export const workspaceStorage = {
 };
 
 /**
- * Explicit cross-side navigation (e.g. "Open your dashboard" links in the
- * customer app for owners): unpin this tab so the next route pins the right
- * workspace, then navigate.
+ * Explicit cross-side navigation (e.g. "Open your dashboard" from the customer
+ * app): unpin this tab so the next route pins the right workspace, then
+ * navigate.
  *
- * ROUTE ONLY — this deliberately does NOT rebind the tab's SESSION SLOT.
- * Changing which identity a tab is authenticated as is a security decision,
- * not a routing one: it must be an explicit, user-initiated act, and it has
- * to be applied BEFORE the Supabase client is constructed.
+ * ROUTE ONLY — this does NOT rebind the tab's SESSION SLOT. Changing which
+ * identity a tab is authenticated as is a security decision, not a routing
+ * one: it must be an explicit, user-initiated act, applied BEFORE the
+ * Supabase client is constructed. Callers that genuinely need to switch
+ * identity use `adoptSlotAndNavigate` in sessionSlots.ts, which queues the
+ * adoption and hard-reloads.
  *
- * That is why a hash change alone cannot cross into another identity: the
- * already-constructed client keeps serving the previous session from memory,
- * which is exactly how the Dashboard button used to bounce everyone to
- * /discover. Callers that genuinely need to switch identity (the owner's
- * "Continue as owner" control) use `adoptSlotAndNavigate` in sessionSlots.ts,
- * which queues the adoption and hard-reloads so the next page load binds the
- * tab before `useAuth` ever runs.
+ * WHY THIS FORCES A RELOAD (2026-09-29, production incident): a bare hash
+ * change keeps the tab's existing slot binding, while a manual reload
+ * re-derives it from the route's workspace. Crossing a workspace boundary
+ * therefore produced DIFFERENT identities depending on how you got there —
+ * "open the customer app from the dashboard" showed the owner as a customer,
+ * and refreshing the same URL then showed a different (signed-out) state.
+ * Reloading makes client-side navigation and a manual refresh resolve the
+ * identity identically, by construction.
  */
 export function crossWorkspaceNavigate(to: string): void {
   unpinWorkspace();
   window.location.hash = `#${to}`;
+  window.location.reload();
 }
