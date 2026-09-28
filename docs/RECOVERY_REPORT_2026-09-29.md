@@ -1,0 +1,445 @@
+# CafeBoost — Production Recovery & Audit Report
+
+**Date:** 2026-09-29
+**Deployed commit at time of audit:** `0cb0d11` (branch `backend-v2`)
+**Fix commit produced:** `214c8a8` on branch `fix/role-isolation-2026-09-29`
+**Status:** Nothing deployed. No production data touched. Awaiting approval.
+
+---
+
+## A. Repository and recovery status
+
+| Item | Value |
+|---|---|
+| Working tree at start | **Clean** — no uncommitted work, no stashes, no untracked files |
+| Branch at start | `backend-v2` @ `0cb0d11` |
+| Recovery checkpoint | branch `recovery/pre-incident-0cb0d11` @ `0cb0d11` |
+| Fix branch | `fix/role-isolation-2026-09-29` @ `214c8a8` |
+| Rollback performed | **None** — no commit was reverted |
+| Destructive git commands | **None** run (no `reset --hard`, `clean -fd`, force-push) |
+
+**Nothing was overwritten or discarded.** The working tree was clean on arrival, so
+there was no ongoing development at risk. The pre-incident state is pinned on
+`recovery/pre-incident-0cb0d11` and the fix is additive on a new branch, so
+`backend-v2` is untouched and can still be deployed or diffed at will.
+
+### Production state (verified, not assumed)
+
+`https://cafeboost.golepu.in/` **is** serving `0cb0d11`:
+
+- Response header `last-modified: Mon, 28 Sep 2026 18:47:47 GMT` — after commit
+  time `00:12:05 IST` (= 18:42 UTC).
+- The deployed `index-*.js` chunk is `index-6u2sOo-b.js`, which differs from a
+  local build only because Vite inlines `VITE_*` env values (production Supabase
+  URL vs local). This is **not** evidence of staleness.
+- `assets/index-6u2sOo-b.js` returns **200** and **is** present in the deployed
+  service worker's precache manifest.
+- The deployed bundle contains `lockAcquireTimeout:1e4` (10 000) in the app chunk
+  and the auth vendor default `lockAcquireTimeout:5e3` (5000).
+
+So the previous agent's deployment did land, and the isolation defect below is
+present **in the code that is live right now**.
+
+### Files changed (`214c8a8`)
+
+```
+src/hooks/useAuth.tsx                             +10   stale-role window fails closed
+src/hooks/useOwnerDashboardEntry.ts               new   shared owner-control logic
+src/integrations/supabase/client.ts               ~     comment correction only
+src/integrations/supabase/sessionSlots.ts         +88   deliberate slot adoption
+src/lib/auth-lock-noise.ts                        ~     comment correction only
+src/lib/workspace.ts                              +17   comment clarification
+src/pages/CustomerLanding.tsx                     ~     uses the shared hook
+src/pages/Landing.tsx                             ~     uses the shared hook
+src/test/owner-adoption.test.ts                   new   8 tests
+scripts/serve-dist.mjs                            new   verification aid
+scripts/repro-role-isolation.mjs                  new   verification aid
+scripts/repro-sw-deploy.mjs                       new   verification aid
+scripts/repro-sw-midsession.mjs                   new   verification aid
+```
+
+No database migration. No schema change. No dependency change. No production
+config change. **Nothing requires a DB migration to deploy this.**
+
+---
+
+## B. Root causes
+
+### B1. Why owners were being treated as customers — **CONFIRMED, reproduced, fixed**
+
+This is **not** a database problem and **not** an RLS problem. It is a frontend
+session-continuity defect.
+
+**Mechanism.** CafeBoost uses per-identity *session slots* (`src/integrations/supabase/sessionSlots.ts`).
+Each login gets a physical storage slot, each tab binds to one, and inheritance
+is **side-aware** — a tab entering a customer route only inherits slots stamped
+`workspace: "customer"`; a tab entering an operator route inherits `"operator"`
+slots. This side-scoping was added on 2026-09-08 to stop a real leak: an owner
+signed in on `/for-cafes/auth`, then a new "Find cafes" tab silently ran as that
+owner.
+
+The cost is the reported bug. The owner's slot is stamped `"operator"` (they
+signed in on the operator side). So when the same owner opens the public site in
+**any new tab**, `ensureBootstrap()` sees a customer-side route, finds no
+customer-stamped slot, and binds a **fresh anonymous slot**. The owner is
+completely signed out on the public site, with no route back — which reads
+exactly as "I got demoted to a customer".
+
+Reproduced live against local Supabase with the real production build:
+
+```
+FAIL  S2 owner: new tab on customer side is still recognised as the owner
+      button=false slot=2f544408-b0eb-44bf-9890-0e1d4d475bdd pin=null
+```
+
+`slot=2f544408…` is a brand-new anonymous slot, distinct from the owner tab's
+`0f18f282…`. Same browser, same human, signed-in owner — anonymous on `/`.
+
+**Fix.** Side-scoping is a genuine security control, so it **stays**. What was
+missing was a way back that is still explicit:
+
+- `peekRecentSlotId(side)` reports that a live operator login exists in this
+  browser **without binding the tab** — a fact about the profile, never an
+  authorization signal.
+- `queueSlotAdoption` / `adoptSlotAndNavigate` perform a **deliberate,
+  user-initiated** identity switch. Queued as a per-tab marker, consumed exactly
+  once by `ensureBootstrap`, applied across a hard reload so the Supabase client
+  is rebuilt against the new slot.
+  (Rebinding in place would be wrong: the client holds the session in memory, so
+  the next `user_roles` read would still be answered for the *previous* user.)
+- `useOwnerDashboardEntry` keeps the two signals strictly separate: `isOwnerHere`
+  (authorization — this tab's identity) vs `hasAdoptableOperatorSlot` (a browser
+  fact — only ever an explicit "Continue as owner" control).
+
+The result: nothing is adopted silently, the shared-tablet leak stays closed, and
+the owner gets one click back.
+
+### B2. Why customer landing pages still showed owner Dashboard buttons — **partly prior bug, partly a real remaining defect**
+
+`0cb0d11` genuinely fixed the pre-2026-09-28 bug where the button was gated on
+`Boolean(mostRecentLiveUserId("operator"))` — a raw localStorage probe meaning
+"does ANY operator slot exist in this browser profile", which showed the
+owner-only button to customers sharing a machine. I verified a customer now
+correctly never sees it (S3 passes).
+
+But `0cb0d11` introduced and left two real defects, both now fixed:
+
+1. **Wrong gate.** It used `!authLoading`:
+   ```js
+   const hasOperatorSession = !authLoading && (hasRole("owner") || hasRole("super_admin"));
+   ```
+   `loading` is already `false` in the window where the session is known but
+   roles are still being fetched. The correct gate is **`rolesLoaded`**. The
+   commit message claimed `loading` prevented a flash; it actually permitted one.
+
+2. **Stale roles across an identity change (privilege leak in the UI).** On
+   `SIGNED_IN`, `useAuth` called `setRolesLoaded(false)` but left the *previous*
+   user's `roles` in state until the fetch resolved. Anything gated on `roles`
+   without also gating on `rolesLoaded` therefore rendered the **previous
+   user's privileges** during that window. Fixed by clearing `roles`/`profile` on
+   identity change so the window fails **closed**.
+
+3. **The owner could not get back** (B1).
+
+### B3. Why the Dashboard destination was wrong — **CONFIRMED**
+
+`crossWorkspaceNavigate("/dashboard")` only changed the hash. It **did not
+rebind the tab's session slot**, and the already-constructed Supabase client kept
+serving the previous identity from memory. `RequireRole role="owner"` then
+correctly evaluated the *current* slot and, for a non-owner, did
+`<Navigate to="/discover" replace />`. That is the reported "redirects everyone
+to cafe discovery."
+
+`0cb0d11`'s reasoning — "with the button correctly role-gated, owners reach
+/dashboard" — was wrong: role-gating the button does not rebind the slot. It
+appeared to work only because an owner's own slot also carries the `owner` role.
+Verified fixed (S1 and S2c both reach `#/dashboard`).
+
+### B4. Was tenant isolation compromised? — **NO. Verified intact.**
+
+This is the most important negative finding. I audited RLS by impersonation
+**with the role actually switched** (`set local role authenticated` — my first
+attempt connected as `postgres`, a superuser, which bypasses RLS entirely and
+produced alarming but meaningless numbers; that result was discarded).
+
+| As… | orders | order_items | profiles | user_roles | cafe_staff | payment_attempts |
+|---|---|---|---|---|---|---|
+| **Customer** | 1 (own) | 1 (own) | **1 (own)** | **1 (own)** | 0 | 0 |
+| **Owner** (Brew & Bite) | 5 (own cafe) | 5 | 6 (own customers) | 1 | 0 | 0 |
+
+Additional checks:
+
+- **All 40 public tables have RLS enabled.** Zero without.
+- The 5 tables with RLS and **no policies** (`cafe_payment_accounts`,
+  `deleted_account_tombstones`, `external_refund_ledger`, `otp_requests`,
+  `otp_send_log`) are deny-all-by-design — service-role / SECURITY DEFINER only.
+  Correct, not a gap.
+- A non-member customer sees **0** rows of another tenant's orders, and only their
+  own single order at that cafe.
+- The only `USING (true)` policy is on `policy_documents` — public legal content,
+  by design.
+- `cafes` has no public SELECT policy **by design**: discovery reads through an
+  RPC (`useLiveData.ts`), which is the correct path, not a bug.
+
+**Conclusion: the incident is a frontend session/role-resolution defect, not a
+database authorization breach.** RLS held throughout. No owner data was exposed
+to customers.
+
+### B5. Supabase LockManager errors — **CONFIRMED root cause; the shipped "fix" does not address it**
+
+The previous commit `e9d95df` stated the library defaulted to a 0 ms lock
+timeout and that setting `lockAcquireTimeout: 10_000` fixed it. **Both parts are
+wrong for the installed version**, verified against the actual code:
+
+1. The message `Acquiring an exclusive Navigator LockManager lock "…" immediately
+   failed` is thrown from exactly **one** place — `lib/locks.js`, the
+   `acquireTimeout === 0` branch, which uses `ifAvailable: true` and throws the
+   instant another tab holds the lock.
+2. **The default is not 0.** `@supabase/auth-js` 2.105.0 (installed) and 2.117.2
+   (current) both default to `lockAcquireTimeout: 5000`.
+3. **The option does not reach the failing path.** Mapping every `_acquireLock`
+   call site in the deployed bundle:
+
+   ```
+   _autoRefreshTokenTick   -> 0                    <-- HARDCODED
+   getSession              -> this.lockAcquireTimeout
+   refreshSession          -> this.lockAcquireTimeout
+   signOut / setSession / _getUser / reauthenticate
+   / exchangeCodeForSession / _verify / _challenge
+   / _startAutoRefresh     -> this.lockAcquireTimeout
+   ```
+
+   13 of 14 sites honour the option. **`_autoRefreshTokenTick` does not** — and
+   that is precisely the frame in the reported stack trace
+   (`_autoRefreshTokenTick` → `_startAutoRefresh` → `_onVisibilityChanged` →
+   `_handleVisibilityChange`).
+
+4. **Upgrading does not fix it.** 2.117.2 still passes `0`, carrying Supabase's
+   own comment: `TODO(v3): remove legacy lock path. Uses _acquireLock(0, …)
+   which throws LockAcquireTimeoutError immediately`.
+
+**Assessment: benign vendor defect, unfixable app-side without disabling
+auto-refresh.** The tab holding the lock performs the refresh; this tab re-reads
+the result. The session is never broken. The throw is raised inside a
+`setInterval` callback that returns the promise, so there is no `.catch` anywhere
+in this codebase.
+
+**What I changed: comments only.** I corrected `client.ts` and
+`auth-lock-noise.ts` to document the real cause instead of the disproved one.
+Auto-refresh is **not** disabled, LockManager is **not** bypassed, no delays
+added. The existing narrow `unhandledrejection` filter is kept (exact anchored
+regex, 5 tests with negative cases) — it is the only available mitigation, and it
+can now only ever match this one vendor defect.
+
+### B6. Service-worker asset failure — **NOT REPRODUCED**
+
+I built three deploy-race simulations against the real production build:
+
+| Scenario | Result |
+|---|---|
+| Deploy: old entry chunk deleted, new SW installed, reload | 0 console errors, 0 failed requests, app rendered |
+| Deploy: old chunk 404s on network but SW serves from precache | 200 from cache, consistent build |
+| **Mid-session version swap** (forced SW-B activation while tab still ran build A; verified build A's entry **was** evicted) | **0 console errors, 0 failed requests, not stuck on spinner** |
+
+The third is the real hazard and it did **not** break the app, because
+`globIgnores` moves operator chunks out of the precache into a separate
+`heavy-chunks-cache` that precache activation does not clean, and the entry chunk
+was already resident in memory.
+
+I also confirmed `/workbox-15d4b42e.js` is served correctly in production (200,
+`application/javascript`) — it is not caught by the SPA rewrite, because Vercel
+serves real files before applying rewrites.
+
+**No change made.** I could not reproduce the reported error, and I am not going
+to ship a speculative "fix" for something I could not observe. The existing
+design already covers the reported failure mode: `skipWaiting` + `clientsClaim`
+for prompt takeover, `cleanupOutdatedCaches`, and an `ErrorBoundary` one-shot
+reload keyed on `cafeboost:error-autoreload` specifically for module-load
+failures. **This remains an open item** — see section D.
+
+### B7. CSP inline-script violation — **NOT from CafeBoost, Razorpay, Sentry, or Vercel**
+
+Evidence:
+
+- CafeBoost ships **zero inline scripts**. Confirmed by grepping every revision of
+  `index.html` in git history. The only scripts are external:
+  `/theme-init.js`, `/assets/index-*.js`, `/registerSW.js`.
+- **Razorpay is not the source.** `checkout.js` contains exactly one
+  `createElement("script")` and **zero** `createElement("style")`, and that one
+  injection is *external*:
+  `e.src = "https://cdn.razorpay.com/static/cx/razorpay-risk-detection/bundle.js"`
+  — `cdn.razorpay.com` is already in `script-src`. The
+  `checkout-static-next.razorpay.com` addition in `0cb0d11` is nonetheless
+  correct, because `checkout.js` renders the modal in a cross-origin iframe
+  loaded from that host.
+- **Sentry is not the source.** Zero `createElement("script")` in the Sentry SDK.
+- **Vercel is not the source.** The production HTML served is byte-for-byte our
+  `index.html`; no injected script.
+- The rotating `sha256-…` hashes are therefore **per-session third-party or
+  extension content**, not our static build (which is byte-identical across
+  deploys and would produce a stable hash).
+
+**No change made.** Accumulating hashes for content we do not serve is
+unmaintainable and the previous agent explicitly declined to. The
+`sha256-95Lh1L4…` entry is inert — it authorises one specific byte-string we do
+not ship. I recommend removing it for hygiene, but that is your call and it is
+not a security improvement either way.
+
+**To close this definitively (2 minutes, needs you):** open the blocked request in
+DevTools → **Console**, click the violation → read the **Initiator** column, and
+tell me the origin. If it is `chrome-extension://…` it is a browser extension and
+nothing in the app needs to change.
+
+### B8. Other reported errors
+
+**`__cf_bm` cookie rejected for invalid domain (websocket) — external, harmless.**
+`cafeboost.golepu.in` → `CNAME cname.vercel-dns.com` → Vercel IPs. **The app is
+not behind Cloudflare.** But the production Supabase project
+`qeocxmqqhhvulfwvahdg.supabase.co` resolves to Cloudflare IPs
+(`172.64.149.246`, `104.18.38.10`) — the same project ref as in your lock error.
+`__cf_bm` is Cloudflare's bot-management cookie being set over the Supabase
+Realtime WebSocket with a domain attribute the browser rejects. Supabase stores
+auth tokens in localStorage, not cookies, so **no auth or app functionality is
+affected**. No change made; changing cookie settings without evidence would be
+harmful.
+
+**Sentry `ERR_BLOCKED_BY_CLIENT` / CORS status null — blocked telemetry, not app
+errors.** `o4511421181526016.ingest.de.sentry.io` **is** matched by the current
+`connect-src` wildcard `https://*.ingest.de.sentry.io`, so this is not a CSP
+block. `ERR_BLOCKED_BY_CLIENT` + CORS with a null status is the textbook
+signature of a **browser extension or tracking-protection rule** (adblockers
+block Sentry ingest endpoints specifically). I did not disable error monitoring.
+Unverified: whether events actually reach Sentry from your browser — that needs
+a clean profile on your side, see section E.
+
+**`/owner/orders` aborted count requests — benign, explained, not fixed.**
+`useOwnerOrderCounts` fires **three** separate HEAD count queries on a
+`refetchInterval: 20_000`. React Query aborts in-flight queries on refetch,
+unmount and key change; supabase-js attaches an `AbortSignal`, so the browser
+reports `net::ERR_ABORTED`. I observed this in my own run while the dashboard
+rendered correctly. It is normal cancellation, not a failed query, and the
+counts are correct on the next tick. Left as-is — "fixing" it would add churn
+and risk the live-order board for zero user-visible benefit.
+
+**"Layout was forced before the page was fully loaded" — unclassified.**
+`index.html` loads a render-blocking `/theme-init.js` and the CSS is a normal
+stylesheet link, so nothing unusual is forced. I did not isolate the exact
+trigger. Listed as unresolved in section D rather than dismissed.
+
+---
+
+## C. Test results — commands actually executed
+
+| Command | Result |
+|---|---|
+| `npm run typecheck` | ✅ 75 errors = baseline 75, **0 new** |
+| `npm run lint` | ✅ **0 errors**, 23 warnings (all pre-existing) |
+| `npm run test` (vitest) | ✅ **270 passed / 40 files** (was 262; +8 new) |
+| `npm run build` | ✅ clean, 110 precache entries |
+| `npx playwright test` (run 1) | ⚠️ 20 passed, 1 failed |
+| `npx playwright test` (run 2) | ✅ **21 passed** |
+| `node scripts/repro-role-isolation.mjs` | ✅ **8/8** |
+| RLS impersonation (customer / owner / non-member / anon) | ✅ isolation intact |
+
+**Role-isolation harness (8/8), driving the real production build served with the
+production CSP headers:**
+
+```
+S1  owner: Dashboard button visible on customer landing after operator login   PASS
+S1  owner: clicking Dashboard reaches the OWNER dashboard (not /discover)       PASS
+S1  no unexpected console errors                                                PASS
+S2a owner: new tab on customer side is NOT silently signed in (security default) PASS
+S2b owner: an explicit 'Continue as owner' control is offered instead            PASS
+S2c owner: clicking it adopts the owner identity and lands on /dashboard         PASS
+S3  customer: Dashboard button is hidden on the customer landing page           PASS
+S4  switch owner->customer: no owner Dashboard button survives the switch        PASS
+```
+
+The full customer→owner order lifecycle e2e (place → accept → preparing → ready →
+cash → complete, verified from both ends) **passes**.
+
+**On the e2e flake:** run 1 failed `comprehensive-verification.spec.ts` C1
+("menu should list items", 0 Add buttons). It **passes in isolation** and
+**passed in full-suite run 2**, so it is a pre-existing parallel-execution flake
+against a single local Supabase, not a regression from this change.
+
+**Second verification pass (independent, per your requirement):** re-ran the
+isolation harness against a **freshly rebuilt** `dist` in a **fresh browser
+context** → 8/8. Re-ran the full e2e suite → 21/21. Re-read the final diff and
+found and fixed two defects **I had introduced**: a duplicated doc comment in
+`workspace.ts` and a comment describing an `adoptSlotId` parameter I had reverted.
+
+**Not tested (needs you):** real Razorpay checkout, live webhooks, production
+signed-in flows, Sentry event delivery, KDS tablet hardware, iOS/Safari.
+
+---
+
+## D. Remaining issues
+
+1. **CSP inline script — UNRESOLVED.** Not from our code, Razorpay, Sentry, or
+   Vercel. Leading hypothesis: browser extension. Needs the DevTools **Initiator**
+   column (section E).
+2. **Service-worker asset error — NOT REPRODUCED** in three simulations,
+   including a forced mid-session version swap. The current SW configuration
+   proved resilient. Cannot claim it is fixed; needs a production capture.
+3. **Layout warning — UNCLASSIFIED.** Not isolated to a specific cause.
+4. **Sentry delivery — UNVERIFIED.** Blocked by an extension in your browser;
+   cannot confirm events reach Sentry from here.
+5. **`auth-lock-noise` swallows one rejection class.** Unavoidable given the
+   upstream defect, now documented accurately. Flagging it explicitly because
+   you asked not to swallow errors — I did not add any new suppression, and the
+   existing one is a single anchored regex with negative tests.
+6. **`main` is 10 commits behind `backend-v2`** (confirmed). Decide whether
+   `backend-v2` is the long-lived trunk.
+7. **Not exercised:** Razorpay live checkout, webhook delivery, KDS on real
+   hardware, Safari/iOS, real multi-tab contention under load.
+8. **Pre-existing:** 75 typecheck errors (ratchet baseline), 23 lint warnings,
+   one parallel-flaky e2e spec.
+
+---
+
+## E. Proposed release
+
+**Branch:** `fix/role-isolation-2026-09-29` @ **`214c8a8`**
+**Base:** `0cb0d11` (the currently deployed commit)
+
+**Database compatibility:** none. No migrations, no schema change, no
+dependency change. Deploy is frontend-only and backward-compatible.
+
+**Config steps:** none required.
+
+**Release options:**
+
+- **Option A (recommended)** — deploy `214c8a8` directly. The change is additive;
+  if anything misbehaves, redeploying `0cb0d11` is a one-line rollback.
+- **Option B** — cherry-pick `214c8a8` onto `backend-v2` and deploy that, keeping
+  the production branch name.
+
+**Verification you should run after deployment:**
+
+1. Sign in as the owner at `/for-cafes/auth` → land on `/dashboard`.
+2. Open `https://cafeboost.golepu.in/` in a **new tab** → expect **"Continue as
+   owner"** (not "Sign in"), and **no** silent owner session.
+3. Click **"Continue as owner"** → must land on `/dashboard` as the owner.
+4. Sign in as a customer → `/` must show **"Sign in"**, never any owner control.
+5. Owner → sign out → sign in as customer in the same tab → no owner UI survives.
+6. **For the CSP item:** DevTools → Console → click the violation → send me the
+   **Initiator** value. That closes item D1 in one step.
+7. For Sentry: test in a clean profile / incognito with extensions disabled.
+
+**I have not deployed anything and will not without your explicit approval.**
+
+---
+
+## Reproducing this work
+
+```bash
+node scripts/serve-dist.mjs 4182          # dist + real vercel.json headers
+LOCAL_CSP_RELAX=1 node scripts/serve-dist.mjs 4181   # + local Supabase in connect-src
+node scripts/repro-role-isolation.mjs http://127.0.0.1:4181
+```
+
+`LOCAL_CSP_RELAX` exists **only** in this throwaway verification server. The
+production CSP in `vercel.json` is unmodified — note that it has no localhost
+entry, so replaying production headers locally blocks the local Supabase stack
+entirely (an early finding worth keeping).
