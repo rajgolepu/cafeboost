@@ -8,7 +8,7 @@ import { HeroParallax } from "@/components/HeroParallax";
 import { LiveMarquee } from "@/components/LiveMarquee";
 import { ScrollToSection } from "@/components/ScrollToSection";
 import { useLiveStats, useLiveCafes } from "@/hooks/useLiveData";
-import { mostRecentLiveUserId } from "@/integrations/supabase/sessionSlots";
+import { useAuth } from "@/hooks/useAuth";
 import { crossWorkspaceNavigate } from "@/lib/workspace";
 import {
   FadeInOnView,
@@ -214,9 +214,16 @@ const testimonials = [
 ];
 
 export default function Landing() {
-  // Operator session present → "Open dashboard" instead of Sign in (2026-09-26).
-  const [hasOperatorSession, setHasOperatorSession] = useState(false);
-  useEffect(() => { setHasOperatorSession(Boolean(mostRecentLiveUserId("operator"))); }, []);
+  // Operator session present → "Open dashboard" instead of Sign in.
+  //
+  // 2026-09-28 fix: was `Boolean(mostRecentLiveUserId("operator"))` — a
+  // localStorage probe meaning "does ANY operator slot exist in this browser
+  // profile", which is true for a customer sharing the profile with an owner
+  // and is NOT an authorization check. Now gated on the role of the identity
+  // this tab is actually authenticated as (user_roles under RLS), and it
+  // re-evaluates as the session/roles resolve instead of running once on mount.
+  const { hasRole, loading: authLoading } = useAuth();
+  const hasOperatorSession = !authLoading && (hasRole("owner") || hasRole("super_admin"));
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
   const liveStats = useLiveStats();
   const { cafes } = useLiveCafes(1);

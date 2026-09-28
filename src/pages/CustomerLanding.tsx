@@ -16,7 +16,7 @@ import { LiveMarquee } from "@/components/LiveMarquee";
 import { MeshGradient } from "@/components/MeshGradient";
 import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
 import { setActiveCafe } from "@/lib/cafeContext";
-import { mostRecentLiveUserId } from "@/integrations/supabase/sessionSlots";
+import { useAuth } from "@/hooks/useAuth";
 import { crossWorkspaceNavigate } from "@/lib/workspace";
 import {
   FadeInOnView,
@@ -91,11 +91,23 @@ const testimonials = [
 export default function CustomerLanding() {
   const navigate = useNavigate();
   const { cafes } = useLiveCafes(3);
-  // Operator session present → offer "Open dashboard" instead of Sign in
-  // (the owner complaint: customer logins auto-applied on return, owner
-  // logins were invisible on the public pages).
-  const [hasOperatorSession, setHasOperatorSession] = useState(false);
-  useEffect(() => { setHasOperatorSession(Boolean(mostRecentLiveUserId("operator"))); }, []);
+  // Operator session present → offer "Open dashboard" instead of Sign in.
+  //
+  // 2026-09-28 fix: this used to be `Boolean(mostRecentLiveUserId("operator"))`
+  // — "does ANY operator session slot exist in this browser profile". That is
+  // a localStorage probe, not an authorization check, so it was true for
+  // CUSTOMERS whose browser had an owner login slot left over (reproduced live:
+  // a customer signed in on the customer side still saw the owner-only
+  // "Open dashboard" button on "/"). It also never re-evaluated, because it
+  // ran once in a mount-only effect and did not track the auth session.
+  //
+  // The correct signal is the role of the identity THIS tab is actually
+  // authenticated as, resolved by useAuth from `user_roles` under the
+  // Own-roles RLS policy — the same trusted source every route guard uses.
+  // `loading` is included so the button cannot flash "Sign in" for an owner
+  // whose roles are still resolving (or the reverse).
+  const { hasRole, loading: authLoading } = useAuth();
+  const hasOperatorSession = !authLoading && (hasRole("owner") || hasRole("super_admin"));
   const liveStats = useLiveStats();
 
   useEffect(() => {
