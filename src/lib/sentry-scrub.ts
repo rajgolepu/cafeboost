@@ -14,11 +14,23 @@ export type SentryEvent = Parameters<
   NonNullable<Parameters<typeof Sentry.init>[0]["beforeSend"]>
 >[0];
 
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// 2026-09-28: also match the PERCENT-ENCODED "@" (%40). Supabase/PostgREST
+// URL-encodes filter values, so a customer email arrives as
+// `?email=eq.ram%40gmail.com` and the plain "@" pattern never matched it —
+// the address reached the error-tracking vendor unmasked.
+const EMAIL_RE = /[A-Za-z0-9._%+-]+(?:%40|@)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi;
 // Indian mobile numbers, optionally with +91 / 0 prefix, tolerating
 // separators. Avoids masking arbitrary 10-digit ids by requiring a
 // mobile-leading digit (6-9) and rejecting digits glued to the left side.
-const PHONE_RE = /(?<![\w@.\-+])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
+//
+// 2026-09-28: the lookbehind used to include "." to avoid matching inside
+// version numbers and domain names. That made it skip EVERY PostgREST phone
+// filter, because Supabase filters are written `?customer_phone=eq.9876543210`
+// and the "." in "eq." counted as a word char. Customer phone numbers were
+// therefore never masked in the one place app reads actually put them.
+// "." is now excluded from the lookbehind: over-masking a stray 10-digit
+// number is harmless, under-masking a customer's phone number is not.
+const PHONE_RE = /(?<![\w@-])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
 
 const SENSITIVE_KEY_RE =
   /^(password|pass|pwd|token|access_?token|refresh_?token|authorization|auth|secret|api_?key|apikey|phone|mobile|email|e-?mail|birthday|dob|aadhaar|aadhar|pan|gst_?no|gstin|card|cvv|otp|pin)$/i;
@@ -28,6 +40,31 @@ const MASKED = "[pii]";
 
 export function maskPiiString(value: string): string {
   return value.replace(EMAIL_RE, MASKED).replace(PHONE_RE, MASKED);
+}
+
+/**
+ * Mask PII in a full request URL.
+ *
+ * Sentry's `request.url` is the complete url INCLUDING the query string, so
+ * masking only `request.query_string` left the very values the scrubber
+ * exists to remove sitting in `url`. PostgREST puts customer filters in
+ * query params (`?customer_phone=eq.9876543210`), so this is the path by
+ * which customer contact details reached the error-tracking vendor.
+ *
+ * Only the query portion is rewritten — the path is left intact so error
+ * triage can still tell which endpoint failed. Hash and fragment are
+ * preserved so the URL stays unique for grouping.
+ */
+export function maskUrl(value: string): string {
+  if (!value) return value;
+  const hashIndex = value.indexOf("#");
+  const hash = hashIndex >= 0 ? value.slice(hashIndex) : "";
+  const withoutHash = hashIndex >= 0 ? value.slice(0, hashIndex) : value;
+  const qIndex = withoutHash.indexOf("?");
+  if (qIndex < 0) return maskPiiString(value);
+  const base = withoutHash.slice(0, qIndex);
+  const query = withoutHash.slice(qIndex + 1);
+  return `${base}?${maskPiiString(query)}${hash}`;
 }
 
 function keyIsSensitive(key: string): boolean {
@@ -96,6 +133,15 @@ export function scrubSentryEvent(event: SentryEvent): SentryEvent {
     }
     if (event.request.query_string) {
       event.request.query_string = maskPiiString(String(event.request.query_string));
+    }
+    // `request.url` is the FULL url and therefore also carries the query
+    // string — scrubbing only `query_string` leaked the exact values the line
+    // above exists to hide. Every app read goes through PostgREST, where
+    // customer filters are query params, e.g.
+    //   /rest/v1/orders?customer_phone=eq.9876543210
+    // so the masked query string must be spliced back into the url.
+    if (event.request.url) {
+      event.request.url = maskUrl(event.request.url);
     }
   }
 

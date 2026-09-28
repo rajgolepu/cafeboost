@@ -96,3 +96,43 @@ describe("scrubSentryEvent", () => {
     expect(out.tags?.environment).toBe("production");
   });
 });
+
+/**
+ * 2026-09-28: `request.url` is the full url INCLUDING the query string, so
+ * scrubbing only `request.query_string` leaked the exact customer values the
+ * scrubber exists to remove. PostgREST puts customer filters in query params
+ * (`?customer_phone=eq.9876543210`), so this was a live DPDP leak path into
+ * the error-tracking vendor.
+ */
+describe('scrubSentryEvent — request.url', () => {
+  it('masks a customer phone number embedded in the PostgREST query string', () => {
+    const event = scrubSentryEvent({
+      request: {
+        url: 'https://x.supabase.co/rest/v1/orders?customer_phone=eq.9876543210&select=id',
+      },
+      // minimal shape cast — the scrubber only reads what it knows
+    } as never);
+    const url = (event as unknown as { request: { url: string } }).request.url;
+    expect(url).not.toContain('9876543210');
+    expect(url).toContain('[pii]');
+    // The path must survive so triage can still identify the endpoint.
+    expect(url).toContain('/rest/v1/orders');
+  });
+
+  it('masks an email address in the query string', () => {
+    const event = scrubSentryEvent({
+      request: { url: 'https://x.supabase.co/rest/v1/profiles?email=eq.ram%40gmail.com' },
+    } as never);
+    const url = (event as unknown as { request: { url: string } }).request.url;
+    expect(url).not.toContain('gmail.com');
+    expect(url).toContain('[pii]');
+  });
+
+  it('leaves a query-free url intact', () => {
+    const event = scrubSentryEvent({
+      request: { url: 'https://cafeboost.golepu.in/app/menu' },
+    } as never);
+    const url = (event as unknown as { request: { url: string } }).request.url;
+    expect(url).toBe('https://cafeboost.golepu.in/app/menu');
+  });
+});
