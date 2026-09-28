@@ -633,3 +633,78 @@ npx vercel rollback
 **No database migration is required or permitted for this release.** If anyone
 proposes running a migration as part of this deploy, stop — there is no schema
 delta.
+
+---
+
+# Console-error re-investigation (2026-09-29, pre-release)
+
+Instrumented browser audits of **production** and the **local release
+candidate** (`scripts/audit-console.mjs`, `scripts/audit-auth.mjs`).
+
+## Headline: production is clean in a fresh profile
+
+`https://cafeboost.golepu.in/`, fresh Chromium profile, 7 public routes
+(`/`, `/discover`, `/for-cafes`, `/auth`, `/for-cafes/auth`, `/terms`,
+`/privacy`), anonymous, read-only:
+
+**0 console errors · 0 CSP violations · 0 uncaught exceptions · 0 unhandled
+rejections · 0 failed requests · 0 4xx/5xx** — on every route.
+
+Service worker: `registered=true active=activated controlled=true`,
+caches `workbox-precache-v2-https://cafeboost.golepu.in/` + `heavy-chunks-cache`,
+111 entries. The entry chunk the server advertises
+(`/assets/index-6u2sOo-b.js`) is present **in the cache and in the SW precache
+manifest**. The local release candidate is identically clean.
+
+The reported errors are therefore **profile-specific** (extensions, a stale
+worker, or multi-tab contention), not properties of the deployed application.
+
+## Per-issue classification
+
+| Reported issue | Reproduced? | Root cause | Action |
+|---|---|---|---|
+| Workbox asset failure | **No** (3 simulations + live prod) | — | none; documented |
+| CSP blocked inline script | **No** | not app/Razorpay/Sentry/Vercel | none; needs Initiator |
+| Supabase LockManager | **Yes** (static proof, both builds) | vendor hardcodes `_acquireLock(0,…)` | none possible; documented |
+| Sentry CORS/blocked | **No** | adblocker signature; ingest host IS CSP-allowed | none |
+| `__cf_bm` cookie | **No** | Supabase host is Cloudflare-fronted | none |
+| Layout forced | **No** | GSAP `useLayoutEffect` init before CSS loads (cold cache) | none; diagnostic only |
+| `/owner/orders` aborts | **Yes** | 3 count queries, 20 s poll, superseded in flight | **none — benign, see below** |
+
+### LockManager — static proof over both shipping builds
+
+- `lib/locks.js`: the message appears **exactly once**, inside
+  `if (acquireTimeout === 0)`, and that branch requests the lock with
+  `ifAvailable: true` — which returns `null` the instant another tab holds it.
+- Of the **15** `_acquireLock` call sites, **14** read
+  `this.lockAcquireTimeout`; only `_autoRefreshTokenTick` passes a hardcoded
+  `0`.
+- ⇒ `lockAcquireTimeout: 10_000` **provably cannot prevent this error.**
+
+A runtime reproduction was deliberately *not* attempted: an emulated
+LockManager would only prove the fake, not the browser's real lock semantics.
+
+### `/owner/orders` aborted requests — reproduced, benign
+
+Measured with a signed-in owner: `/owner/orders` produced **6 `ERR_ABORTED` in
+27 s** and `/dashboard` 1, while all 7 other owner routes produced **0**. The
+aborted URLs are exactly the three `orders` count queries from
+`useOwnerOrderCounts` (`refetchInterval: 20_000`). In the same windows:
+**0 real failures, 0 4xx/5xx, page rendered, no error card, no stuck spinner.**
+
+So React Query cancels its own superseded in-flight polls; the counts still
+resolve. This is wasted work and console noise, **not** a correctness defect.
+Changing the polling behaviour of the live order board is a functional change
+with real risk for zero user-visible benefit, so **no code was changed** — this
+is offered as a decision, not a fix.
+
+### Layout warning — classified
+
+Both head scripts are clean: `theme-init.js` only toggles a class and sets
+`content` attributes; `registerSW.js` registers on the `load` event. Neither
+reads layout. The only layout reads in the app are two `getBoundingClientRect`
+calls **inside pointer-move handlers** (`MagneticButton`). The remaining source
+is GSAP's `useGSAP` / ScrollTrigger initialising in `useLayoutEffect` before the
+render-blocking stylesheet finishes on a cold cache — a Chrome performance
+diagnostic with no functional consequence. **0 occurrences** observed in the
+audits.
