@@ -443,3 +443,71 @@ node scripts/repro-role-isolation.mjs http://127.0.0.1:4181
 production CSP in `vercel.json` is unmodified — note that it has no localhost
 entry, so replaying production headers locally blocks the local Supabase stack
 entirely (an early finding worth keeping).
+
+---
+
+# Appendix — Independent release-readiness review (2026-09-29, post-fix)
+
+Performed as a separate pass against the **real production build** served with the
+production `vercel.json` headers, using separate browser contexts and real
+authenticated sessions. 21/21 checks passed.
+
+| # | Scenario | Result |
+|---|---|---|
+| A1 | owner1 signs in at `/for-cafes/auth` → `/dashboard` | PASS |
+| A2 | new tab on `/` is anonymous, shows only "Continue as owner" | PASS |
+| A3 | adoption reaches `/dashboard` as the correct owner + tenant | PASS |
+| B1/B2 | customer sees **no** owner control on `/` or `/for-cafes` | PASS |
+| B3 | direct `#/dashboard` URL as customer is refused | PASS (→ `/for-cafes/auth`) |
+| C1–C4 | owner + customer tabs concurrent; cross-side navigation leaks nothing | PASS |
+| D1/D2 | owner survives reload and a simulated browser restart | PASS |
+| D3 | a **fully invalid** session is not restored as owner | PASS (→ `/for-cafes/auth`) |
+| E1–E4 | owner1 → owner2: no prior roles, cafe, or session identity retained | PASS |
+| F1 | URL params (`?adopt=`, `?role=`, `?continue=`) cannot force adoption | PASS |
+| F2 | forged/non-existent slot id is rejected | PASS |
+| F3 | tampering the slot registry does not grant owner access | PASS |
+| G1 | adopting an invalid token does not yield the dashboard | PASS (re-validated via `getUser()`) |
+
+## Session-lifetime matrix (separate harness)
+
+Both tokens, all four combinations:
+
+| access token | refresh token | behaviour | expected |
+|---|---|---|---|
+| expired | valid | recovers silently via refresh | ✅ correct |
+| expired | **invalid** | signs out → `/for-cafes/auth` | ✅ fail-closed |
+| **garbage** | valid | signs out (does *not* silently recover) | ✅ fail-closed (conservative) |
+| garbage | garbage | signs out → `/for-cafes/auth` | ✅ fail-closed |
+
+**Identical results on baseline `0cb0d11`** — verified by building `0cb0d11` in a
+throwaway git worktree and running the same harness. So none of the above is a
+regression introduced by `214c8a8`.
+
+## Two test bugs found in my own harness (not product defects)
+
+1. `page.goto()` to a URL differing only in the hash is a **same-document
+   navigation** — the page never re-boots, so a tampered session is never
+   re-read and the assertion silently observes the still-live post-sign-in
+   page. This produced a false "D3 FAIL" and a false "app doesn't validate
+   tokens" reading. Fixed by using `page.reload()`.
+2. `src/test/integration/product-audit.test.ts` ("anon sees public menus of
+   onboarded cafes only") selects its comparison cafe with
+   `... from cafes_safe where onboarding_completed and id <> $1 limit 1` —
+   **no `ORDER BY`, and no filter for a cafe that actually has menu items**.
+   Adding a second onboarded cafe with no menu items made it non-deterministic.
+   This is a **pre-existing test fragility** in the audit suite, not a product
+   defect, and it was triggered only by review fixtures. Fixtures were removed
+   and the suite is green again (270/270).
+
+## Residual risks carried into the release
+
+- **Shared-device takeover is now possible by one deliberate click.** The
+  "Continue as owner" control lets anyone with access to a browser profile that
+  holds an operator session take that session without a password. This is
+  inherent to the requested behaviour (owners must be able to get back to their
+  dashboard) and is bounded: it requires the same browser profile, and anyone
+  who can open DevTools there can already read the tokens out of localStorage
+  directly. The pre-fix design only protected against the *naive* case.
+- RLS/PostgREST remain the final data-access boundary in every scenario tested.
+- The prod CSP hash `sha256-95Lh1L4…` authorises a byte-string this app has
+  never shipped; it is inert and can be removed for hygiene.
