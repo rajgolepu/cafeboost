@@ -313,9 +313,18 @@ export default function Landing() {
                 <Button variant="ghost" size="sm" className="font-bold text-xs hidden sm:inline-flex">Sign in</Button>
               </Link>
             )}
-            <Link to="/for-cafes/auth">
-              <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow whitespace-nowrap">Start free</Button>
-            </Link>
+            {/* The marketing CTA and the account control are mutually
+                exclusive. Whenever an owner control is on screen — whether
+                this tab IS the owner ("Open dashboard") or it can adopt an
+                existing owner session ("Continue as owner") — the visitor
+                must never also be asked to "Start free". That is how a
+                signed-in owner ends up looking like a prospect, and it is
+                the mix that made the owner/customer sides feel "clubbed". */}
+            {!isOwnerHere && !hasAdoptableOperatorSlot && (
+              <Link to="/for-cafes/auth">
+                <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow whitespace-nowrap">Start free</Button>
+              </Link>
+            )}
           </div>
         </div>
       </header>

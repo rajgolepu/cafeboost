@@ -115,7 +115,7 @@ export default function CustomerLanding() {
   // Both are gated on `rolesLoaded`, so nothing renders while the role
   // lookup is in flight (which previously let the previous user's roles
   // show through).
-  const { isOwnerHere, hasAdoptableOperatorSlot, openDashboard } = useOwnerDashboardEntry();
+  const { isOwnerHere, openDashboard } = useOwnerDashboardEntry();
   const liveStats = useLiveStats();
 
   useEffect(() => {
@@ -139,15 +139,13 @@ export default function CustomerLanding() {
               <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={openDashboard}>
                 Open dashboard
               </Button>
-            ) : hasAdoptableOperatorSlot ? (
-              // The browser holds an owner login but THIS tab is anonymous.
-              // Offer an explicit, opt-in continuation — nothing is adopted
-              // until this is clicked, so a customer sharing the machine is
-              // never silently authenticated as the owner.
-              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={openDashboard}>
-                Continue as owner
-              </Button>
             ) : (
+              // The customer surface NEVER offers an owner handoff. A
+              // visitor who is not signed in is a customer here, full stop —
+              // even when the browser profile happens to hold an owner
+              // session. Handing the owner back is an operator-side concern
+              // and lives on /for-cafes, where the person is unambiguously
+              // on the owner side.
               <Link to="/auth">
                 <Button variant="ghost" size="sm" className="font-bold text-xs">Sign in</Button>
               </Link>
