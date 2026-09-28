@@ -19,6 +19,7 @@ import {
 import { format, subDays } from "date-fns";
 import { Progress } from "@/components/ui/progress";
 import { currencySymbol } from "@/lib/currency";
+import { logger } from "@/lib/logger";
 
 type Range = "7d" | "30d" | "90d";
 
@@ -162,13 +163,13 @@ export default function Dashboard() {
         _end: endDate,
       });
       if (error) {
-        console.error("[Dashboard] analytics error:", error);
+        logger.error("dashboard", "[Dashboard] analytics error:", error);
         toast.error("Failed to load dashboard data. Please try again later.");
       } else {
         setRpcData(data);
       }
     } catch (err) {
-      console.error("[Dashboard] unexpected error fetching analytics:", err);
+      logger.error("dashboard", "[Dashboard] unexpected error fetching analytics:", err);
       toast.error("An unexpected error occurred while loading analytics.");
     } finally {
       setLoadingStats(false);
@@ -181,7 +182,7 @@ export default function Dashboard() {
       const { error } = await supabase.rpc("refresh_cafe_analytics");
       if (error) {
         toast.error("Failed to refresh analytics");
-        console.error(error);
+        logger.error("dashboard", "error", error);
       } else {
         await fetchAnalytics();
         toast.success("Analytics updated");

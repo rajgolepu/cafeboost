@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { CustomerFavoritesService, type FavoriteMenuItem } from "@/services/customerFavoritesService";
 import { fmtMoney, currencySymbol } from "@/lib/currency";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
+import { logger } from "@/lib/logger";
 
 export default function CustomerFavorites() {
   const { user } = useAuth();
@@ -35,7 +36,7 @@ export default function CustomerFavorites() {
       const favs = await CustomerFavoritesService.getFavorites(cafe.id);
       setFavorites(favs);
     } catch (error) {
-      console.error("Error loading favorites:", error);
+      logger.error("customer-favorites", "Error loading favorites:", error);
       toast.error("Failed to load favorites");
     } finally {
       setLoading(false);
@@ -60,7 +61,7 @@ export default function CustomerFavorites() {
       toast.success("Removed from favorites");
       void loadData();
     } catch (error) {
-      console.error("Error removing favorite:", error);
+      logger.error("customer-favorites", "Error removing favorite:", error);
       toast.error("Failed to remove favorite");
     }
   };
@@ -75,7 +76,7 @@ export default function CustomerFavorites() {
       setEditNotes("");
       void loadData();
     } catch (error) {
-      console.error("Error updating notes:", error);
+      logger.error("customer-favorites", "Error updating notes:", error);
       toast.error("Failed to update notes");
     }
   };

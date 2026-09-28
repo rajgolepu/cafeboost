@@ -152,12 +152,28 @@ export async function webhookSecretFor(
 export async function refundPayment(
   keys: RazorpayKeys,
   razorpayPaymentId: string,
+  /**
+   * Idempotency key. Razorpay honours `x-razorpay-idempotency-key`: two calls
+   * with the same key return the SAME refund instead of moving money twice.
+   *
+   * Without it, the "network timeout after Razorpay already processed the
+   * refund" case is a real double-refund: the caller sees an error, retries,
+   * and the customer gets the money back twice. Callers should pass a stable
+   * value derived from the refund they intend (order id + amount + attempt),
+   * NOT a fresh random one, or it provides no protection at all.
+   */
+  idempotencyKey?: string,
 ): Promise<string> {
+  const headers: Record<string, string> = {
+    Authorization: rzpAuthHeader(keys),
+    "Content-Type": "application/json",
+  };
+  if (idempotencyKey) headers["x-razorpay-idempotency-key"] = idempotencyKey;
   const res = await fetch(
     `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}/refund`,
     {
       method: "POST",
-      headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({}),
     },
   );

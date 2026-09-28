@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { menuItemSchema } from "@/lib/validation";
 import { fmtMoney } from "@/lib/currency";
+import { logger } from "@/lib/logger";
 
 type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean; image_url: string | null };
 
@@ -35,7 +36,7 @@ export default function OwnerMenu() {
       .then(({ data, error }) => {
         if (error) {
           toast.error("Failed to load menu — please refresh");
-          console.error(error);
+          logger.error("owner-menu", "error", error);
         } else {
           setItems((data as MenuItem[]) ?? []);
         }

@@ -8,6 +8,7 @@ import { fmtDate, fmtTime } from "@/lib/datetime";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useStaffCafe } from "@/hooks/useStaffCafe";
+import { logger } from "@/lib/logger";
 
 type ShiftRow = { id: string; clock_in_at: string; clock_out_at: string | null; total_break_seconds: number };
 type OpenInfo = { open_shift: { id: string; clock_in_at: string } | null; open_break: { id: string; started_at: string } | null };
@@ -49,13 +50,13 @@ export default function StaffShift() {
       ]);
 
       if (statsError) {
-        console.error("Failed to load staff stats:", statsError);
+        logger.error("staff-shift", "Failed to load staff stats:", statsError);
         toast.error("Failed to load shift data");
         return;
       }
 
       if (histError) {
-        console.error("Failed to load shift history:", histError);
+        logger.error("staff-shift", "Failed to load shift history:", histError);
         toast.error("Failed to load shift history");
         return;
       }
@@ -63,7 +64,7 @@ export default function StaffShift() {
       setInfo(stats as StaffStats | null);
       setHistory((hist as ShiftRow[] | null) ?? []);
     } catch (err) {
-      console.error("Error loading shift data:", err);
+      logger.error("staff-shift", "Error loading shift data:", err);
       toast.error("Failed to load shift data");
     } finally {
       setLoading(false);
@@ -104,7 +105,7 @@ export default function StaffShift() {
         await refresh(); // refresh useStaffCafe so StaffDashboard re-fetches orders
       }
     } catch (err) {
-      console.error(`Error calling ${rpc}:`, err);
+      logger.error("staff-shift", "Error calling ${rpc}:", err);
       toast.error("An unexpected error occurred");
     } finally {
       await load();

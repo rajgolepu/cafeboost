@@ -1,5 +1,6 @@
 import { supabase } from '../integrations/supabase/client';
 import type { Database } from '../integrations/supabase/types';
+import { logger } from "@/lib/logger";
 
 type CustomerFavorite = Database['public']['Tables']['customer_favorites']['Row'];
 type CustomerFavoriteInsert = Database['public']['Tables']['customer_favorites']['Insert'];
@@ -29,7 +30,7 @@ export class CustomerFavoritesService {
             });
 
         if (error) {
-            console.error('Error fetching favorites:', error);
+            logger.error("favorites", "Error fetching favorites:", error);
             throw error;
         }
 
@@ -63,7 +64,7 @@ export class CustomerFavoritesService {
             .single();
 
         if (error) {
-            console.error('Error adding favorite:', error);
+            logger.error("favorites", "Error adding favorite:", error);
             throw error;
         }
 
@@ -80,7 +81,7 @@ export class CustomerFavoritesService {
             .eq('id', favoriteId);
 
         if (error) {
-            console.error('Error removing favorite:', error);
+            logger.error("favorites", "Error removing favorite:", error);
             throw error;
         }
     }
@@ -102,7 +103,7 @@ export class CustomerFavoritesService {
             .eq('menu_item_id', menuItemId);
 
         if (error) {
-            console.error('Error removing favorite by menu item:', error);
+            logger.error("favorites", "Error removing favorite by menu item:", error);
             throw error;
         }
     }
@@ -125,7 +126,7 @@ export class CustomerFavoritesService {
             .single();
 
         if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
-            console.error('Error checking favorite:', error);
+            logger.error("favorites", "Error checking favorite:", error);
             return false;
         }
 
@@ -144,7 +145,7 @@ export class CustomerFavoritesService {
             .single();
 
         if (error) {
-            console.error('Error updating favorite notes:', error);
+            logger.error("favorites", "Error updating favorite notes:", error);
             throw error;
         }
 
@@ -167,7 +168,7 @@ export class CustomerFavoritesService {
             .eq('cafe_id', cafeId);
 
         if (error) {
-            console.error('Error getting favorite count:', error);
+            logger.error("favorites", "Error getting favorite count:", error);
             return 0;
         }
 
@@ -198,7 +199,7 @@ export class CustomerFavoritesService {
             .order('added_at', { ascending: false });
 
         if (error) {
-            console.error('Error getting popular favorites:', error);
+            logger.error("favorites", "Error getting popular favorites:", error);
             return [];
         }
 

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/currency";
+import { logger } from "@/lib/logger";
 
 // Chef role is now a paired KDS device — only runners are real staff accounts.
 type StaffRole = "runner";
@@ -74,7 +75,7 @@ export default function OwnerStaff() {
     if (!qrFor || !qrCanvas) return;
     void QRCode.toCanvas(qrCanvas, inviteUrl(qrFor.token, qrFor.code), {
       width: 280, margin: 2, color: { dark: "#1a1a1a", light: "#ffffff" },
-    }).catch((e) => console.error("[QR]", e));
+    }).catch((e) => logger.error("owner-staff", "[QR]", e));
   }, [qrFor, qrCanvas, inviteUrl]);
 
   const createCode = async () => {

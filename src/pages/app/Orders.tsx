@@ -28,6 +28,7 @@ import { useDebouncedCallback } from "@/lib/utils";
 import { showSystemNotification } from "@/lib/systemNotifications";
 import { currencySymbol, fmtMoney } from "@/lib/currency";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
+import { logger } from "@/lib/logger";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
 type Order = OrderRow & {
@@ -350,7 +351,7 @@ export default function CustomerOrders() {
       sessionStorage.setItem("cafeboost:autoOpenCart", "true");
       navigate(`/app/menu?cafe=${cafe.slug}`);
     } catch (err) {
-      console.error("reorder error:", err);
+      logger.error("customer-orders", "reorder error:", err);
       toast.error("Could not reorder — please try again.");
     }
   };

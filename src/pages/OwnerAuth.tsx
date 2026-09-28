@@ -12,6 +12,7 @@ import { slugify } from "@/lib/validation";
 import { useAuth } from "@/hooks/useAuth";
 import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
 import { StateCitySelect } from "@/components/StateCitySelect";
+import { logger } from "@/lib/logger";
 
 type Mode = "signin" | "signup" | "forgot";
 type SignupStep = 1 | 2;
@@ -248,7 +249,7 @@ export default function OwnerAuth() {
         });
 
         if (cafeErr) {
-          console.error("[CafeCreation]", cafeErr);
+          logger.error("owner-auth", "[CafeCreation]", cafeErr);
           if (cafeErr.code === "23505") {
             setError("This cafe slug is already taken. Please try another one.");
           } else {
@@ -264,7 +265,7 @@ export default function OwnerAuth() {
         // sign-in's has_role('owner') check would reject them.
         const { error: promoteErr } = await supabase.rpc("become_cafe_owner");
         if (promoteErr) {
-          console.error("[BecomeCafeOwner]", promoteErr);
+          logger.error("owner-auth", "[BecomeCafeOwner]", promoteErr);
           setError("Cafe created, but couldn't complete owner setup. Please try again.");
           setCanRetryPromotion(true);
           setLoading(false);
@@ -277,7 +278,7 @@ export default function OwnerAuth() {
         try {
           await recordConsent("owner_signup");
         } catch (consentErr) {
-          console.error("[ConsentRecording]", consentErr);
+          logger.error("owner-auth", "[ConsentRecording]", consentErr);
         }
 
         // Refresh auth state so RequireRole sees the new 'owner' role

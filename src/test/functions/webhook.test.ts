@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 
 // Mock Deno global
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,6 +66,28 @@ const mockSupabase = client;
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => mockSupabase,
 }));
+
+// The webhook re-fetches the payment from Razorpay before trusting any money
+// state (2026-09-27): the HMAC only proves WHICH cafe the event is for — the
+// signing secret belongs to the cafe owner, so it cannot prove the payment is
+// real. That re-fetch is an outbound HTTPS call, so it must be mocked here or
+// every test would hit api.razorpay.com with the fake test key.
+const livePayments: Record<string, unknown> = {};
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  for (const k of Object.keys(livePayments)) delete livePayments[k];
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const m = /api\.razorpay\.com\/v1\/(payments|refunds)\/([A-Za-z0-9_]+)/.exec(url);
+    if (m) {
+      const rec = livePayments[m[2]];
+      if (!rec) return new Response('{"error":"not found"}', { status: 404 });
+      return new Response(JSON.stringify(m[1] === 'payments' ? { payment: rec } : { refund: rec }), { status: 200 });
+    }
+    return realFetch(input, init);
+  }) as unknown as typeof fetch;
+});
+afterEach(() => { globalThis.fetch = realFetch; });
 
 // Helper to sign payload
 async function sign(secret: string, body: string) {
@@ -167,6 +189,9 @@ describe('Razorpay Webhook Edge Function', () => {
     const body = JSON.stringify(payload);
     const signature = await sign('test_secret', body);
 
+    // Razorpay confirms the payment really exists (id, amount, notes).
+    livePayments['pay_123'] = payload.payload.payment.entity;
+
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { 'x-razorpay-signature': signature },
@@ -176,7 +201,8 @@ describe('Razorpay Webhook Edge Function', () => {
     const res = await handler(req);
     expect(res.status).toBe(200);
 
-    // Verify RPC call with the amount from the (signed) payload
+    // Verify RPC call — id/amount/notes all come from the RE-FETCHED payment,
+    // not from the (forgeable) request body.
     expect(mockSupabase.rpc).toHaveBeenCalledWith('record_payment_capture', expect.objectContaining({
       _order_id: 'order_123',
       _rzp_payment_id: 'pay_123',
@@ -232,6 +258,9 @@ describe('Razorpay Webhook Edge Function', () => {
     const body = JSON.stringify(payload);
     const signature = await sign('test_secret', body);
 
+    // Razorpay confirms the payment exists (and is genuinely failed).
+    livePayments['pay_123'] = payload.payload.payment.entity;
+
     const req = new Request('https://test.co', {
       method: 'POST',
       headers: { 'x-razorpay-signature': signature },
@@ -240,6 +269,33 @@ describe('Razorpay Webhook Edge Function', () => {
 
     const res = await handler(req);
     expect(res.status).toBe(200);
+  });
+
+  it('fails closed when Razorpay cannot confirm the payment exists', async () => {
+    // The signing secret is the CAFE OWNER'S (it lives in their own Razorpay
+    // dashboard), so a valid HMAC proves only WHICH cafe the event is for —
+    // not that the payment is real. If the re-fetch finds nothing, we must
+    // not touch money state, and we must return non-2xx so Razorpay retries.
+    const payload = {
+      event: 'payment.captured',
+      payload: { payment: { entity: {
+        id: 'pay_INVENTED', amount: 1000, order_id: 'rzp_ord_123',
+        status: 'captured', notes: { cafe_order_id: 'order_123' },
+      } } },
+    };
+    const body = JSON.stringify(payload);
+    const signature = await sign('test_secret', body);
+    // NOTE: livePayments['pay_INVENTED'] is deliberately NOT seeded.
+
+    const res = await handler(new Request('https://test.co', {
+      method: 'POST',
+      headers: { 'x-razorpay-signature': signature },
+      body,
+    }));
+
+    expect(res.status, 'must be non-2xx so Razorpay retries the event').toBeGreaterThanOrEqual(500);
+    expect(mockSupabase.rpc, 'must not record a capture for a payment Razorpay does not know about')
+      .not.toHaveBeenCalled();
   });
 
   it('surfaces RPC failures as 500 so Razorpay retries', async () => {
@@ -260,6 +316,7 @@ describe('Razorpay Webhook Edge Function', () => {
     };
     const body = JSON.stringify(payload);
     const signature = await sign('test_secret', body);
+    livePayments['pay_999'] = payload.payload.payment.entity;
 
     const res = await handler(new Request('https://test.co', {
       method: 'POST',

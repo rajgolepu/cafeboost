@@ -13,6 +13,7 @@ import { TableManagementService, type Table, type TableStatus } from "@/services
 import QRCode from "qrcode";
 import { qrUrl, qrPath } from "@/services/qrService";
 import { toast } from "sonner";
+import { logger } from "@/lib/logger";
 
 /**
  * Single canonical Cafe QR — one premium card, no duplicate variants.
@@ -55,7 +56,7 @@ export default function OwnerQR() {
       const tablesData = await TableManagementService.getTables(cafe.id);
       setTables(tablesData);
     } catch (error) {
-      console.error("Error fetching tables:", error);
+      logger.error("owner-qr", "Error fetching tables:", error);
       toast.error("Failed to load tables");
     } finally {
       setTableLoading(false);
@@ -131,7 +132,7 @@ export default function OwnerQR() {
       });
       fetchTables();
     } catch (error) {
-      console.error("Error creating table:", error);
+      logger.error("owner-qr", "Error creating table:", error);
       toast.error("Failed to create table");
     } finally {
       setIsCreating(false);
@@ -147,7 +148,7 @@ export default function OwnerQR() {
       toast.success("Table status updated");
       fetchTables();
     } catch (error) {
-      console.error("Error updating table status:", error);
+      logger.error("owner-qr", "Error updating table status:", error);
       toast.error("Failed to update status");
     }
   };
@@ -163,7 +164,7 @@ export default function OwnerQR() {
       setDeleteTableId(null);
       fetchTables();
     } catch (error) {
-      console.error("Error deleting table:", error);
+      logger.error("owner-qr", "Error deleting table:", error);
       toast.error("Failed to delete table");
       setDeleteTableId(null);
     }

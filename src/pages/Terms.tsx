@@ -2,6 +2,12 @@ import { Link } from "react-router-dom";
 import { LegalPageShell, LegalSection, LegalList } from "@/components/LegalPageShell";
 
 /**
+ * v1.2 (2026-09-28): added the commercial terms a paid B2B product in India
+ * actually needs and that were missing — GST exclusive pricing with a valid
+ * GSTIN, auto-renewal and cancellation mechanics, refund policy pointer, and
+ * governing law + jurisdiction. Still requires professional legal review before
+ * production sign-off; see docs/LEGAL_COMPLIANCE_2026-09.md.
+ *
  * Public terms of use. Kept deliberately short and readable — CafeBoost is
  * software connecting you with the cafe you order from; the cafe is the
  * seller of the food. Anything beyond that structure (entity names,
@@ -18,7 +24,7 @@ const SUPPORT_EMAIL = "support@golepu.in";
 
 export default function TermsPage() {
   return (
-    <LegalPageShell title="Terms of use" updated="10 September 2026">
+    <LegalPageShell title="Terms of use" updated="28 September 2026">
       <p>
         These terms apply when you use the CafeBoost app or website to order from,
         book a table at, or earn loyalty with a participating cafe. By creating an
@@ -60,6 +66,19 @@ export default function TermsPage() {
         />
       </LegalSection>
 
+      <LegalSection heading="Cafe subscriptions, fees and GST">
+        <LegalList
+          items={[
+            "Cafes subscribe to CafeBoost software on a paid plan. Plan pricing, billing period, renewal and cancellation are shown at checkout before you confirm.",
+            "All plan prices are exclusive of GST. GST is charged at the prevailing rate on the taxable supply of software and shown separately at checkout; a valid GSTIN on your account is used for the invoice.",
+            "Subscriptions renew automatically at the end of the billing period unless cancelled. You can cancel at any time in Settings → Billing; cancellation takes effect at the end of the period already paid for, and we do not pro-rate part-periods unless we say so.",
+            "Refunds of subscription fees are governed by the plan's refund policy shown at checkout. Where a statutory consumer right applies, that right is unaffected.",
+            "We may change plan pricing with reasonable notice before your next renewal. We will not increase the price of a period you have already paid for.",
+            "Late or failed payment may suspend cafe-facing features after a notice period. Your customer data is retained and restored on payment.",
+          ]}
+        />
+      </LegalSection>
+
       <LegalSection heading="Acceptable use">
         <p>
           Don't misuse the service: no fraudulent orders or payments, no scraping, no
@@ -76,6 +95,17 @@ export default function TermsPage() {
           the affected transaction. Disputes about food, refunds of food money, or
           service at the cafe are with the cafe. Nothing here limits rights you have as
           a consumer under law, including the Consumer Protection Act 2019.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Governing law and disputes">
+        <p>
+          These terms are governed by the laws of India. The courts at Bengaluru,
+          Karnataka have exclusive jurisdiction over any dispute arising from them,
+          except that nothing here takes away a statutory right to approach a
+          consumer forum, or the right of a consumer under the Consumer Protection
+          Act 2019. Before litigating, please write to us at the support address
+          below — most disputes are resolved there in days.
         </p>
       </LegalSection>
 

@@ -5,7 +5,12 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  // Build output. `dist` is the production build; `dev-dist` is written by
+  // vite-plugin-pwa when devOptions is enabled (the service worker +
+  // workbox bundle). Both are generated and must never be linted or
+  // committed — workbox ships eslint-disable comments for rules this
+  // project does not use, which produced 10 spurious lint errors.
+  { ignores: ["dist", "dist/**", "dev-dist", "dev-dist/**"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

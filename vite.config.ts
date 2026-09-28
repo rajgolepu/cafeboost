@@ -108,8 +108,15 @@ export default defineConfig(() => ({
         //  - *.png (icon-512.png 182KB, apple-touch-icon 44KB, …): PWA
         //    install icons; fetched by the browser only when the install
         //    UI/manifest needs them, runtime-cached on first use.
-        // Customer route chunks (route-app-*) stay precached so a
-        // QR-scanned customer is fully offline-capable.
+        // Customer route chunks (route-app-*) stay precached so the menu,
+        // cart and cafe pages open without a network round-trip.
+        //
+        // This is SHELL precaching, not offline ordering: the cart persists
+        // to localStorage, but placing an order is a server transaction and
+        // needs connectivity. The old comment here claimed customers were
+        // "fully offline-capable", which was never true — there is no outbox
+        // and no replay queue (audit 2026-09-27). submitOrder() now detects
+        // the offline case and says so instead of hanging on a dead socket.
         globIgnores: [
           '**/vendor-charts-*.js',
           '**/QrScannerDialog-*.js',

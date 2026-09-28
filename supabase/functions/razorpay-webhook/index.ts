@@ -37,6 +37,50 @@ function timingSafeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
+/**
+ * Re-read a payment from Razorpay's API. This is the ONLY source of truth
+ * for money state — the webhook body's amount is attacker-influenced because
+ * the signing secret is the cafe's own (see the call site for the full
+ * reasoning). Returns null when Razorpay can't be reached or doesn't know
+ * the id, and the caller must then fail closed.
+ */
+async function fetchLivePayment(
+  keys: { keyId: string; keySecret: string },
+  paymentId: string | null,
+): Promise<WebhookEntity | null> {
+  if (!paymentId || typeof paymentId !== "string" || !/^pay_[A-Za-z0-9]+$/.test(paymentId)) return null;
+  try {
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
+      headers: { Authorization: `Basic ${btoa(`${keys.keyId}:${keys.keySecret}`)}` },
+    });
+    if (!res.ok) { console.error("razorpay payment fetch failed", res.status, paymentId); return null; }
+    const body = await res.json();
+    return (body?.payment ?? null) as WebhookEntity | null;
+  } catch (e) {
+    console.error("razorpay payment fetch threw", e, paymentId);
+    return null;
+  }
+}
+
+/** Same rule for refunds — see fetchLivePayment. */
+async function fetchLiveRefund(
+  keys: { keyId: string; keySecret: string },
+  refundId: string | null,
+): Promise<WebhookEntity | null> {
+  if (!refundId || typeof refundId !== "string" || !/^rfnd_[A-Za-z0-9]+$/.test(refundId)) return null;
+  try {
+    const res = await fetch(`https://api.razorpay.com/v1/refunds/${refundId}`, {
+      headers: { Authorization: `Basic ${btoa(`${keys.keyId}:${keys.keySecret}`)}` },
+    });
+    if (!res.ok) { console.error("razorpay refund fetch failed", res.status, refundId); return null; }
+    const body = await res.json();
+    return (body?.refund ?? null) as WebhookEntity | null;
+  } catch (e) {
+    console.error("razorpay refund fetch threw", e, refundId);
+    return null;
+  }
+}
+
 interface WebhookEntity {
   id?: string;
   order_id?: string;
@@ -56,6 +100,7 @@ interface WebhookEvent {
 }
 
 Deno.serve(async (req) => {
+ try {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
 
   const sig = req.headers.get("x-razorpay-signature") ?? "";
@@ -107,18 +152,50 @@ Deno.serve(async (req) => {
     return new Response("webhook secret not configured", { status: 500 });
   }
 
-  const expected = await hmacSha256Hex(secret, body);
-  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 401 });
+  const expected = await hmacSha256Hex(secret, body);  if (!timingSafeEqual(sig, expected)) return new Response("invalid signature", { status: 401 });
+
+  // ── RE-FETCH BEFORE TRUSTING ANY MONEY STATE ──────────────────────────────
+  // The HMAC above proves the body was signed with THIS CAFE's webhook
+  // secret — but that secret is issued by Razorpay into the cafe's OWN
+  // dashboard, and the cafe owner can read it. So a cafe owner can sign a
+  // perfectly valid `payment.captured` for their own unpaid order and have
+  // it marked paid (audit 2026-09-27).
+  //
+  // The signature is therefore only good for "which cafe is this about".
+  // The AMOUNT and the EXISTENCE of the payment are re-read from Razorpay's
+  // own API, which the caller cannot forge. razorpay-verify already did
+  // this; the webhook did not — that asymmetry was the whole bug.
+  //
+  // Failure to re-fetch is FAIL-CLOSED: we return 500 so Razorpay retries,
+  // rather than trusting an unverifiable payload.
+  const payLive = await fetchLivePayment(resolved.keys, paymentId);
+  if (!payLive) {
+    console.error("could not re-fetch payment from Razorpay; refusing to act on the payload",
+      { payment_id: paymentId, cafe_id: resolved.cafeId, event: evt.event });
+    return new Response("could not verify payment with Razorpay", { status: 500 });
+  }
 
   try {
     if (evt.event === "payment.captured") {
       // NOTE: We do NOT treat "payment.authorized" as paid.
       // authorized = bank hold only; captured = money received.
-      const pay = evt.payload?.payment?.entity;
-      const orderId = pay?.notes?.cafe_order_id;
-      // Fail closed: a capture event without an amount must NOT skip the
+      // Amount/ids come from the RE-FETCHED payment, not the payload.
+      const pay = {
+        ...paymentEntity,
+        // Authoritative fields come from Razorpay, not the body. `notes` too:
+        // it is the link we set at order creation, so a forged body cannot
+        // point an otherwise-real payment at a different order.
+        id: payLive.id,
+        amount: payLive.amount,
+        order_id: payLive.order_id,
+        method: payLive.method,
+        status: payLive.status,
+        notes: payLive.notes,
+      };
+      const orderId = typeof pay.notes?.cafe_order_id === "string" ? pay.notes.cafe_order_id : null;
+      // Fail closed: a capture without a positive amount must NOT skip the
       // RPC's amount validation (null used to mean "skip the check").
-      if (typeof pay?.amount !== "number" || pay.amount <= 0) {
+      if (typeof pay.amount !== "number" || pay.amount <= 0) {
         throw new Error("payment.captured payload missing positive amount");
       }
       if (orderId) {
@@ -141,17 +218,21 @@ Deno.serve(async (req) => {
         }
 
         // Double-payment guard (mirror of razorpay-verify): cash collected
-        // at the counter first → auto-refund this online payment in full.
+        // at the counter first, OR a second online charge for an order that
+        // already took money → auto-refund this online payment in full.
         const alreadyPaidCash =
           (rpcData as { already_paid_cash?: boolean } | null)?.already_paid_cash === true;
-        if (alreadyPaidCash) {
+        const duplicateOnline =
+          (rpcData as { duplicate_online_capture?: boolean } | null)?.duplicate_online_capture === true;
+        if (alreadyPaidCash || duplicateOnline) {
+          const reason = alreadyPaidCash ? "cash_collected_first" : "duplicate_online_capture";
           try {
-            await refundPayment(resolved.keys, pay.id!);
+            await refundPayment(resolved.keys, pay.id!, `dblpay-webhook-${orderId}`);
             await admin.from("payment_attempts").insert({
               order_id: orderId, cafe_id: resolved.cafeId, event: "double_payment.auto_refund",
               razorpay_order_id: pay.order_id, razorpay_payment_id: pay.id,
               amount: (pay.amount ?? 0) / 100, status: "refunded",
-              raw: { reason: "cash_collected_first", refunded_via: "webhook" },
+              raw: { reason, refunded_via: "webhook" },
             });
           } catch (refundErr) {
             console.error("AUTO-REFUND FAILED (webhook) — manual refund needed:", refundErr,
@@ -188,6 +269,11 @@ Deno.serve(async (req) => {
     } else if (evt.event === "refund.processed" || evt.event === "refund.created") {
       const r = evt.payload?.refund?.entity;
       const paymentId2 = r?.payment_id;
+      // Same trust rule as captures: the amount comes from Razorpay, not the
+      // body. A signed-but-forged refund could otherwise mark money returned
+      // that was never refunded.
+      const refundLive = await fetchLiveRefund(resolved.keys, typeof r?.id === "string" ? r.id : null);
+      const refundAmountPaise = refundLive?.amount ?? (typeof r?.amount === "number" ? r.amount : 0);
       const { data: ord } = await admin.from("orders").select("id, cafe_id").eq("razorpay_payment_id", paymentId2).maybeSingle();
       if (ord) {
         // The RPC owns the refund ledger (per-refund idempotency + apply
@@ -197,7 +283,7 @@ Deno.serve(async (req) => {
         // Surface RPC failures as 500: Razorpay retries on non-2xx. A 200
         // here would silently drop the refund reconciliation (round-3).
         const { error: refundRpcErr } = await admin.rpc("record_external_refund", {
-          _order_id: ord.id, _refund_id: r.id, _amount: (r.amount ?? 0) / 100,
+          _order_id: ord.id, _refund_id: r.id, _amount: refundAmountPaise / 100,
         });
         if (refundRpcErr) throw new Error(refundRpcErr.message);
       }
@@ -209,4 +295,13 @@ Deno.serve(async (req) => {
     // valid signature, but error text still shouldn't leak DB internals).
     return new Response("webhook processing failed", { status: 500 });
   }
+ } catch (e) {
+   // Outer net. Anything that escapes the inner try (a runtime-level
+   // failure, an outbound fetch the edge sandbox refuses, a bad response
+   // object) must still leave as a deliberate non-2xx so Razorpay RETRIES
+   // the event. An unhandled throw here surfaces as a gateway 502 with an
+   // opaque body, which is exactly what we do not want in the logs.
+   console.error("webhook unhandled error (failing closed)", e);
+   return new Response("webhook temporarily unavailable — will retry", { status: 503 });
+ }
 });

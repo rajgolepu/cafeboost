@@ -324,7 +324,13 @@ export default function KDSPage() {
         </div>
       </header>
       <main className="p-4">
-        <div className="flex gap-4 overflow-x-auto pb-4">
+        {/* A kitchen tablet is landscape (often 750–1024 CSS px). At
+            min-w-[280px] per column + gaps, three columns needed ~880px and
+            the board scrolled sideways — during service the kitchen could not
+            see all three stages at once. md: switches to an equal 3-up grid
+            that fits ~768px; below that the horizontal scroll is still the
+            right behaviour on a phone used as a spare display. */}
+        <div className="flex gap-4 overflow-x-auto pb-4 md:grid md:grid-cols-3 md:overflow-visible">
           <Column title="New tickets" list={[...groups.placed, ...groups.accepted]} icon={ChefHat} accent="text-blue-500" />
           <Column title="Cooking" list={groups.preparing} icon={Flame} accent="text-accent" />
           <Column title="Ready for runner" list={groups.ready} icon={CheckCircle2} accent="text-green-500" />

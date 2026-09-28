@@ -419,6 +419,138 @@ describe('P0 function-ACL crash safety + refund guards (integration)', () => {
       }
     });
   });
+
+  // ── F. cafes_safe must be READ-ONLY and must not publish GSTIN ──────────
+  // cafes_safe is a plain view with no security_invoker, so it runs as its
+  // owner and bypasses the RLS on `cafes` — it is deliberately the one public
+  // window onto the directory. That makes its GRANTs critical: it used to
+  // carry INSERT/UPDATE/DELETE/TRUNCATE for anon, and a simple view is
+  // auto-updatable, so an anonymous caller could flip a tenant's payment
+  // settings and DELETE the cafe row (cascading its orders). Proven live.
+  describe('F. cafes_safe is a read-only public window', () => {
+    it('anon has SELECT and nothing else on cafes_safe', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const { rows } = await pool.query<{ privilege_type: string }>(
+        `select distinct privilege_type from information_schema.role_table_grants
+         where table_schema = 'public' and table_name = 'cafes_safe' and grantee = 'anon'`,
+      );
+      const privs = rows.map((r) => r.privilege_type).sort();
+      expect(privs, 'cafes_safe must be SELECT-only for anon — a write grant is an unauthenticated write to cafes')
+        .toEqual(['SELECT']);
+    });
+
+    it('authenticated has SELECT and nothing else on cafes_safe', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const { rows } = await pool.query<{ privilege_type: string }>(
+        `select distinct privilege_type from information_schema.role_table_grants
+         where table_schema = 'public' and table_name = 'cafes_safe' and grantee = 'authenticated'`,
+      );
+      expect(rows.map((r) => r.privilege_type).sort()).toEqual(['SELECT']);
+    });
+
+    it('anon cannot UPDATE a cafe through the view', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        const err = await client.query(
+          "update public.cafes_safe set online_payments_enabled = true where slug = 'brew-and-bite'",
+        ).then(() => null).catch((e: Error) => e);
+        expect(err, 'anon UPDATE must be refused').not.toBeNull();
+        expect(err!.message).toMatch(/permission denied/i);
+      } finally {
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('anon cannot DELETE a cafe through the view', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const client = await pool.connect();
+      try {
+        await client.query('set role anon');
+        const err = await client.query(
+          "delete from public.cafes_safe where slug = 'brew-and-bite'",
+        ).then(() => null).catch((e: Error) => e);
+        expect(err, 'anon DELETE must be refused').not.toBeNull();
+        expect(err!.message).toMatch(/permission denied/i);
+        // and the cafe must still be there
+        const { rows } = await client.query(
+          "select count(*)::int as n from public.cafes_safe where slug = 'brew-and-bite'",
+        );
+        expect(rows[0].n, 'the cafe must survive the attempted delete').toBe(1);
+      } finally {
+        await client.query('reset role');
+        client.release();
+      }
+    });
+
+    it('cafes_safe does not expose the GSTIN column', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const { rows } = await pool.query<{ n: number }>(
+        `select count(*)::int as n from information_schema.columns
+         where table_schema = 'public' and table_name = 'cafes_safe' and column_name = 'gstin'`,
+      );
+      expect(rows[0].n, 'gstin must not be readable by anyone browsing the directory').toBe(0);
+    });
+
+    it('get_cafe_invoice_details refuses anon and an unrelated customer, allows the owner', async (ctx) => {
+      if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
+      const cafe = (await pool.query(
+        "select id, owner_user_id from public.cafes where slug = 'brew-and-bite' limit 1",
+      )).rows[0];
+
+      // anon → refused
+      const c1 = await pool.connect();
+      try {
+        await c1.query('set role anon');
+        const r = await c1.query('select public.get_cafe_invoice_details($1) as r', [cafe.id]);
+        expect(r.rows[0].r).toHaveProperty('error');
+        expect(r.rows[0].r.gstin, 'anon must not receive the gstin').toBeUndefined();
+      } finally { await c1.query('reset role'); c1.release(); }
+
+      // an authenticated user with NO relationship to the cafe → refused.
+      // (Must be a genuine stranger: demo@cafeboost.test has orders here and
+      // is correctly allowed, which is the point of the customer branch.)
+      const stranger = (await pool.query(
+        `select u.id from auth.users u
+          where u.id <> $1
+            and not exists (select 1 from public.orders o where o.customer_user_id = u.id and o.cafe_id = $2)
+            and not exists (select 1 from public.bookings b where b.customer_user_id = u.id and b.cafe_id = $2)
+            and not exists (select 1 from public.cafes c where c.owner_user_id = u.id)
+          limit 1`,
+        [cafe.owner_user_id, cafe.id],
+      )).rows[0];
+      expect(stranger, 'need at least one unrelated user to test the deny path').toBeTruthy();
+      const c2 = await pool.connect();
+      try {
+        await c2.query('set role authenticated');
+        await c2.query('select set_config($1,$2,false)', [
+          'request.jwt.claims', JSON.stringify({ role: 'authenticated', sub: stranger.id }),
+        ]);
+        const r = await c2.query('select public.get_cafe_invoice_details($1) as r', [cafe.id]);
+        expect(r.rows[0].r).toEqual({ error: 'Not authorised' });
+      } finally {
+        await c2.query("select set_config('request.jwt.claims','',false)");
+        await c2.query('reset role'); c2.release();
+      }
+
+      // the owner → gets the invoice details
+      const c3 = await pool.connect();
+      try {
+        await c3.query('set role authenticated');
+        await c3.query('select set_config($1,$2,false)', [
+          'request.jwt.claims', JSON.stringify({ role: 'authenticated', sub: cafe.owner_user_id }),
+        ]);
+        const r = await c3.query('select public.get_cafe_invoice_details($1) as r', [cafe.id]);
+        expect(r.rows[0].r, 'owner must still get the invoice identity').toHaveProperty('name');
+        expect(r.rows[0].r).toHaveProperty('gstin');
+      } finally {
+        await c3.query("select set_config('request.jwt.claims','',false)");
+        await c3.query('reset role'); c3.release();
+      }
+    });
+  });
 });
 
 /** Identity signature strings for has_function_privilege. */

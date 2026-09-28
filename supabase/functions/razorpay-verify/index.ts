@@ -159,17 +159,25 @@ Deno.serve(async (req) => {
     }
 
     // Double-payment guard: cash was collected at the counter while this
-    // online payment completed. Refund the online payment in full — the
-    // customer must never be charged twice for one order.
+    // online payment completed, OR this is a second online charge for an
+    // order that already took money (double-tapped Pay). Refund the online
+    // payment in full — the customer must never be charged twice for one
+    // order.
     const alreadyPaidCash =
       !rpcErr && (rpcData as { already_paid_cash?: boolean } | null)?.already_paid_cash === true;
-    if (alreadyPaidCash) {
+    const duplicateOnline =
+      !rpcErr && (rpcData as { duplicate_online_capture?: boolean } | null)?.duplicate_online_capture === true;
+    if (alreadyPaidCash || duplicateOnline) {
+      const reason = alreadyPaidCash ? "cash_collected_first" : "duplicate_online_capture";
       try {
-        await refundPayment(keys, razorpay_payment_id);
+        // Stable idempotency key: same order + same payment always produces
+        // the same key, so a retry after a timeout re-uses the original
+        // refund instead of paying the customer back twice.
+        await refundPayment(keys, razorpay_payment_id, `dblpay-verify-${order_id}`);
         await admin.from("payment_attempts").insert({
           order_id: order_id, cafe_id: order.cafe_id, event: "double_payment.auto_refund",
           razorpay_order_id, razorpay_payment_id, amount: payment.amount / 100,
-          status: "refunded", raw: { reason: "cash_collected_first", refunded_via: "verify" },
+          status: "refunded", raw: { reason, refunded_via: "verify" },
         });
       } catch (refundErr) {
         // Refund failed (Razorpay outage?): flag loudly for manual refund —

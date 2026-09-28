@@ -5,6 +5,7 @@ import { useActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/currency";
+import { logger } from "@/lib/logger";
 import type { Database } from "@/integrations/supabase/types";
 
 type MenuItem = Database["public"]["Tables"]["menu_items"]["Row"];
@@ -105,6 +106,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setOrdering(true);
     try {
+      // Fail fast and legibly when there is no network. Without this the
+      // fetch hangs against a dead socket and the customer is left staring
+      // at a spinner on a busy cafe counter with no idea why. (There is no
+      // offline outbox — placing an order is a server transaction.)
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const e = new Error("You're offline. Your cart is saved — reconnect to place the order.");
+        toast.error(e.message);
+        return null;
+      }
       const result = await placeOrder({
         cafeId: cafe.id,
         customerUserId: user.id,
@@ -119,7 +129,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast.success(`Order placed · ${fmtMoney(result.totalAmount, cafe?.currency)}`);
       return { id: result.id, total: result.totalAmount };
     } catch (e: unknown) {
-      toast.error((e as Error).message || "Could not place order");
+      // A network drop mid-flight surfaces as a generic TypeError; give the
+      // customer the same actionable message as the offline pre-check.
+      const msg = (e as Error)?.message || "";
+      const isNetwork = /fetch|network|failed to fetch|load failed/i.test(msg);
+      const text = isNetwork
+        ? "Connection lost. Your cart is saved — please try again."
+        : msg || "Could not place order";
+      toast.error(text);
+      logger.error("cart", isNetwork ? "order submission failed (network)" : "order submission failed", e);
       return null;
     } finally {
       setOrdering(false);

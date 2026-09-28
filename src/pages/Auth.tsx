@@ -12,6 +12,7 @@ import { normalizePhone, requestOtp, verifyOtp, saveDetails } from "@/services/o
 import { getActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
+import { logger } from "@/lib/logger";
 
 /**
  * Customer auth page (/auth) — PHONE-OTP ONLY.
@@ -161,7 +162,7 @@ export default function Auth() {
       try {
         await recordConsent("signup");
       } catch (consentErr) {
-        console.error("consent recording failed", consentErr);
+        logger.error("auth", "consent recording failed", consentErr);
         toast.error("Account created, but we couldn't record your policy acceptance. Please try again from your profile.");
       }
       // The profile in context was fetched at session bootstrap — i.e. with

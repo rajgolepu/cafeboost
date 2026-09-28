@@ -24,6 +24,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { setActiveCafe } from "@/lib/cafeContext";
 import { toast } from "sonner";
+import { logger } from "@/lib/logger";
 
 type Booking = {
   id: string;
@@ -82,7 +83,7 @@ export default function CustomerBookings() {
         .select("*, cafe:cafes_safe(name, address, slug)")
         .eq("customer_user_id", user.id)
         .order("booking_date", { ascending: false });
-      if (error) { console.error(error); toast.error("Couldn't load your bookings. Please try again."); }
+      if (error) { logger.error("customer-bookings", "error", error); toast.error("Couldn't load your bookings. Please try again."); }
       else { setBookings((data ?? []) as unknown as Booking[]); }
       setLoading(false);
     };

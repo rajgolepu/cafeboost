@@ -40,13 +40,18 @@ export default function CustomerInvoice() {
       if (!o) { setLoading(false); return; }
       if (o.payment_status === "paid") { confirmed = true; clearInterval(timer); }
       setOrder(o);
-      const [{ data: oi }, { data: c }] = await Promise.all([
+      const [{ data: oi }, { data: inv }] = await Promise.all([
         supabase.from("order_items").select("id, name, price, quantity").eq("order_id", id),
-        supabase.from("cafes_safe").select("name, address, city, phone, email, currency, tax_rate, gstin").eq("id", o.cafe_id).maybeSingle(),
+        // gstin no longer lives on the public cafes_safe view (audit
+        // 2026-09-28: it let any visitor harvest every tenant's tax id).
+        // This RPC returns the invoice identity only to a customer who has
+        // an order/booking at that cafe, or its owner/staff.
+        supabase.rpc("get_cafe_invoice_details", { _cafe_id: o.cafe_id }),
       ]);
       if (cancelled) return;
       setItems((oi as Item[]) ?? []);
-      setCafe((c as Cafe) ?? null);
+      const invJson = inv as unknown as Cafe & { error?: string } | null;
+      setCafe(invJson && !invJson.error ? invJson : null);
       setLoading(false);
     };
     const timer = setInterval(() => {

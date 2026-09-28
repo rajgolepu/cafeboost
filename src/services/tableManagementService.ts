@@ -4,6 +4,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { logger } from "@/lib/logger";
 
 export type Table = Database["public"]["Tables"]["tables"]["Row"];
 export type TableStatus = Database["public"]["Enums"]["table_status"];
@@ -44,7 +45,7 @@ export class TableManagementService {
       .order("table_number");
 
     if (error) {
-      console.error("Error fetching tables:", error);
+      logger.error("tables", "Error fetching tables:", error);
       throw error;
     }
 
@@ -62,7 +63,7 @@ export class TableManagementService {
       .maybeSingle();
 
     if (error) {
-      console.error("Error fetching table:", error);
+      logger.error("tables", "Error fetching table:", error);
       throw error;
     }
 
@@ -89,7 +90,7 @@ export class TableManagementService {
       .single();
 
     if (error) {
-      console.error("Error creating table:", error);
+      logger.error("tables", "Error creating table:", error);
       throw error;
     }
 
@@ -108,7 +109,7 @@ export class TableManagementService {
     });
 
     if (error) {
-      console.error("Error updating table status:", error);
+      logger.error("tables", "Error updating table status:", error);
       throw error;
     }
 
@@ -133,7 +134,7 @@ export class TableManagementService {
     });
 
     if (error) {
-      console.error("Error fetching available tables:", error);
+      logger.error("tables", "Error fetching available tables:", error);
       throw error;
     }
 
@@ -215,7 +216,7 @@ export class TableManagementService {
       .single();
 
     if (error) {
-      console.error("Error updating table:", error);
+      logger.error("tables", "Error updating table:", error);
       throw error;
     }
 
@@ -232,7 +233,7 @@ export class TableManagementService {
       .eq("id", tableId);
 
     if (error) {
-      console.error("Error deleting table:", error);
+      logger.error("tables", "Error deleting table:", error);
       throw error;
     }
   }
@@ -270,7 +271,7 @@ export class TableManagementService {
       .order("table_number");
 
     if (error) {
-      console.error("Error fetching tables by status:", error);
+      logger.error("tables", "Error fetching tables by status:", error);
       throw error;
     }
 
