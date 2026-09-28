@@ -13,15 +13,24 @@
 const PROD_ORIGINS = [
   "https://cafeboost.vercel.app",
   "https://cafeboost.golepu.in",
-  "https://cafeboost-staged.vercel.app",
 ];
+
+// The staging deployment is NOT a production origin. It shipped in this list
+// until 2026-09-28, which meant a browser session on the staging host was
+// trusted against the production edge functions. Staging adds itself below
+// only when SUPABASE_URL actually points at a staging project.
+const STAGING_ORIGINS = ["https://cafeboost-staged.vercel.app"];
 
 // Localhost dev origins only when actually serving a local runtime — they
 // must not ship in the production allowlist (2026-09-26 audit).
 function defaultOrigins(): string[] {
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const isLocal = /localhost|127\.0\.0\.1|kong:8000/.test(url);
-  return isLocal ? [...PROD_ORIGINS, "http://localhost:5173", "http://localhost:8080"] : [...PROD_ORIGINS];
+  // A staging Supabase project is identified by its own URL, so staging gets
+  // the staging origin — never a production project.
+  const isStaging = /staged|staging/i.test(url) && !isLocal;
+  const extra = isLocal ? ["http://localhost:5173", "http://localhost:8080"] : isStaging ? STAGING_ORIGINS : [];
+  return [...PROD_ORIGINS, ...extra];
 }
 
 export function allowedOrigins(): string[] {

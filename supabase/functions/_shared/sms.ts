@@ -60,8 +60,25 @@ const TERMINAL_STATES = new Set(["sent", "delivered", "failed", "cancelled"]);
 const ACKED_STATES = new Set(["processed", ...TERMINAL_STATES]);
 
 export function smsProvider(): SmsProvider {
-  const p = Deno.env.get("SMS_PROVIDER") ?? "console";
-  return p === "sms-gateway" ? "sms-gateway" : "console";
+  const raw = Deno.env.get("SMS_PROVIDER");
+  if (raw === "sms-gateway") return "sms-gateway";
+  if (raw === "console") return "console";
+
+  // Unset or unrecognised SMS_PROVIDER used to silently fall back to
+  // "console", which meant a missing env var in production produced no SMS
+  // at all — every customer login silently failed while the edge logs
+  // happily printed each OTP in cleartext. In a non-local runtime, refuse
+  // loudly instead: a broken deploy should be obvious, not invisible.
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const isLocal = /localhost|127\.0\.0\.1|kong:8000/.test(url);
+  if (!isLocal) {
+    throw new Error(
+      "SMS_PROVIDER is not set (or is not \"sms-gateway\"/\"console\") in a non-local runtime. " +
+      "Refusing to fall back to the console sink — customer OTP would never be delivered. " +
+      "Set SMS_PROVIDER=sms-gateway (plus SMS_GATEWAY_URL / SMS_GATEWAY_TOKEN) via `supabase secrets set`.",
+    );
+  }
+  return "console";
 }
 
 export async function sendSms(phone: string, text: string): Promise<SmsSendResult> {

@@ -63,13 +63,17 @@ export default function ResetPassword() {
     } catch { /* fall through to the standard detection below */ }
 
     // Confirm we have a recovery session before showing the form.
-    const { data: stop } = supabase.auth.onAuthStateChange((event) => {
+    // supabase-js v2 returns { data: { subscription } } — there is no
+    // top-level unsubscribe(). Destructuring it as one and calling
+    // `stop.unsubscribe()` threw "stop?.unsubscribe is not a function" on
+    // every mount/unmount, caught by the ErrorBoundary (sweep 2026-09-28).
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) setReady(true);
     });
-    return () => stop?.unsubscribe();
+    return () => subscription.unsubscribe();
   }, []);
 
   const onSubmit = async (e: React.FormEvent) => {

@@ -273,7 +273,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mounted.current = false;
-      sub.unsubscribe();
+      // supabase-js v2: onAuthStateChange returns { data: { subscription } }.
+      // `sub` IS that wrapper, so sub.unsubscribe() is undefined and throws —
+      // the same crash seen in ResetPassword (sweep 2026-09-28).
+      sub.subscription.unsubscribe();
     };
   }, []);
 
