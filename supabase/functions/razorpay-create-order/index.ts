@@ -32,14 +32,29 @@ Deno.serve(async (req) => {
     // Verify the caller owns this order (RLS will allow read)
     const { data: order, error: oerr } = await supabase
       .from("orders")
-      .select("id, cafe_id, total_amount, payment_status, customer_user_id, razorpay_order_id")
+      .select("id, cafe_id, total_amount, payment_status, status, customer_user_id, razorpay_order_id")
       .eq("id", order_id)
       .single();
     if (oerr || !order) {
       return json({ error: "Order not found or not yours" }, 404, req.headers.get("origin"));
     }
-    if (order.payment_status === "paid") {
-      return json({ error: "Order already paid" }, 409, req.headers.get("origin"));
+    // 2026-09-28 P0 fix. The old check was `=== "paid"` only, so a FULLY
+    // REFUNDED order ('refunded') sailed through: the code below then
+    // returned the STALE razorpay_order_id from the first purchase, handing
+    // the customer a live checkout for money they had already been given
+    // back. record_payment_capture would then walk the order back to 'paid'
+    // and the refund vanished from the order's face. Reproduced live against
+    // the deployed function (HTTP 200 on a fully-refunded order).
+    //
+    // Every settled state must refuse, and so must any closed order —
+    // 'partially_refunded' and 'refunded' both mean money already left.
+    if (order.payment_status === "paid" ||
+        order.payment_status === "partially_refunded" ||
+        order.payment_status === "refunded") {
+      return json({ error: "Order already settled" }, 409, req.headers.get("origin"));
+    }
+    if (order.status === "cancelled" || order.status === "completed") {
+      return json({ error: "Order is closed" }, 409, req.headers.get("origin"));
     }
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
