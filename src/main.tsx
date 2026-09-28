@@ -8,6 +8,11 @@ import App from "./App.tsx";
 import "./index.css";
 import { preloadAllCustomerChunks } from "./lib/prefetchers";
 import { scrubSentryEvent } from "./lib/sentry-scrub";
+import { installAuthLockNoiseFilter } from "./lib/auth-lock-noise";
+
+// Installed BEFORE Sentry.init so the filtered event never reaches the
+// error-tracking vendor — it is expected tab contention, not a fault.
+installAuthLockNoiseFilter();
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({

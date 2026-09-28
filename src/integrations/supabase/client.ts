@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClientOptions } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { createSlotStorage, BASE_STORAGE_KEY } from './sessionSlots';
 
@@ -42,7 +43,29 @@ function createSupabaseClient() {
       storageKey: BASE_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
-    },
+      // 2026-09-28: set EXPLICITLY rather than relying on the library default.
+      //
+      // gotrue-js serialises session refresh across tabs with the LockManager.
+      // A timeout of 0 switches it to the `ifAvailable: true` path, which
+      // THROWS the instant another tab holds the lock
+      // ("Acquiring an exclusive Navigator LockManager lock ... immediately
+      // failed") — and that throw is raised inside a fire-and-forget auth
+      // path with no `.catch`, so it surfaces as an unhandled rejection.
+      //
+      // With a non-zero timeout it instead waits for the lock and, on expiry,
+      // STEALS it. That is strictly better for launch: a tab that crashed
+      // while holding the lock can no longer wedge auth for the whole browser,
+      // and normal multi-tab contention resolves quietly instead of throwing.
+      //
+      // NOTE: @supabase/auth-js documents this option (lib/types.d.ts
+      // "lockAcquireTimeout?: number") but supabase-js's `auth` type does not
+      // re-export it, so an object literal here is an excess-property error
+      // and — worse — fails the `createClient<Database>` overload, which
+      // strips the Database generic and cascades into hundreds of unrelated
+      // errors across the app. The cast keeps the generic intact and confines
+      // the untyped surface to this one option.
+      lockAcquireTimeout: 10_000,
+    } as SupabaseClientOptions<Database>['auth'],
     realtime: {
       // Explicit heartbeat to detect connection issues faster
       heartbeatIntervalMs: 15_000,
