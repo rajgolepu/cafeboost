@@ -97,10 +97,43 @@ shape, not the code's expectation.
 - Safari/iOS PWA install + payment sheet behavior.
 - Loyalty **redemption** (balance 40 < cheapest reward 200 pts) — earn,
   reversal, catalog, and balance isolation are verified; redemption UI is not.
-- Deploy of everything on this branch: `4f67cc9`/`78d4acb` and the earlier
-  audit fixes (`abf3097`) are **not deployed** — production still runs
-  `8db8a28`. See `docs/RECOVERY_REPORT_2026-09-29.md` § "Deployment /
-  rollback commands — NOT EXECUTED".
+
+## Production deployment — 2026-09-30 (late)
+
+All of the above is now **deployed to production** (same day, second sweep):
+
+- `main` fast-forwarded to `48cc48d` (audit fixes + webhook P1 fix); CI green;
+  Vercel production deploy Ready. Public site: **https://cafeboost.golepu.in**
+  (apex `golepu.in` still on GoDaddy parking — optional DNS fix; bare
+  `cafeboost-*.vercel.app` URLs stay behind Deployment Protection).
+- All 12 edge functions redeployed to the cloud project (they predated the
+  webhook P1 fix). Fail-closed probe verified.
+- Razorpay (test mode): webhooks re-pointed from the dead tunnel URL to the
+  prod function URLs; webhook secrets rotated on both sides.
+- Production E2E (real accounts, cafeboost.golepu.in): owner sign-in, per-cafe
+  key connect (test keys first), customer phone-OTP sign-in via the owner's
+  SMS gateway, ₹20 UPI order paid end-to-end, `payment.captured` webhook
+  landed in prod `payment_attempts` 16s before client verify (idempotent),
+  plan prices minting path verified. SQL-verified on prod via dashboard.
+
+## Live-money readiness — pending ONE external gate
+
+Everything for real money is staged: live key pair generated and stored
+(function secrets + Smart Sip account, live-verified), live food webhook
+(4 events, secret rotated), live subscription webhook created (6 events),
+plan prices set to ₹1 and Smart Sip menu at ₹1 for cheap verification.
+A live ₹1 UPI payment attempt FAILED with a Razorpay **website-origin
+mismatch**: the account's approved website was `cafeboost.vercel.app` (a dead
+subdomain — not our project); the corrected submission to
+`cafeboost.golepu.in` is **under Razorpay review (24-48h)**. Once approved:
+
+1. Re-run the ₹1 food order at cafeboost.golepu.in → expect capture + webhook.
+2. Owner Billing → Growth ₹1 → authorize mandate → verify `billing_events`
+   (`subscription.created/activated/charged`) + `can_accept_orders`.
+3. Optionally restore real prices (`subscription_plans`, menu) after sign-off.
+
+Note: a failed live payment does NOT touch the DB ledger beyond the recorded
+`payment.failed` attempt row; UPI failures auto-reverse at the bank.
 
 ## Gates at time of writing
 
