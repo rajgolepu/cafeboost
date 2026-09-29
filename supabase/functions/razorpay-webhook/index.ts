@@ -55,7 +55,12 @@ async function fetchLivePayment(
     });
     if (!res.ok) { console.error("razorpay payment fetch failed", res.status, paymentId); return null; }
     const body = await res.json();
-    return (body?.payment ?? null) as WebhookEntity | null;
+    // Razorpay's REST API returns the entity at the TOP LEVEL (verified live
+    // 2026-09-30); only webhook payloads wrap it as payload.payment.entity.
+    // Trusting a `.payment` wrapper here made every webhook fail closed (500).
+    return (body != null && typeof body === "object" && typeof (body as { id?: unknown }).id === "string"
+      ? body
+      : null) as WebhookEntity | null;
   } catch (e) {
     console.error("razorpay payment fetch threw", e, paymentId);
     return null;
@@ -74,7 +79,10 @@ async function fetchLiveRefund(
     });
     if (!res.ok) { console.error("razorpay refund fetch failed", res.status, refundId); return null; }
     const body = await res.json();
-    return (body?.refund ?? null) as WebhookEntity | null;
+    // Top-level entity, same as payments — see fetchLivePayment.
+    return (body != null && typeof body === "object" && typeof (body as { id?: unknown }).id === "string"
+      ? body
+      : null) as WebhookEntity | null;
   } catch (e) {
     console.error("razorpay refund fetch threw", e, refundId);
     return null;

@@ -82,7 +82,11 @@ beforeEach(() => {
     if (m) {
       const rec = livePayments[m[2]];
       if (!rec) return new Response('{"error":"not found"}', { status: 404 });
-      return new Response(JSON.stringify(m[1] === 'payments' ? { payment: rec } : { refund: rec }), { status: 200 });
+      // Razorpay's REST API returns the entity at the TOP LEVEL — the same
+      // shape the live API was verified to return (2026-09-30). The wrapped
+      // `{ payment: … }` shape here once hid a bug where every real webhook
+      // failed closed at the re-fetch step.
+      return new Response(JSON.stringify(rec), { status: 200 });
     }
     return realFetch(input, init);
   }) as unknown as typeof fetch;
