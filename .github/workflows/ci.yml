@@ -35,6 +35,13 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    # RAZORPAY_TEST_KEY_ID/SECRET (repo secrets) enable the wire-shape
+    # contract test — the tripwire for the 2026-09-30 webhook P1 class
+    # (REST-vs-webhook payload shape drift). Without them that suite
+    # skips, so the job still passes; set the secrets to arm it.
+    env:
+      RAZORPAY_TEST_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
+      RAZORPAY_TEST_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +99,82 @@ jobs:
             echo "::error::Integration tests skipped — Supabase DB not reachable in CI"
             exit 1
           fi
+
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
+
+  # 2026-09-30: the MONEY PATH runs in CI. Boots the local Supabase stack
+  # WITH edge functions, points the dev server at it, and drives the real
+  # flows in Playwright: customer phone-OTP login → order → Razorpay
+  # TEST-mode card payment (domestic test card + mock bank page) → capture
+  # → client verify → DB assertions → signed webhook replay asserting the
+  # verify/webhook race resolves idempotently; plus the counter (cash)
+  # owner lifecycle. Needs RAZORPAY_TEST_KEY_ID/SECRET repo secrets.
+  e2e-money-path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUN_RZP_E2E: "1"
+      E2E_TARGET_CAFE: "Brew & Bite"
+      E2E_OWNER_EMAIL: demo@cafeboost.test
+      E2E_OWNER_PASSWORD: demo1234 # seed.sql demo credentials (public repo)
+      E2E_CUSTOMER_PHONE: "9100000001"
+      RAZORPAY_TEST_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
+      RAZORPAY_TEST_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local Supabase (DB + auth + edge functions)
+        run: |
+          npx supabase start --ignore-health-check
+          npx supabase status -o env | grep -E "ANON_KEY|SERVICE_ROLE_KEY" >> "$GITHUB_ENV" || true
+
+      - name: Write edge-function env (test keys)
+        run: |
+          cat > supabase/functions/.env <<EOF
+          RAZORPAY_KEY_ID=$RAZORPAY_TEST_KEY_ID
+          RAZORPAY_KEY_SECRET=$RAZORPAY_TEST_KEY_SECRET
+          SMS_PROVIDER=console
+          EOF
+
+      - name: Point the dev server at the local stack
+        run: |
+          echo "VITE_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+
+      - name: Run money-path E2E
+        run: |
+          set -o pipefail
+          npx playwright test src/test/e2e/live-order-lifecycle.spec.ts src/test/e2e/online-payment.spec.ts --reporter=line --workers=1 2>&1 | tee /tmp/e2e.log
+
+      - name: Fail if the money path silently skipped
+        if: always()
+        run: |
+          if grep -qiE "skipped|RUN_RZP_E2E" /tmp/e2e.log && ! grep -q "2 passed" /tmp/e2e.log; then
+            echo "::error::Money-path E2E skipped — check RUN_RZP_E2E/secrets"
+            exit 1
+          fi
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: money-path-traces
+          path: test-results/
+          retention-days: 7
 
       - name: Stop Supabase
         if: always()

@@ -14,18 +14,20 @@ import { installAuthLockNoiseFilter } from "./lib/auth-lock-noise";
 // error-tracking vendor — it is expected tab contention, not a fault.
 installAuthLockNoiseFilter();
 
-// TEMP DEBUG (2026-09-30): capture the cold-load crash on /for-cafes/auth.
-// Remove after the stack is captured.
-try {
-  const __rec = (e: ErrorEvent | PromiseRejectionEvent) => {
-    try {
-      const r = (e as ErrorEvent).error ?? (e as PromiseRejectionEvent).reason;
-      localStorage.setItem("__colderr", (r && (r.stack || r.message)) || String(r));
-    } catch { /* ignore */ }
-  };
-  window.addEventListener("error", __rec);
-  window.addEventListener("unhandledrejection", __rec);
-} catch { /* ignore */ }
+// DEPLOY-SWAP CHUNK RACE (2026-09-30, Sentry: 10 events / 2 users): after a
+// new deployment, an open or stale-PWA page still references old hashed
+// chunk names — the lazy import 404s and the error boundary shows
+// "Something went wrong". Vite emits `vite:preloadError` for exactly this;
+// one reload converges on the fresh build (skipWaiting+clientsClaim SW
+// picks it up). Guarded so a genuinely broken deploy cannot reload-loop.
+window.addEventListener("vite:preloadError", (e) => {
+  e.preventDefault();
+  try {
+    if (sessionStorage.getItem("__chunkReloaded")) return;
+    sessionStorage.setItem("__chunkReloaded", "1");
+  } catch { /* ignore */ }
+  window.location.reload();
+});
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({

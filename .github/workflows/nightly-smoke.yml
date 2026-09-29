@@ -1,0 +1,64 @@
+name: Nightly Prod Smoke
+
+# 2026-09-30: the webhook P1 lived in production for days unnoticed because
+# nothing probed the money-path endpoints. This is a cheap nightly tripwire:
+# every edge function must answer with a FUNCTION-shaped response (not the
+# gateway's "no Route matched" 404, which is what a vanished/never-deployed
+# function returns), and the site shell must render. Read-only — no secrets,
+# no writes, no test data.
+#
+# Does NOT replace the CI money-path E2E — it catches DEPLOYMENT rot
+# (functions missing, site down), not logic regressions.
+
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 IST
+  workflow_dispatch: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://cafeboost.golepu.in
+      FN: https://qeocxmqqhhvulfwvahdg.supabase.co/functions/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Site renders
+        run: |
+          code=$(curl -s -o /tmp/site.html -w "%{http_code}" -L "$SITE" --max-time 20)
+          echo "site: $code"
+          test "$code" = 200 || { echo "::error::site down ($code)"; exit 1; }
+
+      - name: Every edge function answers (not gateway-404)
+        run: |
+          FNAMES="otp-send otp-verify razorpay-create-order razorpay-create-subscription razorpay-refund razorpay-subscription-webhook razorpay-sync-subscription razorpay-validate-keys razorpay-verify razorpay-webhook send-email send-push"
+          failed=0
+          for f in $FNAMES; do
+            body=$(curl -s -X POST "$FN/$f" -H "Content-Type: application/json" -d '{}' --max-time 20)
+            if echo "$body" | grep -q "no Route matched"; then
+              echo "::error::function $f is NOT deployed (gateway 404)"
+              failed=1
+            else
+              echo "ok: $f → $(echo "$body" | head -c 80)"
+            fi
+          done
+          exit $failed
+
+      - name: Webhook rejects unsigned garbage (signature path alive)
+        run: |
+          # A structured rejection (4xx/5xx from the function) proves the
+          # webhook handler is live AND enforcing HMAC. Any 2xx here would
+          # be a red flag; gateway 404 means the function is gone.
+          body=$(curl -s -X POST "$FN/razorpay-webhook" -H "Content-Type: application/json" \
+            -H "X-Razorpay-Signature: deadbeef" \
+            -d '{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_probe"}}}}' \
+            --max-time 20 -w "\n%{http_code}")
+          code=$(echo "$body" | tail -1)
+          echo "webhook probe: $code"
+          case "$code" in
+            401|400|500) echo "ok: webhook rejects unauthenticated payloads";;
+            200) echo "::error::webhook ACCEPTED an unsigned payload"; exit 1;;
+            *) echo "::error::unexpected webhook response ($code)"; exit 1;;
+          esac
