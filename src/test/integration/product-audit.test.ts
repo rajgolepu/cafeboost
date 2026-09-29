@@ -474,7 +474,7 @@ describe('Full product audit (integration)', () => {
   // ═══ 7 · KDS ════════════════════════════════════════════════════════
   it('KDS: wrong PIN rejected, right PIN pairs, device scoped to its cafe only', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
-    await asUser(ownerId, (c) => c.query("select kds_set_credentials($1,'AUDIT-KDS','4321')", [cafeId]));
+    await asUser(ownerId, (c) => c.query("select kds_set_credentials($1,'AUDIT-KDS','432187')", [cafeId]));
 
     // Clear this run's pairing-limiter rows — every suite run writes one
     // failed attempt for this fixed identifier and the 15-min lockout
@@ -490,7 +490,7 @@ describe('Full product audit (integration)', () => {
     expect(wrongPin.error).toMatch(/invalid pin/i);
 
     const pair = await asAnon((c) => c.query(
-      "select kds_pair_device_v3(null,'4321',$1,'audit-kds','audit-runner-2') as r", [slug]));
+      "select kds_pair_device_v3(null,'432187',$1,'audit-kds','audit-runner-2') as r", [slug]));
     const token = pair.rows[0].r.device_token ?? pair.rows[0].r.token;
     expect(token).toBeTruthy();
 

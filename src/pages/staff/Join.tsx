@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { safeInternalPath } from "@/lib/safePath";
 
 type Mode = "signin" | "signup";
 const staffRoles = ["runner"];
@@ -23,8 +24,9 @@ export default function StaffJoin() {
   const [params] = useSearchParams();
   const invite = params.get("invite") || params.get("code") || "";
   const rawReturnTo = params.get("returnTo") || "/staff";
-  // Prevent open redirect: must start with / and not contain protocol-relative URLs
-  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/staff";
+  // Prevent open redirect. `startsWith("/") && !startsWith("//")` alone is
+  // bypassable via backslashes (CVE-2025-68470) — see lib/safePath.ts.
+  const returnTo = safeInternalPath(rawReturnTo, "/staff");
   const [mode, setMode] = useState<Mode>("signup");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");

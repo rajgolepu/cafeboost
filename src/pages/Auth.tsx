@@ -13,6 +13,7 @@ import { getActiveCafe } from "@/lib/cafeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { ConsentCheckbox, recordConsent } from "@/components/ConsentCheckbox";
 import { logger } from "@/lib/logger";
+import { safeInternalPath } from "@/lib/safePath";
 
 /**
  * Customer auth page (/auth) — PHONE-OTP ONLY.
@@ -42,8 +43,9 @@ export default function Auth() {
       : "/app"
     : "/discover";
   const rawReturnTo = params.get("returnTo") || defaultDest;
-  // Prevent open redirect: must start with / and not contain protocol-relative URLs
-  const returnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : defaultDest;
+  // Prevent open redirect. `startsWith("/") && !startsWith("//")` alone is
+  // bypassable via backslashes (CVE-2025-68470) — see lib/safePath.ts.
+  const returnTo = safeInternalPath(rawReturnTo, defaultDest);
   const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>("phone");

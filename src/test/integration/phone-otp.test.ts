@@ -48,10 +48,15 @@ describe('Phone-OTP login (integration)', () => {
   // Unique-per-run suffix: vitest runs test FILES in parallel and the
   // rate limits are keyed on phone/fingerprint, so reusing fixed numbers
   // across runs (or colliding with other suites) would trip cooldowns.
-  // E.164 valid test numbers: +9197 + 8 random chars (digits, 12 total).
-  // Unique per run: vitest runs test FILES in parallel and the rate limits
-  // are keyed on phone/fingerprint, so fixed numbers would collide.
-  const SFX = String(Date.now() % 1e8).padStart(8, '0').slice(-8); // 8 digits
+  // E.164 valid test numbers: +9197 + 8 more digits (12 total).
+  //
+  // The suffix must be RANDOM, not time-derived. `Date.now() % 1e8` only
+  // advances its leading digits every ~1000s, so a whole hour of runs produced
+  // the SAME numbers — and otp_send_log is retained for a day and keyed on
+  // exactly these. The "30 requests / hour per fingerprint" case then tripped
+  // against itself, failing at a different index on each run (12/30, 2/30) while
+  // passing in isolation. Random per run makes collisions impossible.
+  const SFX = Array.from({ length: 8 }, () => Math.floor(Math.random() * 10)).join('');
   const PH = `+9197${SFX.slice(0, 7)}1`;
   const FP = `test-fp-${SFX}`;
 

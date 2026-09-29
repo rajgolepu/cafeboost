@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClientOptions } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { createSlotStorage, BASE_STORAGE_KEY } from './sessionSlots';
+import { resilientAuthLock } from "./lock";
 
 function createSupabaseClient() {
   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -42,7 +43,19 @@ function createSupabaseClient() {
       storage: typeof window !== 'undefined' ? createSlotStorage() : undefined,
       storageKey: BASE_STORAGE_KEY,
       persistSession: true,
+      // 2026-09-29: kept TRUE. The Zen console error
+      //   "Acquiring an exclusive Navigator LockManager lock
+      //    'lock:sb-<ref>-auth-token' immediately failed"
+      // is caused by ONE call site — `_autoRefreshTokenTick` hardcodes
+      // `_acquireLock(0, ...)`, which makes navigatorLock take the
+      // `ifAvailable:true` branch and THROW rather than wait. Disabling
+      // autoRefreshToken would remove the symptom by deleting the library's
+      // entire refresh lifecycle; auth-js's own `__loadSession` documents that
+      // this can hand a near-expiry JWT to eager getSession() consumers such as
+      // realtime-js. Instead we keep the lifecycle and fix only the contention
+      // behaviour via the supported `auth.lock` option — see ./lock.ts.
       autoRefreshToken: true,
+      lock: resilientAuthLock,
       // 2026-09-28, corrected 2026-09-29: set EXPLICITLY rather than relying
       // on the library default, which is 5000ms in both 2.105.0 and current.
       //

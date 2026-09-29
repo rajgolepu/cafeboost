@@ -340,9 +340,20 @@ alter table public.user_roles enable row level security;
 alter table public.privacy_requests enable row level security;
 
 -- profiles: users own theirs; owners read customers of their cafes (there is
--- an order); super_admin reads all. Column-level guard for role is enforced
--- by the cache trigger (any profile UPDATE the user makes to `role` is
--- immediately resynced from user_roles — no lasting escalation possible).
+-- an order); super_admin reads all.
+--
+-- CORRECTION 2026-09-29 (comment-only; no schema change): the original comment
+-- here claimed "any profile UPDATE the user makes to `role` is immediately
+-- resynced from user_roles — no lasting escalation possible". THAT WAS FALSE.
+-- The only trigger on profiles was trg_profiles_set_updated_at, and
+-- trg_user_roles_sync_profile fires on user_roles — so a user's own `role` and
+-- `cafe_id` were freely writable. Reproduced:
+--   PATCH /rest/v1/profiles {"role":"super_admin"} -> HTTP 200, persisted.
+-- That belief is what made the incident in
+-- 20260928000007_booking_column_lock_and_admin_owner.sql possible (an owner set
+-- role='customer' to escape teardown, orphaning the cafe, its Razorpay keys, its
+-- KDS devices and a renewing subscription). The real column guard now lives in
+-- 20260930000002_profiles_write_guard.sql (guard_profile_self_write).
 create policy "Own profile" on public.profiles
   for all using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
