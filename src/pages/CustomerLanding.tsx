@@ -17,6 +17,7 @@ import { MeshGradient } from "@/components/MeshGradient";
 import { useLiveCafes, useLiveStats } from "@/hooks/useLiveData";
 import { setActiveCafe } from "@/lib/cafeContext";
 import { useOwnerDashboardEntry } from "@/hooks/useOwnerDashboardEntry";
+import { useAuth } from "@/hooks/useAuth";
 import {
   FadeInOnView,
   MagneticButton,
@@ -115,7 +116,8 @@ export default function CustomerLanding() {
   // Both are gated on `rolesLoaded`, so nothing renders while the role
   // lookup is in flight (which previously let the previous user's roles
   // show through).
-  const { isOwnerHere, openDashboard } = useOwnerDashboardEntry();
+  const { isOwnerHere } = useOwnerDashboardEntry();
+  const { user } = useAuth();
   const liveStats = useLiveStats();
 
   useEffect(() => {
@@ -136,12 +138,27 @@ export default function CustomerLanding() {
           </nav>
           <div className="flex items-center gap-2">
             {isOwnerHere ? (
-              <Button variant="ghost" size="sm" className="font-bold text-xs" onClick={openDashboard}>
-                Open dashboard
-              </Button>
+              // The customer surface carries NO owner control at all — not
+              // "Continue as owner", and not "Open dashboard" either.
+              //
+              // "Open dashboard" looked conditional but was not: it rendered
+              // whenever THIS TAB was the owner, so bouncing between / and
+              // /for-cafes put the owner control back on the customer landing
+              // every single time (reproduced 6/6). Rendering nothing is the
+              // honest state — an operator has no customer account to manage
+              // here, and "Sign in" would be a lie for someone already signed
+              // in (that is the original "I got turned into a customer" trap).
+              // The header's "For cafes" nav item is the operator path.
+              null
+            ) : user ? (
+              // Signed in as a customer: point at their own account rather than
+              // offering to sign in again.
+              <Link to="/app/profile">
+                <Button variant="ghost" size="sm" className="font-bold text-xs">My account</Button>
+              </Link>
             ) : (
-              // The customer surface NEVER offers an owner handoff. A
-              // visitor who is not signed in is a customer here, full stop —
+              // Signed out. The customer surface NEVER offers an owner handoff.
+              // A visitor who is not signed in is a customer here, full stop —
               // even when the browser profile happens to hold an owner
               // session. Handing the owner back is an operator-side concern
               // and lives on /for-cafes, where the person is unambiguously

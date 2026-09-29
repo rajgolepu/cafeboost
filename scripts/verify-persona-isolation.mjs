@@ -299,6 +299,36 @@ console.log("### anonymous tab holding an owner slot");
   await ctx.close();
 }
 
+// ── 6. The OWNER tab bouncing between the two landing pages ────────────────
+// Regression: the customer landing rendered "Open dashboard" whenever THIS TAB
+// was the owner, so bouncing between / and /for-cafes put the owner control
+// back on the customer surface every time (reproduced 6/6). The customer
+// landing must stay owner-free however many times it is revisited, and the
+// owner control must still be there on the operator side.
+console.log("### owner tab bouncing between landing pages");
+{
+  const ctx = await browser.newContext();
+  const p = await signIn(ctx, "owner");
+  let customerLeaks = 0, operatorMisses = 0;
+  const ROUNDS = 4;
+  for (let i = 1; i <= ROUNDS; i++) {
+    await p.goto(u("/"), { waitUntil: "load" });
+    await p.waitForTimeout(3000);
+    const c = await whoami(p);
+    if (c.hasOwnerCtl) customerLeaks++;
+
+    await p.goto(u("/for-cafes"), { waitUntil: "load" });
+    await p.waitForTimeout(3000);
+    const o = await whoami(p);
+    if (!o.hasOwnerCtl) operatorMisses++;
+  }
+  log(`owner tab never shows an owner control on \`/\` over ${ROUNDS} round-trips`, customerLeaks === 0,
+    customerLeaks ? `${customerLeaks}/${ROUNDS} visits leaked the owner control` : `0/${ROUNDS} leaked`);
+  log(`owner control still present on \`/for-cafes\` over ${ROUNDS} round-trips`, operatorMisses === 0,
+    operatorMisses ? `missing on ${operatorMisses}/${ROUNDS} visits` : `present on ${ROUNDS}/${ROUNDS}`);
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.pass);
 console.log(`${results.length - failed.length}/${results.length} persona-isolation checks passed`);
