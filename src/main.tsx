@@ -14,6 +14,19 @@ import { installAuthLockNoiseFilter } from "./lib/auth-lock-noise";
 // error-tracking vendor — it is expected tab contention, not a fault.
 installAuthLockNoiseFilter();
 
+// TEMP DEBUG (2026-09-30): capture the cold-load crash on /for-cafes/auth.
+// Remove after the stack is captured.
+try {
+  const __rec = (e: ErrorEvent | PromiseRejectionEvent) => {
+    try {
+      const r = (e as ErrorEvent).error ?? (e as PromiseRejectionEvent).reason;
+      localStorage.setItem("__colderr", (r && (r.stack || r.message)) || String(r));
+    } catch { /* ignore */ }
+  };
+  window.addEventListener("error", __rec);
+  window.addEventListener("unhandledrejection", __rec);
+} catch { /* ignore */ }
+
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
     dsn: import.meta.env.VITE_SENTRY_DSN,
