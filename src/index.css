@@ -407,3 +407,40 @@ section[data-cv="1"] {
     -webkit-backdrop-filter: none !important;
   }
 }
+
+/* ── 80mm thermal receipt print mode (app/Invoice.tsx) ──────────────────
+   Many Indian cafe counters expect a printable 80mm ticket. The invoice
+   page adds a "Print 80mm" button that stamps print-mode-thermal on <body>
+   for the duration of the print; @media print scopes everything here. */
+@media print {
+  body.print-mode-thermal .thermal-shell {
+    max-width: 72mm !important;
+    width: 72mm !important;
+    padding: 0 4mm !important;
+  }
+  body.print-mode-thermal .thermal-root {
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body.print-mode-thermal .thermal-root header {
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+  body.print-mode-thermal .thermal-root .grid {
+    display: block !important;
+  }
+  body.print-mode-thermal .thermal-root .grid > * + * {
+    margin-top: 4px !important;
+  }
+  body.print-mode-thermal .thermal-root,
+  body.print-mode-thermal .thermal-root *:not(footer *) {
+    font-size: 11px !important;
+  }
+  body.print-mode-thermal h1 {
+    font-size: 15px !important;
+  }
+  body.print-mode-thermal .thermal-root table {
+    font-size: 10.5px !important;
+  }
+}

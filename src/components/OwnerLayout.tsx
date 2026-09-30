@@ -57,7 +57,7 @@ export function OwnerLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const { profile } = useAuth();
-  const { cafe } = useOwnerCafe();
+  const { cafe, cafes, switchCafe } = useOwnerCafe();
 
   // Sequential key shortcuts (e.g. G then D)
   useEffect(() => {
@@ -249,10 +249,25 @@ export function OwnerLayout({
               {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
 
-            {/* Breadcrumb + page title */}
+            {/* Breadcrumb + page title. Multiple cafes (the "add location"
+                upsell) get an inline switcher — a second cafe must never
+                brick the dashboard it now shares. */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <span className="truncate max-w-[120px]">{cafe?.name ?? "CafeBoost"}</span>
+                {cafes.length > 1 ? (
+                  <select
+                    value={cafe?.id ?? ""}
+                    onChange={(e) => switchCafe(e.target.value)}
+                    aria-label="Switch cafe"
+                    className="max-w-[140px] truncate rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                  >
+                    {cafes.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="truncate max-w-[120px]">{cafe?.name ?? "CafeBoost"}</span>
+                )}
                 <span className="text-muted-foreground/40">/</span>
                 <span className="truncate">{title}</span>
               </div>

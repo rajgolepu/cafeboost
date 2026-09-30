@@ -108,15 +108,30 @@ export default function CustomerInvoice() {
     ? Number(order.total_amount)  // DB value is correct, use it
     : computedTotal;               // DB value is wrong, use computed
 
+  const printInvoice = (thermal: boolean) => {
+    // 80mm counter printers: stamp the mode on <body> for the print pass and
+    // clean up after (index.css @media print scopes the layout changes).
+    if (thermal) document.body.classList.add("print-mode-thermal");
+    const cleanup = () => {
+      document.body.classList.remove("print-mode-thermal");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+  };
+
   return (
     <div className="min-h-screen bg-muted/30 py-8 print:bg-white print:py-0">
-      <div className="max-w-2xl mx-auto px-4">
+      <div className="max-w-2xl mx-auto px-4 thermal-shell">
         <div className="flex items-center justify-between mb-4 print:hidden">
           <Link to="/app/orders"><Button variant="ghost" size="sm"><ArrowLeft className="w-4 h-4 mr-1" /> Back to orders</Button></Link>
-          <Button variant="hero" size="sm" onClick={() => window.print()}><Printer className="w-4 h-4 mr-2" /> Print invoice</Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => printInvoice(true)}><Printer className="w-4 h-4 mr-2" /> Print 80mm</Button>
+            <Button variant="hero" size="sm" onClick={() => printInvoice(false)}><Printer className="w-4 h-4 mr-2" /> Print invoice</Button>
+          </div>
         </div>
 
-        <Card className="p-8 print:shadow-none print:border-0">
+        <Card className="p-8 thermal-root print:shadow-none print:border-0">
           <header className="flex items-start justify-between gap-4 pb-6 border-b border-border">
             <div>
               <h1 className="text-2xl font-bold">{cafe?.name ?? "Cafe"}</h1>

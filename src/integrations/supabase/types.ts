@@ -155,6 +155,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -190,6 +191,7 @@ export type Database = {
           occasion?: string | null
           persons?: number
           preferred_time?: string | null
+          reminder_sent_at?: string | null
           requests?: string[] | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
@@ -227,6 +229,7 @@ export type Database = {
           occasion?: string | null
           persons?: number
           preferred_time?: string | null
+          reminder_sent_at?: string | null
           requests?: string[] | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
@@ -2582,6 +2585,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -2633,6 +2637,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -2679,6 +2684,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -2726,6 +2732,20 @@ export type Database = {
         Args: { _reason?: string; _session_id: string }
         Returns: boolean
       }
+      collect_booking_reminders: {
+        Args: { p_limit?: number; p_window_hours?: number }
+        Returns: {
+          booking_date: string
+          booking_id: string
+          booking_time: string
+          cafe_id: string
+          cafe_name: string
+          customer_email: string
+          customer_name: string
+          persons: number
+          status: string
+        }[]
+      }
       complete_booking: {
         Args: { _booking_id: string }
         Returns: {
@@ -2751,6 +2771,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -2937,6 +2958,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -3062,6 +3084,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]
@@ -3124,6 +3147,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      mark_booking_reminder_sent: {
+        Args: { p_booking_id: string }
+        Returns: undefined
+      }
       mark_order_paid: { Args: { _order_id: string }; Returns: Json }
       merge_guest_into_user: {
         Args: { _email: string; _new_user_id: string; _phone: string }
@@ -3162,6 +3189,7 @@ export type Database = {
           occasion: string | null
           persons: number
           preferred_time: string | null
+          reminder_sent_at: string | null
           requests: string[] | null
           special_requests: string | null
           status: Database["public"]["Enums"]["booking_status"]

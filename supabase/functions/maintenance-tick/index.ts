@@ -171,6 +171,51 @@ Deno.serve(async (req) => {
   }
   summary.stale_claim_results = claimResults;
 
+  // 4b. Booking reminders: confirmed bookings starting within 24h whose
+  //     customer has an email — one reminder each (reminder_sent_at marker).
+  try {
+    const { data: due, error: dueErr } = await admin.rpc("collect_booking_reminders", {
+      p_window_hours: 24, p_limit: 50,
+    });
+    const rows = (dueErr ? [] : (due ?? [])) as Array<{
+      booking_id: string; cafe_id: string; cafe_name: string; customer_name: string;
+      customer_email: string; booking_date: string; booking_time: string; persons: number; status: string;
+    }>;
+    summary.booking_reminders_due = rows.length;
+    let sent = 0;
+    for (const b of rows) {
+      try {
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-email`, {
+          method: "POST",
+          signal: timeoutSignal(10_000),
+          headers: {
+            Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            kind: "booking_reminder",
+            to: b.customer_email,
+            data: {
+              cafe_name: b.cafe_name, booking_date: b.booking_date,
+              booking_time: b.booking_time, persons: b.persons,
+            },
+          }),
+        });
+        if (r.ok) {
+          await admin.rpc("mark_booking_reminder_sent", { p_booking_id: b.booking_id });
+          sent += 1;
+        } else {
+          console.error("booking reminder email rejected", r.status, b.booking_id);
+        }
+      } catch (e) {
+        console.error("booking reminder failed (will retry next tick)", b.booking_id, e);
+      }
+    }
+    summary.booking_reminders_sent = sent;
+  } catch (e) {
+    summary.booking_reminders_error = String(e);
+  }
+
   // 5. Digest: one email for every alert that never got an immediate one.
   try {
     const { data: pendingRows, error: pendingErr } = await admin

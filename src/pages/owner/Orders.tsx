@@ -76,7 +76,7 @@ export default function OwnerOrders() {
 
   // Confirmation dialogs (replace browser confirm()/prompt())
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
-  const [refundDialog, setRefundDialog] = useState<{ open: boolean; order: OwnerOrder | null; label: string }>({ open: false, order: null, label: "" });
+  const [refundDialog, setRefundDialog] = useState<{ open: boolean; order: OwnerOrder | null; label: string; amount: string }>({ open: false, order: null, label: "", amount: "" });
   const [denyRefundDialog, setDenyRefundDialog] = useState<{ open: boolean; orderId: string | null; reason: string }>({ open: false, orderId: null, reason: "" });
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -162,17 +162,30 @@ export default function OwnerOrders() {
     else invalidate();
   };
   const handleRefund = (order: OwnerOrder, label: string) => {
-    setRefundDialog({ open: true, order, label });
+    // Default the amount to the full un-refunded balance; the owner may
+    // refund a partial amount for online payments.
+    const total = Number(order.total_amount ?? 0);
+    const already = Number(order.refunded_amount ?? 0);
+    setRefundDialog((d) => ({ ...d, open: true, order, label, amount: String(Math.max(total - already, 0)) }));
   };
   const handleRefundConfirm = async () => {
     if (!refundDialog.order) return;
     const order = refundDialog.order;
     const orderId = order.id;
-    setRefundDialog({ open: false, order: null, label: "" });
+    const total = Number(order.total_amount ?? 0);
+    const already = Number(order.refunded_amount ?? 0);
+    const remaining = Math.max(total - already, 0);
+    const parsed = Number(refundDialog.amount);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > remaining + 0.01) {
+      toast.error(`Refund amount must be between 0 and ${fmtMoney(remaining, cafe?.currency)}`);
+      return;
+    }
+    const partial = parsed < remaining - 0.01;
+    setRefundDialog({ open: false, order: null, label: "", amount: "" });
     try {
       if (order.payment_status === 'paid' && order.payment_method !== 'cash') {
          const { data: edgeData, error: edgeErr } = await supabase.functions.invoke("razorpay-refund", {
-           body: { order_id: orderId }
+           body: { order_id: orderId, amount: parsed }
          });
          if (edgeErr) {
            // Non-2xx from the edge function (e.g. 409 claim guard): the
@@ -187,10 +200,10 @@ export default function OwnerOrders() {
          }
          if (edgeData?.error) throw new Error(edgeData.error);
          // The edge function already finalised via record_payment_refund
-         // (payment_status='refunded'); calling finalize_order_refund here
-         // always raised "Not eligible for refund" on the SUCCESS path
-         // (found 2026-09-26 review).
-         toast.success("Refund processed successfully");
+         // (payment_status='refunded' on full refunds); calling
+         // finalize_order_refund here always raised "Not eligible for refund"
+         // on the SUCCESS path (found 2026-09-26 review).
+         toast.success(partial ? `Partial refund of ${fmtMoney(parsed, cafe?.currency)} processed` : "Refund processed successfully");
          invalidate();
          return;
       }
@@ -410,12 +423,44 @@ export default function OwnerOrders() {
           <AlertDialogHeader>
             <AlertDialogTitle>{refundDialog.label || "Process refund"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will mark the order as refunded and reverse any loyalty points earned. For online (UPI/card) payments, use the Payments page to process the actual Razorpay refund. This cannot be undone.
+              This will reverse loyalty points earned on the order. For online (UPI/card) payments the refund is sent through Razorpay. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {(() => {
+            const o = refundDialog.order;
+            if (!o) return null;
+            const isOnline = o.payment_status === 'paid' && o.payment_method !== 'cash';
+            const total = Number(o.total_amount ?? 0);
+            const already = Number(o.refunded_amount ?? 0);
+            const remaining = Math.max(total - already, 0);
+            if (!isOnline) return null;
+            return (
+              <div className="space-y-1.5">
+                <label htmlFor="refund-amount" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  Refund amount
+                </label>
+                <Input
+                  id="refund-amount"
+                  data-testid="refund-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min={0.01}
+                  max={remaining}
+                  step={0.01}
+                  value={refundDialog.amount}
+                  onChange={(e) => setRefundDialog((d) => ({ ...d, amount: e.target.value }))}
+                  className="tabular-nums"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {already > 0 ? `${fmtMoney(already, cafe?.currency)} already refunded · ` : ""}
+                  {fmtMoney(remaining, cafe?.currency)} refundable of {fmtMoney(total, cafe?.currency)}. A partial refund leaves the request open for the balance.
+                </p>
+              </div>
+            );
+          })()}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRefundConfirm}>Refund</AlertDialogAction>
+            <AlertDialogAction onClick={handleRefundConfirm} data-testid="refund-confirm">Refund</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

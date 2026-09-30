@@ -35,7 +35,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type EmailKind = "order_confirmation" | "booking_confirmation";
+type EmailKind = "order_confirmation" | "booking_confirmation" | "booking_reminder";
 
 interface SendBody {
   kind: EmailKind;
@@ -127,6 +127,31 @@ function buildBookingConfirmation(data: Record<string, unknown>): { subject: str
   };
 }
 
+function buildBookingReminder(data: Record<string, unknown>): { subject: string; html: string } {
+  const cafeName = String(data.cafe_name ?? "the cafe");
+  const date = String(data.booking_date ?? "");
+  const time = String(data.booking_time ?? "");
+  const persons = Number(data.persons ?? 1);
+
+  return {
+    subject: `Reminder: your table at ${cafeName} — ${date} ${time}`,
+    html: `
+      <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a">
+        <div style="background:linear-gradient(135deg,#fae8d4,#f4d4ad);padding:32px;border-radius:16px;text-align:center">
+          <h1 style="font-family:Georgia,serif;margin:0;font-size:26px">See you tomorrow ☕</h1>
+          <p style="margin:8px 0 0;color:#7a6f5f">${escapeHtml(cafeName)}</p>
+        </div>
+        <div style="margin-top:24px;background:#fff;border:1px solid #eee;border-radius:12px;padding:16px">
+          <p style="margin:0 0 4px;font-size:14px"><strong>Date:</strong> ${escapeHtml(date)}</p>
+          <p style="margin:0 0 4px;font-size:14px"><strong>Time:</strong> ${escapeHtml(time)}</p>
+          <p style="margin:0;font-size:14px"><strong>Party size:</strong> ${persons}</p>
+        </div>
+        <p style="margin-top:24px;color:#7a6f5f;font-size:13px">Can't make it? Please let the cafe know so they can offer the table to someone else.</p>
+        <p style="margin-top:32px;color:#9a8e7d;font-size:11px;text-align:center">Powered by CafeBoost</p>
+      </div>`,
+  };
+}
+
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let mismatch = 0;
@@ -165,6 +190,9 @@ Deno.serve(async (req) => {
         break;
       case "booking_confirmation":
         template = buildBookingConfirmation(body.data ?? {});
+        break;
+      case "booking_reminder":
+        template = buildBookingReminder(body.data ?? {});
         break;
       default:
         throw new Error("unknown kind");

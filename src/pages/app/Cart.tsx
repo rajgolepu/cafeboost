@@ -34,6 +34,7 @@ export default function Cart() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const [placing, setPlacing] = useState(false);
+  const [notes, setNotes] = useState("");
   const [paidOrder, setPaidOrder] = useState<{ id: string; total: number } | null>(null);
   const { data: paymentOpts } = useCafePaymentOptions(cafe?.id);
   const onlinePayments = paymentOpts?.online_payments === true;
@@ -113,6 +114,7 @@ export default function Cart() {
         customerUserId: user.id,
         customerName: ticketName(profile?.full_name, profile?.phone),
         customerPhone: profile?.phone ?? null,
+        notes: notes.trim() || null,
         cart: cart.map(c => ({ id: c.id, qty: c.qty })),
         source: cafe.table ? "table" : "app",
         tableNo: cafe.table?.trim() || null,
@@ -121,6 +123,7 @@ export default function Cart() {
       if (result) {
         setPaidOrder({ id: result.id, total: result.totalAmount });
         clear();
+        setNotes("");
         // Points just changed — stale loyalty cards were showing old
         // balances for up to their staleTime (2026-09-26 review).
         void queryClient.invalidateQueries({ queryKey: ["loyalty"] });
@@ -189,6 +192,24 @@ export default function Cart() {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* Kitchen notes — the DB, RPC and KDS have always supported
+            order-level notes; this is the customer entry point. */}
+        <div className="mb-4">
+          <label htmlFor="order-notes" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            Notes for the kitchen <span className="font-normal normal-case">(optional)</span>
+          </label>
+          <textarea
+            id="order-notes"
+            data-testid="order-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value.slice(0, 300))}
+            placeholder="e.g. less sugar, no onions, extra napkins"
+            rows={2}
+            maxLength={300}
+            className="mt-1.5 w-full rounded-xl border border-border/60 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-none"
+          />
         </div>
 
         {/* Sticky footer with total + Pay button */}

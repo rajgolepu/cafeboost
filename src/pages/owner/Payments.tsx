@@ -5,9 +5,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { OwnerLayout } from "@/components/OwnerLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
-import { currencySymbol } from "@/lib/currency";
+import { currencySymbol, fmtMoney } from "@/lib/currency";
 import { localDateStr } from "@/lib/date";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
 
@@ -75,7 +76,8 @@ export default function OwnerPayments() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [refundingId, setRefundingId] = useState<string | null>(null);
-  const [refundConfirmId, setRefundConfirmId] = useState<string | null>(null);
+  const [refundConfirm, setRefundConfirm] = useState<{ id: string; remaining: number; total: number } | null>(null);
+  const [refundAmount, setRefundAmount] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const cur = currencySymbol(cafe?.currency);
@@ -117,15 +119,30 @@ export default function OwnerPayments() {
   }, [data, statusFilter, search]);
 
   const refund = async (orderId: string) => {
-    setRefundConfirmId(orderId);
+    // Carry the refundable balance when we know it (history rows); the
+    // paste-an-ID path defaults to a full refund.
+    const row = filteredHistory.find((h) => h.id === orderId);
+    const total = Number(row?.total_amount ?? 0);
+    const already = Number(row?.refunded_amount ?? 0);
+    const remaining = row ? Math.max(total - already, 0) : 0;
+    setRefundAmount(remaining > 0 ? String(remaining) : "");
+    setRefundConfirm({ id: orderId, remaining, total });
   };
   const handleRefundConfirm = async () => {
-    if (!refundConfirmId) return;
-    const orderId = refundConfirmId;
-    setRefundConfirmId(null);
+    if (!refundConfirm) return;
+    const orderId = refundConfirm.id;
+    const partial = refundConfirm.remaining > 0 && Number(refundAmount) < refundConfirm.remaining - 0.01;
+    const parsed = Number(refundAmount);
+    if (refundConfirm.remaining > 0 && (!Number.isFinite(parsed) || parsed <= 0 || parsed > refundConfirm.remaining + 0.01)) {
+      toast.error("Refund amount must be between 0 and the refundable balance");
+      return;
+    }
+    setRefundConfirm(null);
     setRefundingId(orderId);
     try {
-      const { error } = await supabase.functions.invoke("razorpay-refund", { body: { order_id: orderId } });
+      const { error } = await supabase.functions.invoke("razorpay-refund", {
+        body: { order_id: orderId, ...(partial ? { amount: parsed } : {}) },
+      });
       if (error) {
         // Non-2xx: the real reason lives in error.context (Response) — the
         // generic message is useless (2026-09-26 review).
@@ -136,7 +153,7 @@ export default function OwnerPayments() {
         } catch { /* keep generic */ }
         throw new Error(msg);
       }
-      toast.success("Refund initiated");
+      toast.success(partial ? `Partial refund of ₹${parsed.toFixed(2)} initiated` : "Refund initiated");
       await load();
     } catch (e) {
       toast.error((e as Error).message);
@@ -145,9 +162,41 @@ export default function OwnerPayments() {
     }
   };
 
-  const exportCsv = () => {
-    if (!data) return;
-    const rows = [
+  const exportCsv = async () => {
+    if (!data || !cafe) return;
+    // The dashboard history endpoint caps at 200 rows while the UI promised
+    // "the full set" — fetch ALL orders for the range via paginated reads
+    // (owner RLS covers this table) and apply the same filters client-side.
+    const { start, end } = rangeDates(range);
+    const endEx = new Date(end + "T00:00:00");
+    endEx.setDate(endEx.getDate() + 1);
+    const all: Array<Record<string, unknown>> = [];
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await supabase
+        .from("orders")
+        .select("id, created_at, customer_name, total_amount, refunded_amount, payment_method, payment_status, status, invoice_number, table_no")
+        .eq("cafe_id", cafe.id)
+        .gte("created_at", start)
+        .lt("created_at", localDateStr(endEx))
+        .order("created_at", { ascending: false })
+        .range(from, from + 999);
+      if (error) { toast.error(error.message); return; }
+      all.push(...(page ?? []));
+      if ((page ?? []).length < 1000) break;
+    }
+    const searchQ = search.trim().toLowerCase();
+    const match = (h: Record<string, unknown>) =>
+      (statusFilter === "all" || h.payment_status === statusFilter) &&
+      (!searchQ ||
+        String(h.customer_name ?? "").toLowerCase().includes(searchQ) ||
+        String(h.id).toLowerCase().includes(searchQ) ||
+        String(h.invoice_number ?? "").toLowerCase().includes(searchQ) ||
+        String(h.table_no ?? "").toLowerCase().includes(searchQ));
+    const historyRows = all.filter(match).map((h) => [
+      h.created_at, h.customer_name, h.total_amount, h.payment_method ?? "",
+      h.payment_status, h.status, h.invoice_number ?? "", h.table_no ?? "",
+    ]);
+    const rows: unknown[][] = [
       ["Date", "Orders", "Revenue", "Failed"],
       ...data.series.map((s) => [s.date, s.orders, s.revenue, s.failed]),
       [],
@@ -156,10 +205,7 @@ export default function OwnerPayments() {
       [],
       ["Transaction history"],
       ["Created", "Customer", "Amount", "Method", "Payment status", "Order status", "Invoice", "Table"],
-      ...filteredHistory.map((h) => [
-        h.created_at, h.customer_name, h.total_amount, h.payment_method ?? "",
-        h.payment_status, h.order_status, h.invoice_number ?? "", h.table_no ?? "",
-      ]),
+      ...historyRows,
     ];
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -167,7 +213,7 @@ export default function OwnerPayments() {
     const a = document.createElement("a");
     a.href = url; a.download = `payments-${range}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click(); URL.revokeObjectURL(url);
-    toast.success("Payments CSV downloaded");
+    toast.success(`Payments CSV downloaded (${historyRows.length} transactions)`);
   };
 
   if (cafeLoading || loading || !data) {
@@ -184,7 +230,7 @@ export default function OwnerPayments() {
   return (
     <OwnerLayout
       title="Payments"
-      subtitle="Revenue, failures, refunds & settlements"
+      subtitle="Revenue, failures & refunds — settlements live in your Razorpay dashboard"
       action={
         <div className="flex items-center gap-2">
           <select value={range} onChange={(e) => setRange(e.target.value as Range)} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
@@ -502,12 +548,36 @@ export default function OwnerPayments() {
         <RefundByIdForm onRefund={refund} loading={refundingId} />
       </Card>
 
-      <AlertDialog open={!!refundConfirmId} onOpenChange={(open) => { if (!open) setRefundConfirmId(null); }}>
+      <AlertDialog open={!!refundConfirm} onOpenChange={(open) => { if (!open) setRefundConfirm(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Refund this order?</AlertDialogTitle>
-            <AlertDialogDescription>This will refund the full amount via Razorpay. Loyalty points earned on it will be reversed. This cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>
+              The refund is sent through Razorpay. Loyalty points earned on it will be reversed. This cannot be undone.
+            </AlertDialogDescription>
           </AlertDialogHeader>
+          {refundConfirm?.remaining ? (
+            <div className="space-y-1.5">
+              <label htmlFor="payments-refund-amount" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                Refund amount
+              </label>
+              <Input
+                id="payments-refund-amount"
+                type="number"
+                inputMode="decimal"
+                min={0.01}
+                max={refundConfirm.remaining}
+                step={0.01}
+                value={refundAmount}
+                onChange={(e) => setRefundAmount(e.target.value)}
+                className="tabular-nums"
+              />
+              <p className="text-xs text-muted-foreground">
+                {fmtMoney(refundConfirm.total - refundConfirm.remaining, cafe?.currency)} already refunded ·{" "}
+                {fmtMoney(refundConfirm.remaining, cafe?.currency)} refundable of {fmtMoney(refundConfirm.total, cafe?.currency)}.
+              </p>
+            </div>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleRefundConfirm}>Refund</AlertDialogAction>

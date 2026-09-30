@@ -14,8 +14,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/currency";
 import { logger } from "@/lib/logger";
 
-// Chef role is now a paired KDS device — only runners are real staff accounts.
-type StaffRole = "runner";
+// Chef is a paired KDS device, not an account (v2 decision) — the invitable
+// roles are the real staff accounts. Manager carries refund/void authority in
+// the DB (claim_refund_amount); waiter/cashier are scoped by can_user_act_on.
+const STAFF_ROLES = ["runner", "waiter", "cashier", "manager"] as const;
+type StaffRole = (typeof STAFF_ROLES)[number];
 type StaffCode = { id: string; code: string; token: string | null; role: StaffRole; active: boolean; used_count: number; max_uses: number | null; created_at: string };
 type Performance = {
   user_id: string; role: string; name: string; email: string | null; status: string; joined_at: string;
@@ -49,6 +52,7 @@ export default function OwnerStaff() {
   const [shifts, setShifts] = useState<ShiftEntry[]>([]);
   const [days, setDays] = useState(7);
   const [maxUses, setMaxUses] = useState("1");
+  const [inviteRole, setInviteRole] = useState<StaffRole>("runner");
   const [loading, setLoading] = useState(true);
   const [qrFor, setQrFor] = useState<StaffCode | null>(null);
   const [qrCanvas, setQrCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -82,7 +86,7 @@ export default function OwnerStaff() {
     if (!cafe) return;
     const { data, error } = await supabase.rpc("generate_staff_invite", {
       _cafe_id: cafe.id,
-      _role: "runner",
+      _role: inviteRole,
       _max_uses: Number(maxUses) || null,
       _label: null,
     });
@@ -125,7 +129,7 @@ export default function OwnerStaff() {
   const shiftGroups = groupByDate(shifts);
 
   return (
-    <OwnerLayout title="Runners" subtitle="Invite runners, track performance & shifts" action={
+    <OwnerLayout title="Staff" subtitle="Invite staff, track performance & shifts" action={
       <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="h-9 rounded-md border border-input bg-background px-3 text-sm">
         <option value={1}>Today</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
       </select>
@@ -143,8 +147,20 @@ export default function OwnerStaff() {
         <div className="space-y-4">
           <Card className="p-5 space-y-4">
             <div>
-              <h2 className="text-xl font-bold">Invite a runner</h2>
-              <p className="text-sm text-muted-foreground mt-1">Runners take orders, mark them ready/served, and collect cash or UPI payments. Kitchen staff use a paired KDS device instead — set that up in Settings.</p>
+              <h2 className="text-xl font-bold">Invite staff</h2>
+              <p className="text-sm text-muted-foreground mt-1">Staff take orders, advance them through the kitchen, and collect payments. Managers can also approve refunds. Kitchen staff use a paired KDS device instead — set that up in Settings.</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Role</Label>
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as StaffRole)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {STAFF_ROLES.map((r) => (
+                  <option key={r} value={r} className="capitalize">{r.charAt(0).toUpperCase() + r.slice(1)}</option>
+                ))}
+              </select>
             </div>
             <div className="space-y-2"><Label>Max uses</Label><Input value={maxUses} onChange={(e) => setMaxUses(e.target.value)} inputMode="numeric" /></div>
             <Button onClick={createCode} variant="hero" className="w-full gap-2"><Plus className="w-4 h-4" /> Generate invite link</Button>
@@ -158,7 +174,7 @@ export default function OwnerStaff() {
                   <div key={c.id} className="rounded-lg border border-border p-3 space-y-2">
                     <p className="font-mono text-[11px] break-all">{inviteUrl(c.token, c.code)}</p>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="capitalize text-muted-foreground">runner · {c.used_count}/{c.max_uses ?? "∞"} · {c.active ? "active" : "off"}</span>
+                      <span className="capitalize text-muted-foreground">{c.role} · {c.used_count}/{c.max_uses ?? "∞"} · {c.active ? "active" : "off"}</span>
                       <div className="flex gap-1">
                         <Button size="sm" variant="outline" onClick={() => setQrFor(c)} title="Show QR"><QrCodeIcon className="w-3 h-3" /></Button>
                         <Button size="sm" variant="outline" onClick={() => copyInvite(c)}><Copy className="w-3 h-3" /></Button>
@@ -260,7 +276,7 @@ export default function OwnerStaff() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><QrCodeIcon className="w-4 h-4" /> Invite QR</DialogTitle>
-            <DialogDescription>Have your runner scan this on their phone. It opens the join page with the invite pre-filled.</DialogDescription>
+            <DialogDescription>Have your staff member scan this on their phone. It opens the join page with the invite pre-filled.</DialogDescription>
           </DialogHeader>
           {qrFor && (
             <div className="flex flex-col items-center gap-3">
