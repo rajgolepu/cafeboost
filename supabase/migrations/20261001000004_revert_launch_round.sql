@@ -226,13 +226,15 @@ alter table public.cafes drop column if exists prep_minutes;
 alter table public.subscription_plans drop column if exists razorpay_yearly_plan_id;
 
 -- ── 3. Round-only objects removed ────────────────────────────────────────
-drop function if exists public.admin_resolve_ops_alert(uuid);
-drop function if exists public.can_write_menu_image_folder(text);
-
+-- Policies BEFORE their function: the storage policies depend on
+-- can_write_menu_image_folder, and drop-function would fail on prod where
+-- they exist (locally they never did — these are prod-only reversals).
 drop policy if exists "Owners write own menu images" on storage.objects;
 drop policy if exists "Owners update own menu images" on storage.objects;
 drop policy if exists "Owners delete own menu images" on storage.objects;
 drop policy if exists "Public reads menu images" on storage.objects;
+drop function if exists public.can_write_menu_image_folder(text);
+drop function if exists public.admin_resolve_ops_alert(uuid);
 -- Bucket row itself: hosted Supabase forbids direct DML on storage tables
 -- ("Use the Storage API instead") — deleted via dashboard/Storage API as a
 -- post-deploy step, not here.
