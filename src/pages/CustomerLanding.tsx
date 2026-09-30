@@ -338,7 +338,7 @@ export default function CustomerLanding() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(34, 197, 94, 0.18)"
-                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60"
                 >
                   <div className="flex items-center justify-between gap-2 flex-1">
                     <div className="min-w-0">
@@ -370,7 +370,7 @@ export default function CustomerLanding() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(255, 120, 73, 0.18)"
-                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-3 h-20 flex items-center shadow-2xl bg-card/95 border border-border/60"
                 >
                   <div className="flex items-center justify-between gap-2 flex-1">
                     <div className="min-w-0">
@@ -872,8 +872,12 @@ function HeroPhoneMockup({ cafeName }: { cafeName?: string }) {
             </div>
           </div>
 
-          {/* === iOS Tab Bar (DOCK) — floating pill, no home indicator. === */}
-          <div className="absolute bottom-2 left-2 right-2 mx-auto bg-card/90 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] backdrop-blur-2xl rounded-xl z-30 px-1 py-1">
+          {/* === iOS Tab Bar (DOCK) — floating pill, no home indicator.
+              Solid bg (no backdrop-filter): this sits inside the hero layer
+              that transforms every scroll frame, and a backdrop-filter there
+              resamples per frame (measured jank); the mockup content behind
+              it is static, so a solid pill is visually identical. === */}
+          <div className="absolute bottom-2 left-2 right-2 mx-auto bg-card/95 border border-border/70 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.18)] rounded-xl z-30 px-1 py-1">
             <div className="flex justify-around items-end px-0.5">
               {[
                 { icon: Home, label: "Home", active: true },

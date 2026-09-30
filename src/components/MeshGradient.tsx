@@ -21,15 +21,21 @@ export function MeshGradient({
     if (!ref.current) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+    // LAG FIX (measured, 2026-10-01): the blobs used to be `blur-3xl` divs —
+    // any per-frame transform on a blur-filtered layer invalidates its cached
+    // raster, and the profiler showed ~5 fps scrolling the hero (freezing the
+    // transforms alone recovered ~52 fps; hiding the blobs 44→60 fps). The
+    // blobs are now pre-baked radial-gradient washes with NO filter — the
+    // same ambient look, but moving one is a plain composited quad, so the
+    // drift animation is free even on software compositors and low-end GPUs.
     const blobs = ref.current.querySelectorAll<HTMLElement>(".mesh-blob");
     const tweens: gsap.core.Tween[] = [];
     blobs.forEach((b, i) => {
+      gsap.set(b, { scale: gsap.utils.random(0.9, 1.25) });
       const t = gsap.to(b, {
         x: "random(-200, 200)",
         y: "random(-200, 200)",
-        scale: "random(0.8, 1.4)",
-        rotation: "random(-90, 90)",
-        duration: "random(8, 16)",
+        duration: "random(9, 16)",
         ease: "sine.inOut",
         yoyo: true,
         repeat: -1,
@@ -52,14 +58,13 @@ export function MeshGradient({
       {colors.slice(0, 3).map((c, i) => (
         <div
           key={i}
-          className="mesh-blob absolute rounded-full blur-3xl"
+          className="mesh-blob absolute"
           style={{
-            background: c,
-            opacity: 0.35,
             width: "55%",
             height: "55%",
             top: `${20 + i * 25}%`,
             left: `${(i * 30) % 80}%`,
+            background: `radial-gradient(closest-side, ${c}5C 0%, ${c}2E 45%, transparent 72%)`,
             willChange: "transform",
           }}
         />

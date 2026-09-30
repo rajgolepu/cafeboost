@@ -472,7 +472,7 @@ export default function Landing() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(34, 197, 94, 0.18)"
-                  className="p-4 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-4 shadow-2xl bg-card/95 border border-border/60"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/10 flex items-center justify-center shrink-0 float-icon-pulse">
@@ -499,7 +499,7 @@ export default function Landing() {
                 <SurfaceCard
                   glow
                   glowColor="rgba(255, 120, 73, 0.18)"
-                  className="p-3 shadow-2xl bg-card/95 border border-border/60 backdrop-blur-md"
+                  className="p-3 shadow-2xl bg-card/95 border border-border/60"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">

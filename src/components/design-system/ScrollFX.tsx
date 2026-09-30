@@ -43,7 +43,7 @@ export function HeroScrub({ children, className }: { children: ReactNode; classN
   if (prefersReducedMotion()) return <div className={className}>{children}</div>;
 
   return (
-    <motion.div className={className} style={{ scale, y, opacity }}>
+    <motion.div className={className} style={{ scale, y, opacity, willChange: "transform" }}>
       {children}
     </motion.div>
   );
