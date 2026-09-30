@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { MotionContainer } from "@/components/design-system/MotionContainer";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
@@ -292,7 +291,7 @@ export default function CustomerHome() {
                 View All
               </Link>
             </div>
-            <div className="space-y-2">
+            <div className="rounded-2xl border border-border/60 bg-card overflow-hidden divide-y divide-border/40">
               {recent.map(r => {
                 // Friendly relative date: "Today", "Yesterday", "2 days ago", or full date
                 const orderDate = new Date(r.created_at);
@@ -308,11 +307,8 @@ export default function CustomerHome() {
                   : orderDate.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
                 return (
                   <Link to="/app/orders" key={r.id} className="block">
-                    <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">
+                    <div className="flex items-center justify-between p-3.5 hover:bg-muted/30 transition-colors">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
-                          <ShoppingBag className="w-5 h-5 text-accent" />
-                        </div>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-foreground truncate">
                             Order #{r.id.slice(0, 6).toUpperCase()}
@@ -336,7 +332,7 @@ export default function CustomerHome() {
                           {r.status}
                         </span>
                       </div>
-                    </SurfaceCard>
+                    </div>
                   </Link>
                 );
               })}
