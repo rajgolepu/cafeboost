@@ -37,8 +37,8 @@ export default defineConfig(() => ({
       registerType: 'autoUpdate',
       // Icons are NOT precached (globIgnores drops *.png) — they're fetched
       // by the browser only when the install UI/manifest needs them and
-      // runtime-cached on first use. Only the tiny favicon rides along.
-      includeAssets: ['favicon.ico'],
+      // runtime-cached on first use. Only the tiny vector favicon rides along.
+      includeAssets: ['favicon.svg'],
       manifest: {
         name: 'CafeBoost',
         short_name: 'CafeBoost',
