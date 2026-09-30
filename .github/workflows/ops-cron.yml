@@ -1,0 +1,41 @@
+name: Ops Maintenance Tick
+
+# pg_cron's worker is DISABLED on hosted Supabase (repo law), so every
+# background job runs from the maintenance-tick edge function, invoked here
+# every 30 minutes (stays comfortably inside free Actions minutes):
+#   - subscription lifecycle sweep (dunning, trial expiry)
+#   - data retention purge
+#   - webhook dead-man's switch (ops_alerts)
+#   - stale refund-claim reconciliation (release-or-record)
+#   - ops-alert digest email
+#
+# Requires:
+#   - repo secret SUPABASE_MAINTENANCE_SECRET
+#   - the same value as the MAINTENANCE_SECRET function secret in Supabase
+#     (`supabase secrets set MAINTENANCE_SECRET ...` — see docs/RUNBOOK.md)
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke maintenance-tick
+        env:
+          FN: https://qeocxmqqhhvulfwvahdg.supabase.co/functions/v1
+          SECRET: ${{ secrets.SUPABASE_MAINTENANCE_SECRET }}
+        run: |
+          if [ -z "$SECRET" ]; then
+            echo "::error::SUPABASE_MAINTENANCE_SECRET repo secret is not set"
+            exit 1
+          fi
+          code=$(curl -s -o /tmp/tick.json -w "%{http_code}" -X POST "$FN/maintenance-tick" \
+            -H "X-Internal-Secret: $SECRET" -H "Content-Type: application/json" -d '{}' --max-time 120)
+          echo "tick: $code"
+          cat /tmp/tick.json; echo
+          test "$code" = 200 || { echo "::error::maintenance-tick failed ($code)"; exit 1; }
+          grep -q '"ok":true' /tmp/tick.json || { echo "::error::maintenance-tick did not complete cleanly"; exit 1; }

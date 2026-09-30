@@ -17,7 +17,7 @@
 //   independently format-validates — defense in depth).
 // ═══════════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json } from "../_shared/http.ts";
+import { corsHeaders, json, timeoutSignal } from "../_shared/http.ts";
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -55,6 +55,7 @@ Deno.serve(async (req: Request) => {
     // works; 401 = Razorpay rejected the pair. Never echo the secret.
     const res = await fetch("https://api.razorpay.com/v1/payments?count=1", {
       headers: { Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` },
+      signal: timeoutSignal(10_000),
     });
     if (res.status === 401) {
       return json({

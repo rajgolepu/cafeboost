@@ -33,7 +33,7 @@ jobs:
 
       - name: Every edge function answers (not gateway-404)
         run: |
-          FNAMES="otp-send otp-verify razorpay-create-order razorpay-create-subscription razorpay-refund razorpay-subscription-webhook razorpay-sync-subscription razorpay-validate-keys razorpay-verify razorpay-webhook send-email send-push"
+          FNAMES="otp-send otp-verify razorpay-create-order razorpay-create-subscription razorpay-refund razorpay-subscription-webhook razorpay-sync-subscription razorpay-validate-keys razorpay-verify razorpay-webhook send-email send-push maintenance-tick"
           failed=0
           for f in $FNAMES; do
             body=$(curl -s -X POST "$FN/$f" -H "Content-Type: application/json" -d '{}' --max-time 20)
@@ -48,9 +48,13 @@ jobs:
 
       - name: Webhook rejects unsigned garbage (signature path alive)
         run: |
-          # A structured rejection (4xx/5xx from the function) proves the
-          # webhook handler is live AND enforcing HMAC. Any 2xx here would
-          # be a red flag; gateway 404 means the function is gone.
+          # The probe's body references no known order, so the function
+          # 400s as "unprocessable" before the HMAC check — this only proves
+          # the handler is LIVE, not that any cafe's webhook config works.
+          # "Is the webhook actually configured/rotated correctly" is the
+          # dead-man's-switch job (check_webhook_silence → ops_alerts, run by
+          # maintenance-tick) — do NOT treat 500 as healthy here: a 500 to a
+          # structurally-invalid request means the function itself crashed.
           body=$(curl -s -X POST "$FN/razorpay-webhook" -H "Content-Type: application/json" \
             -H "X-Razorpay-Signature: deadbeef" \
             -d '{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_probe"}}}}' \
@@ -58,7 +62,7 @@ jobs:
           code=$(echo "$body" | tail -1)
           echo "webhook probe: $code"
           case "$code" in
-            401|400|500) echo "ok: webhook rejects unauthenticated payloads";;
+            401|400|413) echo "ok: webhook rejects unauthenticated payloads";;
             200) echo "::error::webhook ACCEPTED an unsigned payload"; exit 1;;
-            *) echo "::error::unexpected webhook response ($code)"; exit 1;;
+            *) echo "::error::unexpected webhook response ($code) — function crash or config drift"; exit 1;;
           esac

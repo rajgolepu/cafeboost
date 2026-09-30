@@ -17,7 +17,7 @@
 // Webhook completion is handled in razorpay-subscription-webhook.
 // ═══════════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json, isUuid } from "../_shared/http.ts";
+import { corsHeaders, json, isUuid, timeoutSignal } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
@@ -81,6 +81,7 @@ Deno.serve(async (req) => {
           },
           notes: { plan_code: plan.code, internal_plan_id: plan.id },
         }),
+        signal: timeoutSignal(10_000),
       });
       const planJson = await planRes.json();
       if (!planRes.ok) throw new Error(planJson?.error?.description ?? "Failed to create Razorpay plan");
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
     if (existingSub?.razorpay_subscription_id) {
       const checkRes = await fetch(
         `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(existingSub.razorpay_subscription_id)}`,
-        { headers: { Authorization: `Basic ${auth}` } },
+        { headers: { Authorization: `Basic ${auth}` }, signal: timeoutSignal(10_000) },
       );
       if (checkRes.ok) {
         const existing = await checkRes.json();
@@ -128,6 +129,7 @@ Deno.serve(async (req) => {
         customer_notify: 1,
         notes: { cafe_id: cafe.id, internal_plan_id: plan.id, agreed_price_monthly_inr: plan.price_monthly_inr },
       }),
+      signal: timeoutSignal(10_000),
     });
     const subJson = await subRes.json();
     if (!subRes.ok) throw new Error(subJson?.error?.description ?? "Failed to create subscription");

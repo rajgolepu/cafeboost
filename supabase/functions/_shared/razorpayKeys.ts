@@ -20,6 +20,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { timeoutSignal } from "./http.ts";
 
 export interface RazorpayKeys {
   keyId: string;
@@ -175,6 +176,7 @@ export async function refundPayment(
       method: "POST",
       headers,
       body: JSON.stringify({}),
+      signal: timeoutSignal(10_000),
     },
   );
   const body = await res.json().catch(() => null);

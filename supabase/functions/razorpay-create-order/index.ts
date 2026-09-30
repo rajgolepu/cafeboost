@@ -7,7 +7,7 @@
 // and this function returns 409 if called anyway. SaaS subscriptions remain
 // platform-billed (separate function).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json, isUuid } from "../_shared/http.ts";
+import { corsHeaders, json, isUuid, timeoutSignal } from "../_shared/http.ts";
 import { keysForCafe, rzpAuthHeader, NO_CAFE_ACCOUNT } from "../_shared/razorpayKeys.ts";
 
 Deno.serve(async (req) => {
@@ -81,6 +81,7 @@ Deno.serve(async (req) => {
         receipt: order.id.slice(0, 40),
         notes: { cafe_order_id: order.id, cafe_id: order.cafe_id },
       }),
+      signal: timeoutSignal(10_000),
     });
     const rzpJson = await rzpRes.json();
     if (!rzpRes.ok) throw new Error(rzpJson?.error?.description || "Razorpay error");

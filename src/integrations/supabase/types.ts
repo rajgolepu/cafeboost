@@ -1192,6 +1192,70 @@ export type Database = {
           },
         ]
       }
+      ops_alerts: {
+        Row: {
+          cafe_id: string | null
+          created_at: string
+          dedupe_key: string | null
+          details: Json | null
+          id: string
+          kind: string
+          message: string
+          notified_at: string | null
+          order_id: string | null
+          resolved_at: string | null
+          severity: string
+        }
+        Insert: {
+          cafe_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          details?: Json | null
+          id?: string
+          kind: string
+          message: string
+          notified_at?: string | null
+          order_id?: string | null
+          resolved_at?: string | null
+          severity?: string
+        }
+        Update: {
+          cafe_id?: string | null
+          created_at?: string
+          dedupe_key?: string | null
+          details?: Json | null
+          id?: string
+          kind?: string
+          message?: string
+          notified_at?: string | null
+          order_id?: string | null
+          resolved_at?: string | null
+          severity?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ops_alerts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ops_alerts_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "cafes_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ops_alerts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -1271,6 +1335,7 @@ export type Database = {
           razorpay_signature: string | null
           ready_at: string | null
           ready_by: string | null
+          refund_claimed_at: string | null
           refund_id: string | null
           refund_rejection_reason: string | null
           refund_requested: boolean
@@ -1325,6 +1390,7 @@ export type Database = {
           razorpay_signature?: string | null
           ready_at?: string | null
           ready_by?: string | null
+          refund_claimed_at?: string | null
           refund_id?: string | null
           refund_rejection_reason?: string | null
           refund_requested?: boolean
@@ -1379,6 +1445,7 @@ export type Database = {
           razorpay_signature?: string | null
           ready_at?: string | null
           ready_by?: string | null
+          refund_claimed_at?: string | null
           refund_id?: string | null
           refund_rejection_reason?: string | null
           refund_requested?: boolean
@@ -2621,6 +2688,7 @@ export type Database = {
         Args: { _cafe_id: string; _date: string; _time: string }
         Returns: Json
       }
+      check_webhook_silence: { Args: never; Returns: number }
       claim_push_endpoint: {
         Args: {
           _auth_key: string
@@ -3019,6 +3087,16 @@ export type Database = {
         }[]
       }
       list_kds_devices: { Args: { _cafe_id: string }; Returns: Json }
+      list_stale_refund_claims: {
+        Args: { p_stale_minutes?: number }
+        Returns: {
+          cafe_id: string
+          claimed_amount: number
+          claimed_at: string
+          order_id: string
+          payment_id: string
+        }[]
+      }
       log_security_event: {
         Args: {
           p_details?: Json
@@ -3159,6 +3237,7 @@ export type Database = {
         }
         Returns: number
       }
+      run_data_retention: { Args: never; Returns: Json }
       set_cafe_payment_account: {
         Args: {
           _razorpay_key_id: string

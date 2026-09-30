@@ -25,9 +25,10 @@
 // full via the same account that took it. The customer sees a clear
 // message instead of silently being charged twice.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json, isNonEmptyString, isUuid } from "../_shared/http.ts";
+import { corsHeaders, json, isNonEmptyString, isUuid, timeoutSignal } from "../_shared/http.ts";
 import { keysForCafe, rzpAuthHeader, refundPayment, NO_CAFE_ACCOUNT } from "../_shared/razorpayKeys.ts";
 import { canManageOrdersFor, staffRoleAtCafe } from "../_shared/tenancy.ts";
+import { alertOps } from "../_shared/opsAlert.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -61,6 +62,7 @@ async function fetchRazorpayPayment(
 ): Promise<RazorpayPayment> {
   const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
     headers: { Authorization: authHeader },
+    signal: timeoutSignal(10_000),
   });
   if (!res.ok) {
     throw new Error(`payment fetch failed (${res.status})`);
@@ -191,6 +193,17 @@ Deno.serve(async (req) => {
         // the money is real and must go back. Never silently swallow this.
         console.error("AUTO-REFUND FAILED — manual refund needed:", refundErr,
           { order_id, razorpay_payment_id, cafe_id: order.cafe_id });
+        // Page a human (deduped; the webhook path fires for the same logical
+        // refund and the ops_alerts dedupe key collapses the pair).
+        await alertOps(admin, {
+          kind: "auto_refund_failed",
+          severity: "error",
+          cafeId: order.cafe_id,
+          orderId: order_id,
+          message: "Double-payment auto-refund FAILED at Razorpay. The customer paid twice — refund manually from the owner Payments page.",
+          details: { razorpay_payment_id, reason, error: String(refundErr) },
+          dedupeHours: 24,
+        });
       }
       return json({
         error: "This order was already paid at the counter. Your online payment is being refunded in full (3–5 working days).",

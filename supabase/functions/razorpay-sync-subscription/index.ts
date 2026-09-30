@@ -29,7 +29,7 @@
 // already matches Razorpay.
 // ═══════════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json } from "../_shared/http.ts";
+import { corsHeaders, json, timeoutSignal } from "../_shared/http.ts";
 
 type RazorpaySub = {
   id?: string;
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
 
     const rzpRes = await fetch(
       `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(row.razorpay_subscription_id)}`,
-      { headers: { Authorization: `Basic ${auth}` } },
+      { headers: { Authorization: `Basic ${auth}` }, signal: timeoutSignal(10_000) },
     );
     if (!rzpRes.ok) {
       // Not found on this account / bad id — a stale row. Never 500 the

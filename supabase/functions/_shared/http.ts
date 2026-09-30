@@ -71,3 +71,22 @@ export function isUuid(value: unknown): value is string {
 export function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Outbound-fetch timeout primitive (20260930000005 money-integrity round).
+//
+// AbortSignal.timeout() exists in Deno and modern Node but NOT in the jsdom
+// environment the function unit tests run under — one missing global broke
+// every mocked fetch. AbortController + setTimeout works in every runtime
+// the repo touches (Deno, Node, jsdom), so all outbound timeouts go through
+// this helper. The timer is unref-ed where possible so a pending timeout
+// never keeps a runtime alive by itself.
+// ═══════════════════════════════════════════════════════════════════════
+export function timeoutSignal(ms: number): AbortSignal {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error(`outbound fetch timed out after ${ms}ms`)), ms);
+  // Deno has Timer.unref? (no) — Node/jsdom do. Guarded so it works in both.
+  const unref = (timer as unknown as { unref?: () => void }).unref;
+  if (typeof unref === "function") unref.call(timer);
+  return controller.signal;
+}

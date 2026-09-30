@@ -36,14 +36,14 @@ const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
 
 /** Best-effort device fingerprint: hash of caller IP + user-agent. */
 async function requestIdentifier(req: Request): Promise<string> {
-  // Prefer the platform-set header: x-forwarded-for's FIRST entry is
-  // client-spoofable (any caller can prepend an IP and rotate the device
-  // fingerprint past the per-device cap — 2026-09-26 audit). x-real-ip is
-  // written by the gateway and not client-controlled.
-  const ip =
-    req.headers.get("x-real-ip") ??
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "unknown";
+  // x-real-ip only: it is written by the gateway and not client-controlled.
+  // x-forwarded-for's FIRST entry is caller-spoofable (any client can prepend
+  // an IP and rotate "devices" past the per-device cap — 2026-09-26 audit,
+  // P2-3), so when the gateway header is absent ALL such callers share the
+  // single "unknown" bucket. Conservative by design: the per-phone cap still
+  // holds independently, and the platform-wide budget (20260930000005) caps
+  // total spend.
+  const ip = req.headers.get("x-real-ip") ?? "unknown";
   const ua = req.headers.get("user-agent") ?? "unknown";
   const bytes = new TextEncoder().encode(`${ip}|${ua}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);

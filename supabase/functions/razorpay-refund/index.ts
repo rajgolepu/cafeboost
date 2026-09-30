@@ -26,9 +26,10 @@
 // though no money had moved). releaseClaim() below is the correct shape and
 // must be used for every release path.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { corsHeaders, json, isUuid } from "../_shared/http.ts";
+import { corsHeaders, json, isUuid, timeoutSignal } from "../_shared/http.ts";
 import { keysForCafe, rzpAuthHeader } from "../_shared/razorpayKeys.ts";
 import { canManageOrdersFor } from "../_shared/tenancy.ts";
+import { alertOps } from "../_shared/opsAlert.ts";
 
 /** Minimal surface releaseClaim needs — avoids typing the whole client. */
 type RpcCapableClient = {
@@ -116,8 +117,15 @@ Deno.serve(async (req) => {
     try {
       r = await fetch(`https://api.razorpay.com/v1/payments/${claim.payment_id}/refund`, {
         method: "POST",
-        headers: { Authorization: rzpAuthHeader(keys), "Content-Type": "application/json" },
+        headers: {
+          Authorization: rzpAuthHeader(keys),
+          "Content-Type": "application/json",
+          // Stable key: a retry after a network timeout re-uses the original
+          // refund instead of paying the customer back twice.
+          "x-razorpay-idempotency-key": `ownrfnd-${order_id}-${refundAmount}`,
+        },
         body: JSON.stringify({ amount: refundAmount, notes: { cafe_order_id: order_id } }),
+        signal: timeoutSignal(10_000),
       });
     } catch (e) {
       // Network failure — release the reservation and surface the error.
@@ -150,6 +158,18 @@ Deno.serve(async (req) => {
     if (finaliseError) {
       console.error("record_payment_refund failed after Razorpay refund succeeded:", {
         order_id, refund_id: j.id, amount: claim.claim_amount, error: finaliseError,
+      });
+      // Money left Razorpay but the DB disagrees — the reservation stays in
+      // place and maintenance-tick's reconciler will match the Razorpay
+      // refund and record it. Surface loudly in case it cannot converge.
+      await alertOps(admin, {
+        kind: "refund_record_failed",
+        severity: "error",
+        cafeId: order.cafe_id,
+        orderId: order_id,
+        message: "Refund sent to Razorpay but could not be recorded on the order. Reconciliation will retry; check maintenance-tick output if it does not converge.",
+        details: { refund_id: j.id, amount: claim.claim_amount, error: finaliseError.message },
+        dedupeHours: 24,
       });
       return json(
         { error: "Refund sent to Razorpay but could not be recorded. It will reconcile automatically — do not retry blindly." },

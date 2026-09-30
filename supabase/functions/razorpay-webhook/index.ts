@@ -12,6 +12,8 @@
 // the forger cannot sign. Fail closed throughout.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { keysForWebhookOrder, webhookSecretFor, refundPayment } from "../_shared/razorpayKeys.ts";
+import { timeoutSignal } from "../_shared/http.ts";
+import { alertOps } from "../_shared/opsAlert.ts";
 
 async function hmacSha256Hex(secret: string, body: string) {
   const key = await crypto.subtle.importKey(
@@ -52,6 +54,9 @@ async function fetchLivePayment(
   try {
     const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
       headers: { Authorization: `Basic ${btoa(`${keys.keyId}:${keys.keySecret}`)}` },
+      // A hung Razorpay connection must not hold the webhook invocation
+      // forever — abort into the normal fail-closed 500/retry path.
+      signal: timeoutSignal(10_000),
     });
     if (!res.ok) { console.error("razorpay payment fetch failed", res.status, paymentId); return null; }
     const body = await res.json();
@@ -76,6 +81,7 @@ async function fetchLiveRefund(
   try {
     const res = await fetch(`https://api.razorpay.com/v1/refunds/${refundId}`, {
       headers: { Authorization: `Basic ${btoa(`${keys.keyId}:${keys.keySecret}`)}` },
+      signal: timeoutSignal(10_000),
     });
     if (!res.ok) { console.error("razorpay refund fetch failed", res.status, refundId); return null; }
     const body = await res.json();
@@ -249,6 +255,17 @@ Deno.serve(async (req) => {
           } catch (refundErr) {
             console.error("AUTO-REFUND FAILED (webhook) — manual refund needed:", refundErr,
               { order_id: orderId, razorpay_payment_id: pay.id, cafe_id: resolved.cafeId });
+            // Money is real and must go back — page a human (deduped; the
+            // verify path fires for the same logical refund).
+            await alertOps(admin, {
+              kind: "auto_refund_failed",
+              severity: "error",
+              cafeId: resolved.cafeId,
+              orderId,
+              message: "Double-payment auto-refund FAILED at Razorpay. The customer paid twice — refund manually from the owner Payments page.",
+              details: { razorpay_payment_id: pay.id, reason, error: String(refundErr) },
+              dedupeHours: 24,
+            });
           }
           return new Response("ok");
         }
@@ -293,6 +310,14 @@ Deno.serve(async (req) => {
       if (!refundLive || typeof refundLive.amount !== "number" || refundLive.amount <= 0) {
         console.error("could not re-fetch refund from Razorpay; refusing to act on the payload",
           { refund_id: r?.id, cafe_id: resolved.cafeId, event: evt.event });
+        await alertOps(admin, {
+          kind: "refund_webhook_unverifiable",
+          severity: "warning",
+          cafeId: resolved.cafeId,
+          message: "refund.processed event could not be re-fetched from Razorpay — failing closed. Razorpay will retry; if it never converges, reconcile manually.",
+          details: { refund_id: r?.id, payment_id: paymentId2, event: evt.event },
+          dedupeHours: 24,
+        });
         return new Response("could not verify refund with Razorpay", { status: 500 });
       }
       const refundAmountPaise = refundLive.amount;
@@ -307,7 +332,20 @@ Deno.serve(async (req) => {
         const { error: refundRpcErr } = await admin.rpc("record_external_refund", {
           _order_id: ord.id, _refund_id: r.id, _amount: refundAmountPaise / 100,
         });
-        if (refundRpcErr) throw new Error(refundRpcErr.message);
+        if (refundRpcErr) {
+          // Money moved at Razorpay but the order row disagrees — surface it
+          // loudly before the 500 (which Razorpay retries).
+          await alertOps(admin, {
+            kind: "refund_record_failed",
+            severity: "error",
+            cafeId: resolved.cafeId,
+            orderId: ord.id,
+            message: "refund.processed could not be recorded on the order — Razorpay refunded money the DB does not show. Reconcile manually.",
+            details: { refund_id: r.id, amount: refundAmountPaise / 100, error: refundRpcErr.message },
+            dedupeHours: 24,
+          });
+          throw new Error(refundRpcErr.message);
+        }
       }
     }
     return new Response("ok");

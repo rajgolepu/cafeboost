@@ -24,6 +24,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { timeoutSignal } from "../_shared/http.ts";
 
 // Server-to-server only (pg_net / edge functions send no Origin header);
 // CORS is irrelevant for non-browser callers, but keep a restrictive header
@@ -52,6 +53,7 @@ async function sendViaResend(args: { from: string; to: string; subject: string; 
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(args),
+    signal: timeoutSignal(10_000),
   });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
