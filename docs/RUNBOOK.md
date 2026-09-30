@@ -8,7 +8,7 @@
 | Piece | Where | Notes |
 |---|---|---|
 | Web app (PWA) | Vercel project `cafeboost` (team `golepus-projects`) | Auto-deploys on push to `main` (CI runs first) |
-| Custom domains | `cafeboost.vercel.app` + `cafeboost.golepu.in` | **`cafeboost.vercel.app` is the Razorpay-approved website** — live checkout origin |
+| Custom domains | `cafeboost.golepu.in` (canonical) ← `cafeboost.vercel.app` | **`cafeboost.golepu.in` is the Razorpay-approved website** — live checkout origin; the vercel domain 308-redirects to it and no browser session runs app JS there |
 | Backend | Supabase cloud project `qeocxmqqhhvulfwvahdg` ("Cafeboost", Mumbai) | DB, Auth, Realtime, Edge Functions |
 | Razorpay (food money) | Each cafe's OWN account | Keys stored write-only in `cafe_payment_accounts`; platform NEVER holds food money |
 | Razorpay (SaaS fees) | Platform account `GOLEPU RAJ KUMAR` | Live keys in edge-function secrets; subscriptions always platform-billed |
@@ -24,8 +24,10 @@ Rollback: Vercel dashboard → Deployments → previous production deployment �
 **Promote to Production** (or `npx vercel rollback`). The Supabase schema is
 not touched by app deploys.
 
-Edge functions are NOT auto-deployed by pushes. After changing
-`supabase/functions/**`:
+Migrations AND edge functions ARE auto-deployed after CI succeeds on `main`
+(`.github/workflows/deploy.yml` → `supabase db push` + `supabase functions
+deploy`). Frontend deploys via Vercel Git Integration. To deploy functions
+by hand (rare — e.g. a functions-only hotfix that must not wait for CI):
 
 ```bash
 npx supabase functions deploy --use-api   # all functions, linked project
@@ -34,7 +36,8 @@ npx supabase functions deploy --use-api   # all functions, linked project
 ## Verify after a deploy
 
 1. CI green (all jobs, including `e2e-money-path`).
-2. `curl -s -o /dev/null -w "%{http_code}" https://cafeboost.vercel.app` → 200.
+2. `curl -s -o /dev/null -w "%{http_code}" https://cafeboost.golepu.in` → 200
+   (and `curl -s -o /dev/null -w "%{http_code} %{redirect_url}" https://cafeboost.vercel.app` → 308 → golepu.in).
 3. Nightly smoke workflow (`.github/workflows/nightly-smoke.yml`) — site up,
    every edge function answers (gateway-404 = function missing), webhook
    rejects unsigned payloads. Also runnable manually via workflow_dispatch.
@@ -42,7 +45,7 @@ npx supabase functions deploy --use-api   # all functions, linked project
 
 ## Per-cafe onboarding (online payments)
 
-1. Cafe owner registers `https://cafeboost.vercel.app` as their website in
+1. Cafe owner registers `https://cafeboost.golepu.in` as their website in
    their Razorpay dashboard (approval can take 24-48h — Razorpay blocks
    live checkouts from unregistered origins; test mode is unaffected).
 2. Owner creates a webhook in their dashboard →
@@ -86,9 +89,9 @@ npx supabase functions deploy --use-api   # all functions, linked project
   charging the old amount), plus restore menu prices.
 - Smart Sip's subscription is `cancelled` (owner cancelled the test mandate
   from their UPI app) — re-subscribing from Billing reactivates.
-- Apex `golepu.in` still points at GoDaddy parking; Razorpay rejected its
-  website registration for the same reason. Point the apex at Vercel first,
-  then re-submit, if the golepu.in origin is wanted later.
+- Razorpay approved `cafeboost.golepu.in` as the business website
+  (2026-09-30) — it is the only checkout origin; the apex `golepu.in` still
+  points at GoDaddy parking and is not part of the app.
 - 67 pre-existing strict-mode type errors (ratcheted, no known runtime
   impact); CI money-path E2E is the behavioral safety net.
 

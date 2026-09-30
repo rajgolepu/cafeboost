@@ -30,7 +30,7 @@ import { timeoutSignal } from "../_shared/http.ts";
 // CORS is irrelevant for non-browser callers, but keep a restrictive header
 // so a browser page can never read responses from this endpoint.
 const cors = {
-  "Access-Control-Allow-Origin": "https://cafeboost.vercel.app",
+  "Access-Control-Allow-Origin": "https://cafeboost.golepu.in",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };

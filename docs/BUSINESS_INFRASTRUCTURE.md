@@ -90,7 +90,7 @@ is SMS if OTP volume grows.
 
 | Component | What | Status |
 |---|---|---|
-| Frontend hosting | Vercel, project `cafeboost` (team prj_6YU0…) `[V]` | Live: https://cafeboost.vercel.app (200) `[V]`; **tier Unknown** — likely Hobby/Free until upgraded `[U]` |
+| Frontend hosting | Vercel, project `cafeboost` (team prj_6YU0…) `[V]` | Live: https://cafeboost.golepu.in (200) `[V]`; **tier Unknown** — likely Hobby/Free until upgraded `[U]` |
 | Database/Auth/Realtime/Edge | Supabase project `Cafeboost` ref `qeocxmqqhhvulfwvahdg` `[V]`, region **South Asia (Mumbai)** `[V]` | Prod DB wiped+migrated 2026-09-06, all migrations + seed applied `[V — deploy log]`; **plan tier Unknown** `[U]` |
 | Staging project | `cafeboost-staging` ref `pyheurtjltwhoubdnsxa`, Tokyo `[V]` | Exists but not part of the active pipeline today `[V]` |
 | Local dev | Docker Supabase via VPN IP `10.66.66.1:54321` `[V]` | Used for all sprint verification |
@@ -98,7 +98,7 @@ is SMS if OTP volume grows.
 | Payments | Razorpay, single platform account `[V — env + code]` | Keys for subscription flow not yet configured `[V]` |
 | Email | Resend API `[V — code]` | Configured; volume negligible |
 | Error monitoring | Sentry `[V — code]` | Scrubbed via sentry-scrub |
-| Domain | `cafeboost.app` used in synthetic OTP emails; production URL currently on `*.vercel.app` `[V]` | Custom domain not yet attached `[V]` |
+| Domain | `cafeboost.app` used in synthetic OTP emails; production URL is `cafeboost.golepu.in` (Razorpay-approved 2026-09-30) `[V]` | Apex `golepu.in` parked — not part of the app `[V]` |
 
 **Cost stack today [E]:** approximately **₹0–4,500/month** depending on
 Supabase/Vercel tiers (both have free tiers that plausibly cover current

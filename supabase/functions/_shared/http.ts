@@ -10,10 +10,10 @@
 // ALLOWED_EXTRA_ORIGINS env var (comma-separated).
 // ═══════════════════════════════════════════════════════════════════════
 
-const PROD_ORIGINS = [
-  "https://cafeboost.vercel.app",
-  "https://cafeboost.golepu.in",
-];
+// 2026-09-30 launch: golepu.in is the ONLY production origin — it is the
+// Razorpay-approved website and cafeboost.vercel.app 308-redirects to it
+// (vercel.json), so no browser session executes app JS from the vercel host.
+const PROD_ORIGINS = ["https://cafeboost.golepu.in"];
 
 // The staging deployment is NOT a production origin. It shipped in this list
 // until 2026-09-28, which meant a browser session on the staging host was

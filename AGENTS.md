@@ -9,8 +9,9 @@
 PWA (QR ordering, bookings, loyalty, GST invoices), kitchen display (KDS,
 paired devices, no login), and owner/staff/admin dashboards, on one
 Supabase backend. **Deployed and real-money verified** — production runs
-at `cafeboost.vercel.app` (Razorpay-approved checkout origin) and
-`cafeboost.golepu.in`; operations details in `docs/RUNBOOK.md`.
+at `cafeboost.golepu.in` (the Razorpay-approved checkout origin;
+`cafeboost.vercel.app` 308-redirects to it and is not an app origin);
+operations details in `docs/RUNBOOK.md`.
 
 ## Stack
 
