@@ -209,6 +209,7 @@ describe('bookings column lock + admin_delete_user ownership (integration)', () 
   });
 
   it('leaves no table-level UPDATE grant for any browser role', async () => {
+    if (!reachable) return;
     const { rows } = await pool.query(
       `select grantee from information_schema.role_table_grants
         where table_schema = 'public' and table_name = 'bookings'

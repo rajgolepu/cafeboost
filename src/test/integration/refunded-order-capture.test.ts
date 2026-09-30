@@ -157,6 +157,7 @@ describe('record_payment_capture — refunded orders are settled (P0)', () => {
   });
 
   it('the function body treats refunded as settled (guards future edits)', async () => {
+    if (!reachable) return;
     const { rows } = await pool.query(
       "select prosrc from pg_proc where proname='record_payment_capture'",
     );

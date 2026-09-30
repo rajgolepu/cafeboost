@@ -31,6 +31,16 @@ const email = `sess-life-${Date.now()}@example.test`;
 const password = 'Sess-Life-Pass-1234';
 const cleanupUsers: string[] = [];
 
+// The suite needs the LOCAL Supabase stack (auth server). Skip loudly in
+// environments without it (CI unit tier, offline dev) — the DB tier runs it.
+let stackUp = true;
+try {
+  const res = await fetch(`${URL}/auth/v1/health`);
+  stackUp = res.ok;
+} catch {
+  stackUp = false;
+}
+
 /** A client wired exactly like src/integrations/supabase/client.ts. */
 const resilient = { auth: { autoRefreshToken: true, lock: resilientAuthLock } };
 /** A stock client, for comparison. */
@@ -71,6 +81,7 @@ beforeAll(async () => {
   } as unknown as typeof navigator;
 
   admin = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!stackUp) return;
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
   userId = data.user!.id;
@@ -78,7 +89,7 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
-  if (admin && userId) {
+  if (stackUp && admin && userId) {
     for (const id of cleanupUsers) await admin.auth.admin.deleteUser(id).catch(() => {});
   }
 });
@@ -101,7 +112,7 @@ const setSessionWithExpiry = (
       Parameters<typeof c.auth.setSession>[0],
   );
 
-describe('session lifecycle with the resilient lock', () => {
+describe.skipIf(!stackUp)('session lifecycle with the resilient lock', () => {
   it('sign-in, session read, and persistence are unaffected by the shim', async () => {
     const c = mk(resilient.auth);
     const { data, error } = await c.auth.signInWithPassword({ email, password });
