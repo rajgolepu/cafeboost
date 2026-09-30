@@ -455,11 +455,14 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          <div className="relative">
+          <div className="relative mt-16">
             {/* Connector draws itself between the step badges as the section
-                scrolls in. Painted under the badges (badges carry z-10). */}
-            <DrawLine className="absolute left-0 right-0 top-16 h-20 hidden md:block" />
-            <div className="grid md:grid-cols-3 gap-6 mt-16">
+                scrolls in. Painted under the badges (badges carry z-10);
+                top-10 = badge center (badge is w-20 h-20). The mt-16 lives on
+                this wrapper — putting it on the grid would margin-collapse
+                through and shift the line's reference frame. */}
+            <DrawLine className="absolute left-0 right-0 top-10 h-20 hidden md:block" />
+            <div className="grid md:grid-cols-3 gap-6">
             {steps.map((s, i) => (
               <FadeInOnView key={s.step} delay={i * 0.12} y={32}>
                 <div className="text-center group">
