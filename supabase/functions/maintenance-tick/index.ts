@@ -76,6 +76,14 @@ Deno.serve(async (req) => {
     summary.retention = { error: String(e) };
   }
 
+  // 2b. Landing-stats snapshot refresh (keeps the public landing RPC cheap).
+  try {
+    const { data, error } = await admin.rpc("refresh_platform_stats_snapshot");
+    summary.stats_snapshot = error ? { error: error.message } : "refreshed";
+  } catch (e) {
+    summary.stats_snapshot = { error: String(e) };
+  }
+
   // 3. Webhook dead-man's switch.
   try {
     const { data, error } = await admin.rpc("check_webhook_silence");

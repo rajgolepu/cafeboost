@@ -198,16 +198,23 @@ export default function CustomerOrders() {
         filter: `customer_user_id=eq.${user.id}`,
       }, (payload) => {
         if (payload.eventType === "UPDATE") {
-          const prev = payload.old as { status?: string } | null;
           const next = payload.new as { status?: string; id?: string } | null;
-          if (next?.status === "ready" && prev?.status !== "ready") {
+          // payload.old carries ONLY the primary key (default REPLICA IDENTITY
+          // — verified: no FULL on orders), so prev?.status was always
+          // undefined here: the ready notification fired on EVERY update of a
+          // ready order and the accepted transition never matched. The
+          // previous status comes from our cache instead.
+          const cached = (queryClient.getQueryData<Order[]>(["customer-orders", user.id]) ?? [])
+            .find((o: Order) => o.id === next?.id);
+          const prevStatus = cached?.status;
+          if (next?.status === "ready" && prevStatus !== "ready") {
             showSystemNotification({
               title: "Your order is ready! ☕",
               body: "Pick up your order at the counter.",
               url: "/app/orders",
               tag: `order-ready-${next.id}`,
             });
-          } else if (next?.status === "accepted" && prev?.status === "placed") {
+          } else if (next?.status === "accepted" && prevStatus === "placed") {
             showSystemNotification({
               title: "Order accepted 🧑‍🍳",
               body: "The kitchen has started preparing your order.",

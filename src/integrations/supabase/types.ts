@@ -1629,6 +1629,24 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_stats_snapshot: {
+        Row: {
+          id: number
+          refreshed_at: string
+          stats: Json
+        }
+        Insert: {
+          id?: number
+          refreshed_at?: string
+          stats: Json
+        }
+        Update: {
+          id?: number
+          refreshed_at?: string
+          stats?: Json
+        }
+        Relationships: []
+      }
       policy_documents: {
         Row: {
           created_at: string
@@ -3225,6 +3243,7 @@ export type Database = {
       redeem_reward: { Args: { _reward_id: string }; Returns: Json }
       refresh_cafe_analytics: { Args: never; Returns: undefined }
       refresh_cafe_analytics_cron: { Args: never; Returns: undefined }
+      refresh_platform_stats_snapshot: { Args: never; Returns: Json }
       release_refund_claim: {
         Args: { _amount: number; _order_id: string }
         Returns: undefined
