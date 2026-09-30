@@ -1252,6 +1252,7 @@ export type Database = {
           eta_set_by: string | null
           eta_updated_at: string | null
           id: string
+          idempotency_key: string | null
           invoice_number: string | null
           login_session_id: string | null
           modification_reason: string | null
@@ -1305,6 +1306,7 @@ export type Database = {
           eta_set_by?: string | null
           eta_updated_at?: string | null
           id?: string
+          idempotency_key?: string | null
           invoice_number?: string | null
           login_session_id?: string | null
           modification_reason?: string | null
@@ -1358,6 +1360,7 @@ export type Database = {
           eta_set_by?: string | null
           eta_updated_at?: string | null
           id?: string
+          idempotency_key?: string | null
           invoice_number?: string | null
           login_session_id?: string | null
           modification_reason?: string | null
@@ -2202,7 +2205,6 @@ export type Database = {
           description: string | null
           email: string | null
           eta_presets: number[] | null
-          gstin: string | null
           id: string | null
           kds_pairing_code_set_at: string | null
           loyalty_enabled: boolean | null
@@ -2242,7 +2244,6 @@ export type Database = {
           description?: string | null
           email?: string | null
           eta_presets?: number[] | null
-          gstin?: string | null
           id?: string | null
           kds_pairing_code_set_at?: string | null
           loyalty_enabled?: boolean | null
@@ -2282,7 +2283,6 @@ export type Database = {
           description?: string | null
           email?: string | null
           eta_presets?: number[] | null
-          gstin?: string | null
           id?: string | null
           kds_pairing_code_set_at?: string | null
           loyalty_enabled?: boolean | null
@@ -2340,6 +2340,10 @@ export type Database = {
       }
     }
     Functions: {
+      _effective_profile_role: {
+        Args: { p_user: string }
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
       _get_push_auth: { Args: never; Returns: string }
       _is_quiet_hour: {
         Args: { _day_key: string; _qh: Json; _slot: string }
@@ -2744,6 +2748,7 @@ export type Database = {
           table_number: string
         }[]
       }
+      get_cafe_invoice_details: { Args: { _cafe_id: string }; Returns: Json }
       get_cafe_payment_account: { Args: never; Returns: Json }
       get_cafe_payment_options: { Args: { _cafe_id: string }; Returns: Json }
       get_customer_favorites: {
@@ -2872,6 +2877,10 @@ export type Database = {
       }
       is_cafe_owner: {
         Args: { _cafe_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_captured_revenue: {
+        Args: { s: Database["public"]["Enums"]["payment_status"] }
         Returns: boolean
       }
       is_on_shift: {
@@ -3076,6 +3085,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      otp_assert_otp_owned_account: { Args: { p_email: string }; Returns: Json }
       otp_create_request: {
         Args: { _identifier?: string; _phone: string }
         Returns: Json
@@ -3097,6 +3107,7 @@ export type Database = {
           _customer_name: string
           _customer_phone: string
           _customer_user_id: string
+          _idempotency_key?: string
           _items: Json
           _login_session_id?: string
           _notes: string

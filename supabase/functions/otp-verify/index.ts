@@ -93,6 +93,25 @@ Deno.serve(async (req) => {
     //    related; retrying with the same code returns "already used" —
     //    the client just requests a fresh code, matching UX expectations.
     const email = syntheticEmail(phone);
+
+    // Pre-hijack guard (20260930000004): generateLink links into whatever
+    // account owns the synthetic email. A password-bearing account there can
+    // only be an attacker pre-seed (legit prior OTP logins have no password),
+    // so refuse before issuing the link.
+    const { data: guardData, error: guardErr } = await admin.rpc(
+      "otp_assert_otp_owned_account",
+      { p_email: email },
+    );
+    const guard = guardData as { error?: string } | null;
+    if (guardErr || guard?.error) {
+      console.error("otp ownership guard rejected:", guardErr?.message ?? guard?.error);
+      return json(
+        { error: "This number is registered with a password account. Please sign in with your email instead." },
+        409,
+        req.headers.get("origin"),
+      );
+    }
+
     const { data: link, error: linkError } = await admin.auth.admin.generateLink({
       type: "magiclink",
       email,

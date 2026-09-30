@@ -108,7 +108,10 @@ describe('DPDP privacy groundwork (integration)', () => {
         const r = await client.query('select public.export_my_data() as r');
         return r.rows;
       });
-      expect((rows[0] as { r: { error?: string } }).r.error).toBe('Access denied');
+      // 20260930000004: the old dead-GUC guard returned 'Access denied' for
+      // EVERY caller (DPDP export silently broken). The auth.uid() refusal
+      // for anon is now the only in-band error, and real callers get data.
+      expect((rows[0] as { r: { error?: string } }).r.error).toBe('Not signed in');
     } finally {
       client.release();
     }
