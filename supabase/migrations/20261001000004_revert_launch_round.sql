@@ -187,7 +187,13 @@ begin
 end $$;
 
 -- ── 2. cafes_safe back to pre-round columns ─────────────────────────────
-create or replace view public.cafes_safe as
+-- The round APPENDED prep_minutes to this view; CREATE OR REPLACE cannot
+-- drop columns, so drop + recreate. CASCADE also drops the one dependent
+-- object — the "Public read menu" RLS policy on menu_items (anchored on
+-- cafes_safe per DR-001) — recreated verbatim below from
+-- 20260910000005_v2_menu_floor.sql.
+drop view if exists public.cafes_safe cascade;
+create view public.cafes_safe as
 select
   id, slug, name, email, phone, address, city, state, country, description,
   currency, timezone, opening_hours, slot_capacity, tax_rate,
@@ -199,6 +205,22 @@ select
   cash_drawer_enabled, booking_duration_minutes, no_show_grace_count,
   no_show_fee_inr, avg_visit_minutes, online_payments_enabled
 from public.cafes;
+
+-- ── READ-ONLY (verbatim from 20260928000005). The revoke is the point:
+-- Supabase default privileges grant ALL to anon/authenticated on objects
+-- postgres creates — a bare `grant select` after `create view` leaves the
+-- view writable, i.e. an unauthenticated write to `cafes` (the P0 this
+-- migration originally fixed).
+revoke all on public.cafes_safe from public, anon, authenticated;
+grant select on public.cafes_safe to anon, authenticated;
+
+create policy "Public read menu" on public.menu_items
+  for select using (
+    exists (
+      select 1 from public.cafes_safe cs
+      where cs.id = menu_items.cafe_id and cs.onboarding_completed = true
+    )
+  );
 
 alter table public.cafes drop column if exists prep_minutes;
 alter table public.subscription_plans drop column if exists razorpay_yearly_plan_id;
