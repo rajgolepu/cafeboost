@@ -1,6 +1,6 @@
 # CafeBoost — Engineering Domain Reference
 
-> Part of the local developer docs site (`docs/devsite/`). Per-domain
+> Per-domain
 > reference: **What / Why / How it connects / Business rules / Cautions /
 > Troubleshooting**. Written for a developer joining any area cold.
 > High-level orientation lives in [PRODUCT_MAP.md](../PRODUCT_MAP.md) and

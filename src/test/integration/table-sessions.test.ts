@@ -97,6 +97,9 @@ describe('Table sessions + table-order validation (integration)', () => {
     if (!reachable) return;
     const res = await asUser(ownerId, (c) => placeTableOrder(c, ownerId, 'NOSUCH'));
     expect(res.ok).toBe(false);
+    // Discriminated union: after the ok=false check TS still sees the union,
+    // so narrow explicitly (verified: the RPC returns { ok:false, msg } here).
+    if (res.ok) throw new Error('expected rejection');
     expect(res.msg).toMatch(/does not exist/i);
   });
 

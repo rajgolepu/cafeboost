@@ -5,7 +5,10 @@ import {
   type SentryEvent,
 } from "@/lib/sentry-scrub";
 
-const blankEvent = (): SentryEvent => ({});
+// Sentry's Event marks `type` required, so a truly blank literal is not
+// typeable — the scrubber only reads optional fields, which is the point
+// under test (defensive against sparsely populated events).
+const blankEvent = (): SentryEvent => ({}) as unknown as SentryEvent;
 
 describe("maskPiiString", () => {
   it("masks email addresses", () => {

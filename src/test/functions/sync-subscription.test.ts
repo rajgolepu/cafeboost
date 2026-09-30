@@ -237,7 +237,7 @@ describe('Razorpay Sync Subscription (pull-based reconciliation)', () => {
 
   it('reports a stale Razorpay id as synced:false without failing', async () => {
     rzpResponse.ok = false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 400 }));
     const { res, json } = await callSync();
     expect(res.status).toBe(200);

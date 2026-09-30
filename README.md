@@ -44,7 +44,8 @@ CafeBoost is an all-in-one B2B2C SaaS platform designed to modernize cafe operat
 | Payments | Razorpay | B2C orders + B2B subscriptions |
 | PWA | VitePWA + Workbox | Offline caching + push notifications |
 | Monitoring | Sentry (EU region) | Error tracking + session replay |
-| Deployment | Vercel (frontend) + GitHub Actions (DB + edge functions) | CI/CD |
+| Deployment | Vercel (auto-deploy on `main`) + GitHub Actions CI | CI/CD |
+| CI | Lint · typecheck ratchet · unit + DB suites · **money-path E2E** · nightly prod smoke | Regression safety |
 
 ### Architecture Principles
 - **Thick Database:** Business logic lives in PostgreSQL via RPCs and RLS, not in React.
@@ -59,10 +60,12 @@ CafeBoost is an all-in-one B2B2C SaaS platform designed to modernize cafe operat
 
 | Document | Audience | Purpose |
 |----------|----------|---------|
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Tech Leads | Architecture mandates, strategic roadmap, bootstrap runbook |
-| [docs/ONBOARDING.md](docs/ONBOARDING.md) | New Contributors | Step-by-step local setup guide |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operators | Production stack, deploy/rollback, secrets, per-cafe onboarding |
+| [docs/DEVSETUP.md](docs/DEVSETUP.md) | New Contributors | Verified local setup and workflow |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engineers | Architecture Decision Records (ADRs) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Engineers | Non-obvious decision register (reasoning + what breaks if reverted) |
 | [docs/schema/ARCHITECTURE.md](docs/schema/ARCHITECTURE.md) | Backend Engineers | Database domain map, authorization model, privilege manifest |
+| [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) | Product | Every surface, role and flow |
 
 ---
 
@@ -84,7 +87,7 @@ npm ci
 
 # Create local env file
 cp .env.example .env.local
-# Edit .env.local with your Supabase keys (see docs/ONBOARDING.md for details)
+# Edit .env.local with your Supabase keys (see docs/DEVSETUP.md for details)
 
 # Start local Supabase (Docker must be running)
 npx supabase start

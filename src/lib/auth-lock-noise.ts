@@ -53,7 +53,7 @@ export function installAuthLockNoiseFilter(): void {
     event.preventDefault();
 
     if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
+       
       console.info(
         "[auth] ignored benign multi-tab auth-token lock contention — " +
         "another tab held the lock; the session is unaffected.",

@@ -1,3 +1,4 @@
+import { beforeAll, afterAll } from "vitest";
 import "@testing-library/jest-dom";
 
 // Mock window.matchMedia
@@ -20,8 +21,12 @@ if (!globalThis.crypto) {
   globalThis.crypto = {} as Crypto;
 }
 if (!globalThis.crypto.randomUUID) {
+  // 5 dash-separated segments — matches the UUID template type while
+  // staying recognizably synthetic in logs.
   globalThis.crypto.randomUUID = () =>
-    `test-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    `test-${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 // Mock import.meta.env for tests

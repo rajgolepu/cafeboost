@@ -337,7 +337,7 @@ describe('Per-cafe payments + consent (integration)', () => {
          on conflict (policy_type, version) do nothing`,
       );
 
-      const run = (fn: () => Promise<QueryResultRow[]>, commit = false) => asCaller(client, fn, commit);
+      const run = (fn: () => Promise<unknown>, commit = false) => asCaller(client, fn, commit);
       // Fresh user, nothing accepted: NOTHING is pending.
       //
       // This used to require ['terms','privacy'] because pending_reacceptance
@@ -348,11 +348,11 @@ describe('Per-cafe payments + consent (integration)', () => {
       // walking the real flow, 2026-09-12). Re-acceptance means being BEHIND
       // on a document you previously accepted; a first-time user is covered by
       // the signup consent checkbox, which calls record_consent('signup').
-      let rows = await run(async () => {
+      let rows = (await run(async () => {
         await setAuthenticated(client, foreignUserId);
         const p = await client.query('select public.pending_reacceptance() as r');
         return (p.rows[0] as { r: Row }).r.pending as QueryResultRow[];
-      });
+      })) as QueryResultRow[];
       expect(rows.map((r) => (r as unknown as string))).toEqual([]);
 
       // Unknown version → rejected.
@@ -374,11 +374,11 @@ describe('Per-cafe payments + consent (integration)', () => {
       }, true);
 
       // v1 accepted → only the flagged v99 is pending now.
-      rows = await run(async () => {
+      rows = (await run(async () => {
         await setAuthenticated(client, foreignUserId);
         const p = await client.query('select public.pending_reacceptance() as r');
         return (p.rows[0] as { r: Row }).r.pending as QueryResultRow[];
-      });
+      })) as QueryResultRow[];
       expect(rows.map((r) => (r as unknown as string))).toEqual(['terms']);
 
       // Accept v99 → nothing pending.
@@ -386,11 +386,11 @@ describe('Per-cafe payments + consent (integration)', () => {
         await setAuthenticated(client, foreignUserId);
         await client.query('select public.record_consent($1,$2,$3)', ['terms', 99, 'reaccept']);
       }, true);
-      rows = await run(async () => {
+      rows = (await run(async () => {
         await setAuthenticated(client, foreignUserId);
         const p = await client.query('select public.pending_reacceptance() as r');
         return (p.rows[0] as { r: Row }).r.pending as QueryResultRow[];
-      });
+      })) as QueryResultRow[];
       expect(rows).toEqual([]);
 
       // get_my_consents shows the accepted versions.

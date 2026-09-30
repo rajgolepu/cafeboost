@@ -4,7 +4,7 @@ Thank you for your interest in contributing! To ensure a smooth experience for e
 
 ## 🚀 Getting Started
 
-If you are new to the project, please **start with our [Onboarding Guide](docs/ONBOARDING.md)**. It contains step-by-step instructions for setting up your local environment.
+If you are new to the project, please **start with our [Local Setup Guide](docs/DEVSETUP.md)**. It contains step-by-step instructions for setting up your local environment.
 
 For the verified, local-first run loop and current git workflow, see [Local Dev Setup & Workflow](docs/DEVSETUP.md).
 
