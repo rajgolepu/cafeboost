@@ -246,7 +246,13 @@ test.describe('Online Payment (Razorpay test mode)', () => {
         `${(e as Error).message}\npages: ${JSON.stringify(pages)}\nclickedOnce=${clickedOnce}\nclickErrors=${JSON.stringify(clickErrors, null, 1)}`,
       );
     });
-    if (!clickedOnce) throw new Error('mock bank Success button never appeared');
+    if (!clickedOnce) {
+      // The DB capture below is the source of truth (repo law). Some mock-bank
+      // renders auto-complete without a Success click (observed 2 of 3 runs
+      // 2026-09-30: order PAID + "Payment received", loop never saw the
+      // button). The click was only ever a means to the capture.
+      console.warn('mock bank Success click not observed — capture verified via DB instead');
+    }
     const paymentId = order.razorpay_payment_id as string;
     expect(paymentId, 'captured payment id must exist').toMatch(/^pay_/);
 
