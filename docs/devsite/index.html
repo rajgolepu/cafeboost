@@ -52,7 +52,19 @@
   .card p { margin: 0; font-size: 13px; color: #9aa5b5; }
   .hint { background: #17140d; border: 1px solid #3f2d0a; border-radius: 10px; padding: 12px 16px; font-size: 13.5px; }
   .ok { color: #34d399; font-weight: 600; }
+  .tocbox { background: #10151d; border: 1px solid #1c2230; border-radius: 12px; padding: 12px 16px; margin: 18px 0 6px; font-size: 13px; }
+  .tocbox b { color: #fff; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+  .tocbox ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .tocbox .sub { padding-left: 16px; font-size: 12.5px; }
+  mark { background: #3f2d0a; color: #fbbf24; border-radius: 3px; padding: 0 2px; }
   @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } aside { position: static; height: auto; } }
+  @media print {
+    aside, #searchResults { display: none; }
+    .wrap { display: block; }
+    body { background: #fff; color: #111; }
+    h1, h2, h3, th { color: #111; }
+    code, pre { background: #f4f4f5; border-color: #ddd; color: #111; }
+  }
 </style>
 </head>
 <body>
@@ -173,20 +185,54 @@ function buildNav() {
   nav.innerHTML = html;
 }
 
+const slugify = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "s";
+
+// After rendering, give every heading a stable id and prepend an
+// "On this page" box (h3 sections, h4 subsections) for long docs.
+function addAnchorsAndToc() {
+  const main = document.getElementById("main");
+  const used = new Set();
+  const headings = [];
+  main.querySelectorAll("h2, h3, h4").forEach((h) => {
+    // "h-" prefix keeps heading ids from colliding with doc slugs in the
+    // hash namespace (a heading titled "Roadmap" vs the #roadmap doc).
+    let id = "h-" + slugify(h.textContent);
+    while (used.has(id)) id += "-x";
+    used.add(id);
+    h.id = id;
+    if (h.tagName !== "H2") headings.push({ id, level: h.tagName, text: h.textContent });
+  });
+  if (headings.length < 2) return; // short page — no TOC needed
+  const items = headings.map((h) =>
+    `<li class="toc${h.level === "H4" ? " sub" : ""}"><a href="#${h.id}">${esc(h.text)}</a></li>`).join("");
+  const box = document.createElement("div");
+  box.className = "tocbox";
+  box.innerHTML = `<b>On this page</b><ul>${items}</ul>`;
+  main.insertBefore(box, main.children[1] ?? null);
+}
+
 async function loadPage() {
   const results = document.getElementById("searchResults");
   results.style.display = "none";
   const slug = (location.hash || "#start").slice(1);
+  // In-page anchor (an "On this page" entry): scroll, don't re-render.
+  const anchor = document.getElementById(slug);
+  if (anchor && !DOCS.some(d => d.slug === slug)) {
+    anchor.scrollIntoView({ behavior: "smooth" });
+    return;
+  }
   const doc = DOCS.find(d => d.slug === slug) ?? DOCS[0];
   document.querySelectorAll("nav li").forEach(li => li.classList.toggle("cur", li.dataset.slug === doc.slug));
   const main = document.getElementById("main");
+  window.scrollTo(0, 0); // a new doc must not inherit the previous scroll
   main.innerHTML = "<p>Loading…</p>";
-  if (!doc.file) { main.innerHTML = HOME; return; } // HOME is ready HTML
+  if (!doc.file) { main.innerHTML = HOME; addAnchorsAndToc(); return; }
   try {
     const res = await fetch("docs/" + doc.file);
     if (!res.ok) throw new Error(res.status);
     const md = await res.text();
     main.innerHTML = shiftHeadings(render(md, doc.slug));
+    addAnchorsAndToc();
   } catch (e) {
     main.innerHTML = `<h1>${doc.title}</h1><p class="hint">Could not load <code>docs/${doc.file}</code> — is the server running from the repo root? (${e})</p>`;
   }
@@ -223,10 +269,13 @@ document.getElementById("search").addEventListener("input", async (e) => {
     hits.push({ d, count: (lower.match(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length, line: lines[0].replace(/^[#>\-\s]+/, "").slice(0, 90) });
   }
   hits.sort((a, b) => b.count - a.count);
+  const mark = (line) => esc(line).replace(
+    new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"),
+    (m) => `<mark>${m}</mark>`);
   box.style.display = "block";
   box.innerHTML = hits.length
     ? hits.slice(0, 8).map(h =>
-        `<div class="hit" data-slug="${h.d.slug}"><b>${h.d.title}</b><span class="snippet">${esc(h.line)}</span></div>`).join("")
+        `<div class="hit" data-slug="${h.d.slug}"><b>${h.d.title}</b><span class="snippet">${mark(h.line)}</span></div>`).join("")
     : `<div class="hit">No matches for “${esc(q)}”</div>`;
   box.querySelectorAll(".hit[data-slug]").forEach(el =>
     el.addEventListener("click", () => {
@@ -236,10 +285,29 @@ document.getElementById("search").addEventListener("input", async (e) => {
     }));
 });
 addEventListener("keydown", (e) => {
+  const box = document.getElementById("searchResults");
   if (e.key === "/" && document.activeElement?.id !== "search") {
     e.preventDefault();
     document.getElementById("search").focus();
+    return;
   }
+  if (e.key === "Escape" && document.activeElement?.id === "search") {
+    document.getElementById("search").value = "";
+    box.style.display = "none";
+    document.activeElement.blur();
+    return;
+  }
+  if (e.key === "Enter" && document.activeElement?.id === "search") {
+    const first = box.querySelector(".hit[data-slug]");
+    if (first) {
+      location.hash = "#" + first.dataset.slug;
+      box.style.display = "none";
+      document.activeElement.blur();
+    }
+  }
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("aside")) document.getElementById("searchResults").style.display = "none";
 });
 
 buildNav();
