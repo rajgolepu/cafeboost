@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Plus, Trash2, UtensilsCrossed, Pencil, Search, ImagePlus } from "lucide-react";
+import { Loader2, Plus, Trash2, UtensilsCrossed, Pencil, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
@@ -12,7 +12,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { menuItemSchema } from "@/lib/validation";
 import { fmtMoney } from "@/lib/currency";
-import { uploadMenuImage } from "@/lib/imageUpload";
 import { logger } from "@/lib/logger";
 
 type MenuItem = { id: string; category: string; name: string; description: string | null; price: number; tags: string[] | null; available: boolean; image_url: string | null };
@@ -26,25 +25,8 @@ export default function OwnerMenu() {
   const [editForm, setEditForm] = useState({ category: "", name: "", description: "", price: 0, image_url: "" });
   const [editSaving, setEditSaving] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
   const [search, setSearch] = useState("");
-
-  // Photo → compress → storage bucket → set as the item's image_url. The
-  // upload targets {cafe_id}/…, which the storage policy pins to the owner.
-  const handlePhotoPicked = async (file: File | null) => {
-    if (!file || !cafe) return;
-    if (!file.type.startsWith("image/")) { toast.error("Pick an image file"); return; }
-    setUploading(true);
-    try {
-      const url = await uploadMenuImage(cafe.id, file);
-      setEditForm(p => ({ ...p, image_url: url }));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
 
   useEffect(() => {
     if (!cafe) return;
@@ -218,41 +200,7 @@ export default function OwnerMenu() {
             <div className="space-y-2"><Label>Name</Label><Input value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} /></div>
             <div className="space-y-2"><Label>Description</Label><Input value={editForm.description} onChange={e => setEditForm(p => ({ ...p, description: e.target.value }))} /></div>
             <div className="space-y-2"><Label>Price</Label><Input type="number" step="0.01" value={editForm.price || ""} onChange={e => setEditForm(p => ({ ...p, price: parseFloat(e.target.value) || 0 }))} /></div>
-            <div className="space-y-2">
-              <Label>Photo</Label>
-              <div className="flex items-center gap-3">
-                {editForm.image_url ? (
-                  <img src={editForm.image_url} alt="Preview" className="w-20 h-20 object-cover rounded-lg border border-border/60" />
-                ) : (
-                  <div className="w-20 h-20 rounded-lg border border-dashed border-border grid place-items-center text-muted-foreground/50">
-                    <ImagePlus className="w-5 h-5" />
-                  </div>
-                )}
-                <div className="space-y-1.5 min-w-0">
-                  <Label
-                    htmlFor="menu-photo-input"
-                    className="inline-flex items-center justify-center gap-1.5 h-8 px-3 text-xs font-medium rounded-md border border-border bg-card hover:bg-secondary cursor-pointer"
-                  >
-                    {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
-                    {uploading ? "Uploading…" : "Upload photo"}
-                  </Label>
-                  <input
-                    id="menu-photo-input"
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    disabled={uploading}
-                    onChange={(e) => void handlePhotoPicked(e.target.files?.[0] ?? null)}
-                  />
-                  {editForm.image_url && (
-                    <button type="button" className="block text-[11px] text-muted-foreground hover:text-destructive" onClick={() => setEditForm(p => ({ ...p, image_url: "" }))}>
-                      Remove photo
-                    </button>
-                  )}
-                  <p className="text-[10px] text-muted-foreground">Compressed to ~800px WebP automatically.</p>
-                </div>
-              </div>
-            </div>
+            <div className="space-y-2"><Label>Image URL</Label><Input value={editForm.image_url} onChange={e => setEditForm(p => ({ ...p, image_url: e.target.value }))} placeholder="https://..." />{editForm.image_url && <img src={editForm.image_url} alt="Preview" className="w-20 h-20 object-cover rounded-lg mt-1" />}</div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)} disabled={editSaving}>Cancel</Button>

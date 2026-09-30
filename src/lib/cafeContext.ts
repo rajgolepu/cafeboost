@@ -16,7 +16,7 @@ import { workspaceStorage } from "@/lib/workspace";
 
 const STORAGE_KEY = "active-cafe";
 
-export type ActiveCafe = { id: string; slug: string; name: string; table?: string | null; currency?: string | null; prepMinutes?: number | null } | null;
+export type ActiveCafe = { id: string; slug: string; name: string; table?: string | null; currency?: string | null } | null;
 
 let active: ActiveCafe = (() => {
   if (typeof window === "undefined") return null;

@@ -58,7 +58,6 @@ export default function OwnerBilling() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
-  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
   const [busy, setBusy] = useState(false);
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
   const syncedThisVisit = useRef(false);
@@ -120,7 +119,7 @@ export default function OwnerBilling() {
       // and returns a `short_url` we redirect the owner to so they complete
       // the mandate (UPI Autopay / e-mandate).
       const { data, error } = await supabase.functions.invoke("razorpay-create-subscription", {
-        body: { plan_id: pendingPlan.id, billing_period: period },
+        body: { plan_id: pendingPlan.id },
       });
       if (error) throw error;
       const resp = data as { short_url?: string; error?: string };
@@ -131,7 +130,7 @@ export default function OwnerBilling() {
       void supabase.from("billing_events").insert({
         cafe_id: cafe?.id,
         event_type: "owner.plan_intent",
-        raw: { plan_id: pendingPlan.id, plan_code: pendingPlan.code, billing_period: period },
+        raw: { plan_id: pendingPlan.id, plan_code: pendingPlan.code },
       });
 
       if (resp.short_url) {
@@ -248,46 +247,16 @@ export default function OwnerBilling() {
       )}
 
       {/* Plans */}
-      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-        <h2 className="text-lg font-bold">{sub?.status === "active" ? "Switch plan" : "Choose a plan"}</h2>
-        <div className="bg-muted/50 p-1 rounded-lg border border-border/40 flex gap-1">
-          <button
-            onClick={() => setPeriod("monthly")}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-swift ${
-              period === "monthly" ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Monthly
-          </button>
-          <button
-            onClick={() => setPeriod("yearly")}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-swift flex items-center gap-1.5 ${
-              period === "yearly" ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Yearly
-            <span className="text-[10px] font-bold uppercase text-success bg-success/15 px-1 rounded">2 months free</span>
-          </button>
-        </div>
-      </div>
+      <h2 className="text-lg font-bold mb-3">{sub?.status === "active" ? "Switch plan" : "Choose a plan"}</h2>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         {plans.map((p) => {
           const current = sub?.plan_code === p.code;
-          const price = period === "yearly" ? p.price_yearly_inr : p.price_monthly_inr;
           return (
             <Card key={p.id} className={`p-5 ${current ? "border-accent border-2 shadow-soft" : ""}`}>
               {current && <Badge className="mb-2 bg-accent text-accent-foreground">Your plan</Badge>}
               <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">{p.code}</p>
               <h3 className="text-xl font-bold mt-1">{p.name}</h3>
-              <p className="text-3xl font-bold mt-2">
-                {price == null ? "—" : fmtINR(price)}
-                <span className="text-sm font-normal text-muted-foreground">/{period === "yearly" ? "yr" : "mo"}</span>
-              </p>
-              {period === "yearly" && p.price_yearly_inr != null && (
-                <p className="text-[11px] text-success font-bold mt-0.5">
-                  ≈ {fmtINR(Math.round(p.price_yearly_inr / 12))}/mo — 2 months free
-                </p>
-              )}
+              <p className="text-3xl font-bold mt-2">{fmtINR(p.price_monthly_inr)}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
               {p.description && <p className="text-xs text-muted-foreground mt-2">{p.description}</p>}
               <ul className="mt-4 space-y-1.5">
                 {(p.features ?? []).map((f, i) => (
@@ -299,16 +268,10 @@ export default function OwnerBilling() {
               <Button
                 variant={current ? "outline" : "hero"}
                 className="w-full mt-4"
-                disabled={current || (period === "yearly" && p.price_yearly_inr == null)}
+                disabled={current}
                 onClick={() => setPendingPlan(p)}
               >
-                {current
-                  ? "Current"
-                  : period === "yearly" && p.price_yearly_inr == null
-                    ? "Yearly unavailable"
-                    : sub?.status === "active"
-                      ? "Switch to this plan"
-                      : "Choose this plan"}
+                {current ? "Current" : sub?.status === "active" ? "Switch to this plan" : "Choose this plan"}
               </Button>
             </Card>
           );
@@ -356,9 +319,7 @@ export default function OwnerBilling() {
           <AlertDialogHeader>
             <AlertDialogTitle>Choose {pendingPlan?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {period === "yearly"
-                ? `You'll be charged ${fmtINR(pendingPlan?.price_yearly_inr ?? 0)} for a full year. We'll send you to Razorpay to set up the subscription on the next step.`
-                : `You'll be charged ${fmtINR(pendingPlan?.price_monthly_inr ?? 0)} per month. We'll send you to Razorpay to set up the subscription on the next step.`}
+              You'll be charged {fmtINR(pendingPlan?.price_monthly_inr ?? 0)} per month. We'll send you to Razorpay to set up the subscription on the next step.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

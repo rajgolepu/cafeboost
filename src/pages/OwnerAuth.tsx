@@ -308,14 +308,7 @@ export default function OwnerAuth() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-background">
       <div className="hidden lg:flex flex-col justify-between p-12 bg-gradient-primary text-primary-foreground relative overflow-hidden">
-        {/* Pre-baked radial washes (never blur-* layers — house rule from the
-            hero-jank profiling round). Declared FIRST; content carries z-10
-            so the washes can never paint over the logo or footer. */}
-        <div aria-hidden className="absolute -right-32 -bottom-32 w-[28rem] h-[28rem] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle at center, hsl(var(--accent) / 0.18), transparent 65%)" }} />
-        <div aria-hidden className="absolute -left-24 -top-24 w-80 h-80 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle at center, hsl(var(--accent) / 0.10), transparent 60%)" }} />
-        <div className="relative z-10">
-          <Logo variant="light" />
-        </div>
+        <Logo variant="light" />
         <div className="relative z-10 max-w-md">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-medium mb-6">
             <Store className="w-3.5 h-3.5" /> For cafe owners
@@ -340,7 +333,8 @@ export default function OwnerAuth() {
             <span className="block mt-1 text-primary-foreground/40">— Sofia Alvarez, Aurora Coffee</span>
           </div>
         </div>
-        <div className="relative z-10 text-sm text-primary-foreground/50">© 2026 CafeBoost</div>
+        <div className="text-sm text-primary-foreground/50">© 2026 CafeBoost</div>
+        <div className="absolute -right-32 -bottom-32 w-96 h-96 rounded-full bg-accent/15 blur-3xl" />
       </div>
 
       <div className="flex flex-col p-6 sm:p-12">

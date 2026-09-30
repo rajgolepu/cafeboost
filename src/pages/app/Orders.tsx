@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PushEnablePrompt } from "@/components/PushEnablePrompt";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
-import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote, Loader2, Share2 } from "lucide-react";
+import { ShoppingBag, Check, X, RotateCcw, AlertCircle, ChefHat, Package, Utensils, ReceiptText, CheckCircle2, Smartphone, Star, Clock, Zap, Crown, Banknote, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -528,19 +528,6 @@ export default function CustomerOrders() {
                 )}
                 <Button variant="outline" size="sm" className="flex-1 h-8 gap-1" onClick={() => handleReorder(o)}>
                   <RotateCcw className="w-3 h-3" /> Reorder
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 h-8 gap-1"
-                  aria-label="Share order on WhatsApp"
-                  onClick={() => {
-                    const lines = (o.order_items || []).map((i) => `${i.quantity}× ${i.name}`).join("\n");
-                    const text = `My order at ${o.cafe?.name ?? "the cafe"} — #${o.id.slice(0, 6).toUpperCase()}\n${lines}\nTotal: ${fmtMoney(o.total_amount, o.cafe?.currency)}`;
-                    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
-                  }}
-                >
-                  <Share2 className="w-3 h-3" /> Share
                 </Button>
               </div>
             </SurfaceCard>

@@ -76,9 +76,6 @@ export async function staffRoleAtCafe(
  * the 'payment' action — the edge function must match the DB's permission
  * model or cashiers get a 403 when trying to process refunds they're
  * supposed to be able to do.
- *
- * Platform super_admins pass too (Tier-1 admin override, audited by the
- * caller) — canonical authority stays user_roles.
  */
 export async function canManageOrdersFor(
   admin: SupabaseClient,
@@ -87,12 +84,5 @@ export async function canManageOrdersFor(
 ): Promise<boolean> {
   if (await userOwnsCafe(admin, userId, cafeId)) return true;
   const role = await staffRoleAtCafe(admin, userId, cafeId);
-  if (role === "manager" || role === "owner" || role === "cashier") return true;
-  const { data: adminRole } = await admin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "super_admin")
-    .maybeSingle();
-  return !!adminRole;
+  return role === "manager" || role === "owner" || role === "cashier";
 }

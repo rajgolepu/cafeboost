@@ -24,7 +24,7 @@ export default function CafePublic() {
   const { slug, tableNo } = useParams<{ slug: string; tableNo?: string }>();
   const [error, setError] = useState<string | null>(null);
   const [cafeData, setCafeData] = useState<{
-    id: string; slug: string; name: string; currency: string; prep_minutes: number | null;
+    id: string; slug: string; name: string; currency: string;
     accept_online_orders: boolean; accept_reservations: boolean;
   } | null>(null);
   const [resolved, setResolved] = useState(false);
@@ -52,7 +52,7 @@ export default function CafePublic() {
     void (async () => {
       const { data: cafe } = await supabase
         .from("cafes_safe")
-        .select("id, slug, name, currency, prep_minutes, onboarding_completed, accept_online_orders, accept_reservations")
+        .select("id, slug, name, currency, onboarding_completed, accept_online_orders, accept_reservations")
         .eq("slug", slug)
         .maybeSingle();
 
@@ -66,7 +66,6 @@ export default function CafePublic() {
 
       setCafeData({
         id: cafe.id, slug: cafe.slug, name: cafe.name, currency: cafe.currency,
-        prep_minutes: cafe.prep_minutes,
         accept_online_orders: !!cafe.accept_online_orders,
         accept_reservations: !!cafe.accept_reservations,
       });
@@ -106,7 +105,6 @@ export default function CafePublic() {
           id: cafe.id, slug: cafe.slug, name: cafe.name,
           table: decoded,
           currency: cafe.currency,
-          prepMinutes: cafe.prep_minutes,
         });
 
         // An open dining session → show the occupied/join screen below
@@ -141,7 +139,7 @@ export default function CafePublic() {
     if (!cafeData) return;
     setActiveCafe({
       id: cafeData.id, slug: cafeData.slug, name: cafeData.name,
-      table: null, currency: cafeData.currency, prepMinutes: cafeData.prep_minutes,
+      table: null, currency: cafeData.currency,
     });
     navigate(`/auth?returnTo=${encodeURIComponent(dest)}`, { replace: true });
   };

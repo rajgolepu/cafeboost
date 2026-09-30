@@ -90,25 +90,16 @@ npx supabase functions deploy --use-api   # all functions, linked project
 
 ## Known state / pending
 
-- **Model A pricing (2026-10-01)**: one active plan — `pro` "CafeBoost Pro"
-  ₹499/mo, ₹4,999/yr (old tier rows kept for
-  subscription history, deactivated). Free trial is 30 days
-  (`platform_settings.trial_days`). Razorpay plans are minted lazily per
-  billing period (`razorpay_plan_id` / `razorpay_yearly_plan_id`) — null
-  them when changing prices or create-subscription reuses a minted plan at
-  the old amount. Smart Sip menu ₹1 items were floored to ₹40 (owner can
-  fine-tune in Menu UI).
+- Plan prices are ₹1/mo and Smart Sip's menu is ₹1 (real-money testing).
+  To restore: update `subscription_plans` **and null `razorpay_plan_id`**
+  (create-subscription reuses an already-minted Razorpay plan and would keep
+  charging the old amount), plus restore menu prices.
 - Smart Sip's subscription is `cancelled` (owner cancelled the test mandate
-  from their UPI app) — re-subscribing from Billing reactivates at current
-  pricing. Switching plan or billing period auto-cancels the previous live
-  Razorpay mandate (subscription.superseded event) so nobody double-bills.
-- **Unconfirmed orders**: an order whose customer never chose a payment
-  method shows in owner Orders' "Unconfirmed" section only (no KDS card,
-  no new-order chime). Nothing is auto-cancelled — a human cancels.
+  from their UPI app) — re-subscribing from Billing reactivates.
 - Razorpay approved `cafeboost.golepu.in` as the business website
   (2026-09-30) — it is the only checkout origin; the apex `golepu.in` still
   points at GoDaddy parking and is not part of the app.
-- 66 pre-existing strict-mode type errors (ratcheted, no known runtime
+- 67 pre-existing strict-mode type errors (ratcheted, no known runtime
   impact); CI money-path E2E is the behavioral safety net.
 
 ## Ops maintenance (2026-09-30 readiness round)
@@ -129,12 +120,7 @@ worker is disabled on hosted Supabase, so nothing in the DB self-schedules:
   GitHub repo secret (they must match; the smoke/ops-cron workflows fail
   loudly if either is missing).
 - `OPS_ALERT_EMAIL` (function secret) — where ops alerts + digests go.
-- `RESEND_API_KEY` + `FROM_EMAIL="CafeBoost <noreply@golepu.in>"` — wired
-  2026-10-01 (edge key "cafeboost-edge-functions", Sending access). Note
-  Supabase **Auth** emails use a separate built-in SMTP config on the same
-  Resend account (key "cafeboost", managed in dashboard → Auth → SMTP).
-  Sender domain `golepu.in` verified in Resend; DKIM/SPF live in GoDaddy
-  DNS (`resend._domainkey`, `send` MX/TXT, `rsend` CNAME).
+- `RESEND_API_KEY` (already configured for send-email).
 
 **Alert surfaces:** money-path failures (auto-refund failed, refund record
 failed), webhook silence, OTP budget exhaustion — written to `ops_alerts`

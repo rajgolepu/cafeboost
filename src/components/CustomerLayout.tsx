@@ -1,8 +1,8 @@
 import { NavLink, useNavigate, useLocation, Outlet } from "react-router-dom";
-import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut } from "lucide-react";
+import { Home, UtensilsCrossed, CalendarCheck, Gift, ClipboardList, User, LogOut, Coffee, ChevronDown } from "lucide-react";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { realName } from "@/lib/profileDisplay";
-import { useActiveCafe } from "@/lib/cafeContext";
+import { useActiveCafe, setActiveCafe } from "@/lib/cafeContext";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { prefetchers, type PrefetchKey } from "@/lib/prefetchers";
@@ -37,6 +37,7 @@ export function CustomerLayout() {
   const location = useLocation();
 
   const onLogout = async () => { await signOut(); navigate("/discover"); };
+  const switchCafe = () => { setActiveCafe(null); navigate("/discover"); };
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground">
@@ -54,27 +55,26 @@ export function CustomerLayout() {
       <header className="fixed top-0 left-0 right-0 z-30 bg-background border-b border-border/40 pt-safe h-[calc(64px+env(safe-area-inset-top))]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <NavLink to="/app" className="transition-transform active:scale-95 duration-100 min-w-0 flex-1">
-              {cafe ? (
-                // The restaurant's own name is the brand while browsing it —
-                // owners asked for their name, not ours, front and centre.
-                // clamp() keeps long names from blowing the layout; truncate
-                // is the hard stop. Full name always in the title tooltip.
-                <span className="block min-w-0" title={cafe.name}>
-                  <span
-                    className="block font-bold leading-tight truncate"
-                    style={{ fontSize: "clamp(15px, 4.2vw, 21px)" }}
-                  >
-                    {cafe.name}
-                  </span>
-                  <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70 truncate">
-                    Powered by CafeBoost
-                  </span>
-                </span>
-              ) : (
-                <Logo />
-              )}
+            <NavLink to="/app" className="transition-transform active:scale-95 duration-100 shrink-0">
+              <Logo />
             </NavLink>
+            {!user ? (
+              <button
+                type="button"
+                onClick={switchCafe}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent-soft px-3 py-1.5 rounded-full hover:bg-accent/15 transition-swift active:scale-95 min-w-0 max-w-[120px] sm:max-w-[200px]"
+                title="Switch cafe"
+              >
+                <Coffee className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate min-w-0">{cafe?.name ?? "Pick a cafe"}</span>
+                <ChevronDown className="w-3 h-3 opacity-60 shrink-0" />
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent-soft px-3 py-1.5 rounded-full min-w-0 max-w-[120px] sm:max-w-[200px]" title="Current cafe">
+                <Coffee className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate min-w-0">{cafe?.name ?? "Pick a cafe"}</span>
+              </div>
+            )}
             {cafe?.table && (
               <span className="text-[11px] font-semibold bg-foreground text-background px-2.5 py-1 rounded-full shadow-soft shrink-0 hidden xs:inline-block sm:inline-block" title="Ordering for table">
                 Table {cafe.table}

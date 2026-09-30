@@ -611,7 +611,6 @@ export type Database = {
           owner_user_id: string | null
           phone: string | null
           points_per_currency: number
-          prep_minutes: number
           quiet_hours: Json | null
           razorpay_mode: string
           slot_capacity: number
@@ -658,7 +657,6 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
-          prep_minutes?: number
           quiet_hours?: Json | null
           razorpay_mode?: string
           slot_capacity?: number
@@ -705,7 +703,6 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           points_per_currency?: number
-          prep_minutes?: number
           quiet_hours?: Json | null
           razorpay_mode?: string
           slot_capacity?: number
@@ -2054,7 +2051,6 @@ export type Database = {
           price_monthly_inr: number
           price_yearly_inr: number | null
           razorpay_plan_id: string | null
-          razorpay_yearly_plan_id: string | null
           updated_at: string
         }
         Insert: {
@@ -2071,7 +2067,6 @@ export type Database = {
           price_monthly_inr: number
           price_yearly_inr?: number | null
           razorpay_plan_id?: string | null
-          razorpay_yearly_plan_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -2088,7 +2083,6 @@ export type Database = {
           price_monthly_inr?: number
           price_yearly_inr?: number | null
           razorpay_plan_id?: string | null
-          razorpay_yearly_plan_id?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -2343,7 +2337,6 @@ export type Database = {
           opening_hours: Json | null
           phone: string | null
           points_per_currency: number | null
-          prep_minutes: number | null
           razorpay_mode: string | null
           slot_capacity: number | null
           slug: string | null
@@ -2383,7 +2376,6 @@ export type Database = {
           opening_hours?: Json | null
           phone?: string | null
           points_per_currency?: number | null
-          prep_minutes?: number | null
           razorpay_mode?: string | null
           slot_capacity?: number | null
           slug?: string | null
@@ -2423,7 +2415,6 @@ export type Database = {
           opening_hours?: Json | null
           phone?: string | null
           points_per_currency?: number | null
-          prep_minutes?: number | null
           razorpay_mode?: string | null
           slot_capacity?: number | null
           slug?: string | null
@@ -2557,7 +2548,6 @@ export type Database = {
       admin_list_privacy_requests: { Args: never; Returns: Json }
       admin_list_tombstones: { Args: never; Returns: Json }
       admin_list_users: { Args: { p_search?: string }; Returns: Json }
-      admin_resolve_ops_alert: { Args: { _alert_id: string }; Returns: boolean }
       admin_set_subscription_status: {
         Args: {
           _cafe_id: string
@@ -2655,7 +2645,6 @@ export type Database = {
         Args: { _action: string; _cafe_id: string; _user_id: string }
         Returns: boolean
       }
-      can_write_menu_image_folder: { Args: { _name: string }; Returns: boolean }
       cancel_booking_atomic: {
         Args: { _booking_id: string; _reason?: string }
         Returns: {

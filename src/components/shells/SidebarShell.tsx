@@ -49,9 +49,6 @@ interface SidebarShellProps {
   badge?: ReactNode;
   /** Left breadcrumb segment before "/ {title}" (cafe switcher, portal name…). */
   breadcrumb?: ReactNode;
-  /** Owner-facing brand: the cafe's own name, shown as the sidebar's brand
-   *  text under a small CafeBoost kicker (owners want THEIR name, not ours). */
-  brandTitle?: string;
   /** Second line in the account footer (cafe name, role · cafe, "Platform admin"). */
   footerNote?: ReactNode;
   homePath: string;
@@ -60,7 +57,7 @@ interface SidebarShellProps {
 
 export function SidebarShell({
   navGroups, children, title, subtitle, defaultSubtitle, action, headerActions,
-  badge, breadcrumb, brandTitle, footerNote, homePath, signOutTo,
+  badge, breadcrumb, footerNote, homePath, signOutTo,
 }: SidebarShellProps) {
   const [open, setOpen] = useState(false);
   const scrolled = useScrolled();
@@ -144,19 +141,8 @@ export function SidebarShell({
         } lg:translate-x-0`}
       >
         <div className="h-16 px-5 flex items-center justify-between border-b border-sidebar-border/60">
-          <Link to={homePath} onClick={() => setOpen(false)} className="min-w-0 transition-transform active:scale-95 duration-100">
-            {brandTitle ? (
-              <span className="block min-w-0" title={brandTitle}>
-                <span className="block text-sm font-bold leading-tight text-sidebar-foreground truncate">
-                  {brandTitle}
-                </span>
-                <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/45">
-                  Powered by CafeBoost
-                </span>
-              </span>
-            ) : (
-              <Logo variant="light" />
-            )}
+          <Link to={homePath} onClick={() => setOpen(false)} className="transition-transform active:scale-95 duration-100">
+            <Logo variant="light" />
           </Link>
           {badge}
         </div>

@@ -15,8 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
-import { useOwnerOrders, useOwnerOrderCounts, useUnconfirmedOrders, type OwnerOrder, type OrderItem } from "@/hooks/useOwnerOrders";
-import { playNewOrderChime } from "@/lib/sound";
+import { useOwnerOrders, useOwnerOrderCounts, type OwnerOrder, type OrderItem } from "@/hooks/useOwnerOrders";
 import { useDebouncedCallback } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -60,11 +59,6 @@ export default function OwnerOrders() {
   const debouncedSetSearch = useDebouncedCallback((v: string) => setSearch(v), 300);
 
   const { data: orders = [], isLoading: ordersLoading } = useOwnerOrders(cafe?.id, tab);
-  // Unconfirmed = customer placed but never chose a payment method. The live
-  // board and KDS ignore these (no ghost notifications); they surface here
-  // for a human decision — cancel manually, never auto-cancelled.
-  const { data: unconfirmed = [] } = useUnconfirmedOrders(cafe?.id, tab === "live");
-  const [showUnconfirmed, setShowUnconfirmed] = useState(true);
 
   // Filter orders by debounced search term (customer name, order ID, table number)
   const filteredOrders = search.trim()
@@ -78,7 +72,7 @@ export default function OwnerOrders() {
         );
       })
     : orders;
-  const { data: counts = { live: 0, completed: 0, cancelled: 0, unconfirmed: 0 } } = useOwnerOrderCounts(cafe?.id);
+  const { data: counts = { live: 0, completed: 0, cancelled: 0 } } = useOwnerOrderCounts(cafe?.id);
 
   // Confirmation dialogs (replace browser confirm()/prompt())
   const [cancelDialog, setCancelDialog] = useState<{ open: boolean; orderId: string | null }>({ open: false, orderId: null });
@@ -102,13 +96,6 @@ export default function OwnerOrders() {
 
     const ch = supabase.channel(`orders:${cafe.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafe.id}` }, (payload) => {
-        if (payload.new && payload.eventType === "INSERT") {
-          // Chime only for payment-resolved orders — a ghost that the
-          // customer abandoned pre-method must stay silent (it lands in
-          // the Unconfirmed section instead).
-          const inserted = payload.new as OwnerOrder;
-          if (inserted.payment_status === "paid" || inserted.payment_method) playNewOrderChime();
-        }
         if (payload.new && payload.eventType === "UPDATE") {
           const updated = payload.new as OwnerOrder;
           // Patch EVERY tab's cache for this cafe (the live/completed/
@@ -280,50 +267,6 @@ export default function OwnerOrders() {
           className="pl-10"
         />
       </div>
-
-      {tab === "live" && unconfirmed.length > 0 && (
-        <div className="mb-6 rounded-xl border border-warning/30 bg-warning/5 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShowUnconfirmed((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 text-warning shrink-0" />
-              <span className="text-sm font-semibold">
-                Unconfirmed — waiting for payment choice ({unconfirmed.length})
-              </span>
-            </span>
-            <span className="text-[11px] text-muted-foreground shrink-0">
-              {showUnconfirmed ? "Hide" : "Show"}
-            </span>
-          </button>
-          {showUnconfirmed && (
-            <div className="border-t border-warning/20 divide-y divide-border/40">
-              <p className="px-4 pt-2 text-[11px] text-muted-foreground">
-                The customer left before picking a payment method. Nothing is charged. Cancel manually if they don't return — nothing is auto-cancelled.
-              </p>
-              {unconfirmed.map((o) => (
-                <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold font-mono-numbers text-accent">
-                      #{o.id.slice(0, 6).toUpperCase()}
-                      <span className="ml-2 font-sans font-medium text-foreground">{o.customer_name}</span>
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">{fmtDateTime(o.created_at)}</p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm font-semibold font-mono-numbers">{fmtMoney(Number(o.total_amount), cafe?.currency)}</span>
-                    <Button variant="outline" size="sm" className="h-7 text-xs border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => cancelOrder(o.id)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="space-y-3">
         {filteredOrders.length === 0 ? (

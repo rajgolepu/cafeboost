@@ -494,27 +494,16 @@ describe('Full product audit (integration)', () => {
     const token = pair.rows[0].r.device_token ?? pair.rows[0].r.token;
     expect(token).toBeTruthy();
 
-    // a live order for the board. The board serves only payment-RESOLVED
-    // orders (2026-10-01: abandoned pre-method orders are unconfirmed, not
-    // kitchen work), so mark this one as a counter/cash order.
+    // a live order for the board
     const items = JSON.stringify([{ menu_item_id: latteId, quantity: 1 }]);
     const live = await asUser(staffId, (c) => c.query(
       "select place_order_and_update_loyalty($1,$2,'Audit Staff',null,null,'app',null,$3::jsonb,null) as r",
       [cafeId, staffId, items]));
-    await asUser(staffId, (c) => c.query("select set_payment_method($1,'cash')", [live.rows[0].r.id]));
 
     const board = await asAnon((c) => c.query('select kds_get_orders($1) as r', [token]));
     const boardOrders = JSON.parse(JSON.stringify(board.rows[0].r));
     const flat = JSON.stringify(boardOrders);
     expect(flat).toContain(live.rows[0].r.id);
-    // and an unconfirmed (no method) order is NOT kitchen work:
-    const ghost = await asUser(staffId, (c) => c.query(
-      "select place_order_and_update_loyalty($1,$2,'Audit Ghost',null,null,'app',null,$3::jsonb,null) as r",
-      [cafeId, staffId, items]));
-    const ghostBoard = await asAnon((c) => c.query('select kds_get_orders($1) as r', [token]));
-    expect(JSON.stringify(ghostBoard.rows[0].r)).not.toContain(ghost.rows[0].r.id);
-    // Owner confirms the cancellation (no auto-cancel anywhere).
-    await asUser(ownerId, (c) => c.query("select cancel_order_by_staff($1)", [ghost.rows[0].r.id]));
     // cafe-scoped: no foreign cafe ids leak (compare against Aurora)
     const { rows: aurora } = await pool.query("select id from public.cafes where name='Aurora Coffee'");
     if (aurora[0]) expect(flat).not.toContain(aurora[0].id);

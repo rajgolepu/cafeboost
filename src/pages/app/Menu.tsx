@@ -13,7 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cartContext";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { currencySymbol } from "@/lib/currency";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -86,22 +86,6 @@ export default function CustomerMenu() {
     enabled: !!cafe,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
-
-  // Live 86: the kitchen sells out mid-rush and flips availability — the
-  // customer menu should follow without a pull-to-refresh. menu_items is in
-  // the realtime publication; invalidate refetches the whole menu (cheap,
-  // cached 5 min otherwise).
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!cafe) return;
-    const ch = supabase
-      .channel(`menu:${cafe.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "menu_items", filter: `cafe_id=eq.${cafe.id}` }, () => {
-        void queryClient.invalidateQueries({ queryKey: ["menu-items", cafe.id] });
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(ch); };
-  }, [cafe, queryClient]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -202,22 +186,12 @@ export default function CustomerMenu() {
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     className={`flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors ${!item.available ? "opacity-40" : ""}`}
                   >
-                    {/* Photo when the owner uploaded one; category emoji
-                        thumb otherwise (favorites-row pattern). */}
-                    {item.image_url ? (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        loading="lazy"
-                        className="w-11 h-11 shrink-0 rounded-xl object-cover border border-accent/20"
-                      />
-                    ) : (
-                      <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
-                        {item.category.toLowerCase().includes("coffee") ? "☕" :
-                         item.category.toLowerCase().includes("bakery") || item.category.toLowerCase().includes("food") ? "🥐" :
-                         item.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
-                      </div>
-                    )}
+                    {/* Category emoji thumb — matches the favorites row pattern */}
+                    <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/20 grid place-items-center text-lg">
+                      {item.category.toLowerCase().includes("coffee") ? "☕" :
+                       item.category.toLowerCase().includes("bakery") || item.category.toLowerCase().includes("food") ? "🥐" :
+                       item.category.toLowerCase().includes("drink") ? "🥤" : "🍽️"}
+                    </div>
 
                     {/* Name + category + price (price moves up next to name) */}
                     <div className="min-w-0 flex-1">

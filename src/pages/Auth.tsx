@@ -90,9 +90,8 @@ export default function Auth() {
     return () => { cancel = true; };
   }, [navigate, returnTo]);
 
-  // Resend cooldown ticker. The server's otp_create_request allows one send
-  // per 60s per phone — the UI cooldown matches it so the button never fires
-  // a guaranteed-429 request.
+  // Resend cooldown ticker. Server allows 5 sends/min; 12s of UI cooldown
+  // keeps the button honest without making the user wait the full window.
   useEffect(() => {
     if (resendSeconds <= 0) return;
     const t = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
@@ -110,7 +109,7 @@ export default function Auth() {
       await requestOtp(otpPhone);
       setOtp("");
       setStep("code");
-      setResendSeconds(60);
+      setResendSeconds(12);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send code");
     } finally {

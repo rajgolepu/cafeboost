@@ -119,14 +119,13 @@ export function OwnerLayout({
       <SidebarShell
         navGroups={navGroups}
         homePath="/dashboard"
-        signOutTo="/for-cafes/auth"
+        signOutTo="/auth"
         badge={
           <div className="px-2 py-0.5 rounded-full border border-sidebar-border bg-sidebar-accent/60 text-[11px] font-medium text-sidebar-foreground/60 tracking-wide uppercase">
             Workspace
           </div>
         }
         breadcrumb={breadcrumb}
-        brandTitle={cafe?.name}
         footerNote={cafe?.name ?? "No cafe"}
         defaultSubtitle={greeting}
         action={action}

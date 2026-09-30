@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { ChefHat, CheckCircle2, Clock, Flame, Loader2, LogOut, RefreshCw, Tablet, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Logo } from "@/components/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { kdsDevice } from "@/lib/kdsDevice";
-import { playNewOrderChime, primeAudio } from "@/lib/sound";
 import { useKdsBoard } from "@/hooks/useKdsBoard";
 import { useDebouncedCallback } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -193,29 +192,6 @@ export default function KDSPage() {
     });
     return g;
   }, [board]);
-
-  // New-order chime: any order id that appears on the board between polls
-  // that wasn't there before. KDS is a kitchen — sound is the primary
-  // signal; the board polls every 5s so latency to the ding is ≤5s.
-  const seenIdsRef = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    const orders = board?.orders ?? [];
-    if (seenIdsRef.current === null) {
-      seenIdsRef.current = new Set(orders.map((o) => o.id));
-      return;
-    }
-    const fresh = orders.filter((o) => !seenIdsRef.current!.has(o.id));
-    orders.forEach((o) => seenIdsRef.current!.add(o.id));
-    if (fresh.length > 0) playNewOrderChime();
-  }, [board]);
-
-  // KDS tablets sit idle — prime audio on the first touch anywhere so the
-  // chime is allowed by autoplay policies when a real order arrives.
-  useEffect(() => {
-    const prime = () => primeAudio();
-    window.addEventListener("pointerdown", prime, { once: true });
-    return () => window.removeEventListener("pointerdown", prime);
-  }, []);
 
   const [showUnpairDialog, setShowUnpairDialog] = useState(false);
   const unpair = () => { setShowUnpairDialog(true); };

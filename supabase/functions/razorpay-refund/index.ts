@@ -80,22 +80,6 @@ Deno.serve(async (req) => {
     if (!await canManageOrdersFor(admin, user.id, order.cafe_id)) {
       return json({ error: "Not authorised" }, 403, req.headers.get("origin"));
     }
-    // Tier-1 admin override: a super_admin refunding a cafe they don't own
-    // is legitimate support power but must always leave an audit trail.
-    {
-      const { data: owned } = await admin.from("cafes").select("id").eq("id", order.cafe_id).eq("owner_user_id", user.id).maybeSingle();
-      if (!owned) {
-        const { data: staff } = await admin.from("cafe_staff").select("user_id").eq("cafe_id", order.cafe_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
-        if (!staff) {
-          await admin.from("security_audit_log").insert({
-            event_type: "admin.refund_override",
-            user_id: user.id,
-            cafe_id: order.cafe_id,
-            details: { order_id, amount: amount ?? "full" },
-          });
-        }
-      }
-    }
 
     // Authorisation + cap check + reservation in one atomic step. The RPC
     // takes FOR UPDATE and bumps refunded_amount, so a concurrent refund

@@ -1,12 +1,11 @@
 import { fmtInt } from "@/lib/numbers";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, CreditCard, TrendingUp, Users, AlertCircle, Loader2, ShoppingBag, Wallet, Sparkles, BellRing, Check } from "lucide-react";
+import { Building2, CreditCard, TrendingUp, Users, AlertCircle, Loader2, ShoppingBag, Wallet, Sparkles } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
 
 type GrowthMonth = {
   month: string;
@@ -152,10 +151,6 @@ export default function AdminDashboard() {
         </div>
       </Card>
 
-      {/* Ops-alert triage (Tier-1 admin): money-path and webhook-silence
-          alerts land here AND in ops email; resolve from this queue. */}
-      <OpsAlertsPanel />
-
       {/* Growth trend (6 months) — the "is the platform growing or leaking"
           view the point-in-time tiles above cannot answer. */}
       {growth && growth.length > 0 && (
@@ -218,79 +213,5 @@ function StateChip({ label, value, variant }: { label: string; value: number; va
       <p className="text-[11px] font-bold uppercase tracking-widest opacity-80">{label}</p>
       <p className="text-2xl font-bold mt-0.5">{value}</p>
     </div>
-  );
-}
-
-type OpsAlert = {
-  id: string;
-  created_at: string;
-  kind: string;
-  severity: string;
-  message: string;
-  cafe_id: string | null;
-};
-
-/** Unresolved ops_alerts with one-tap resolve (admin_resolve_ops_alert RPC,
- *  super_admin-guarded + audited server-side). */
-function OpsAlertsPanel() {
-  const [alerts, setAlerts] = useState<OpsAlert[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [resolving, setResolving] = useState<string | null>(null);
-
-  const loadAlerts = async () => {
-    const { data, error } = await supabase
-      .from("ops_alerts")
-      .select("id, created_at, kind, severity, message, cafe_id")
-      .is("resolved_at", null)
-      .order("created_at", { ascending: false })
-      .limit(20);
-    if (!error) setAlerts((data as OpsAlert[]) ?? []);
-    setLoading(false);
-  };
-
-  useEffect(() => { void loadAlerts(); }, []);
-
-  const resolve = async (id: string) => {
-    setResolving(id);
-    const { data, error } = await supabase.rpc("admin_resolve_ops_alert", { _alert_id: id });
-    setResolving(null);
-    if (error) { toast.error(error.message); return; }
-    if (data === false) { toast.info("Already resolved"); }
-    else { toast.success("Alert resolved"); setAlerts((a) => a.filter((x) => x.id !== id)); }
-  };
-
-  if (loading) return null;
-  if (alerts.length === 0) return null;
-
-  return (
-    <Card className="p-5 mb-4 border-l-4 border-l-destructive">
-      <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
-        <BellRing className="w-4 h-4 text-destructive" /> Ops alerts ({alerts.length})
-      </h2>
-      <div className="space-y-2">
-        {alerts.map((a) => (
-          <div key={a.id} className="flex items-start justify-between gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/10">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-destructive">
-                {a.severity} · {a.kind}
-              </p>
-              <p className="text-sm mt-0.5">{a.message}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {new Date(a.created_at).toLocaleString("en-IN")} · {a.cafe_id ? `cafe ${a.cafe_id.slice(0, 6)}` : "platform-wide"}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 shrink-0 text-xs"
-              disabled={resolving === a.id}
-              onClick={() => void resolve(a.id)}
-            >
-              {resolving === a.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Check className="w-3 h-3 mr-1" /> Resolve</>}
-            </Button>
-          </div>
-        ))}
-      </div>
-    </Card>
   );
 }
