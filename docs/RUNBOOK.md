@@ -24,6 +24,13 @@ Rollback: Vercel dashboard → Deployments → previous production deployment �
 **Promote to Production** (or `npx vercel rollback`). The Supabase schema is
 not touched by app deploys.
 
+Domain quirk (2026-09-30): Vercel auto-aliases `cafeboost.golepu.in` to every
+new production deployment but may leave `cafeboost.vercel.app` pinned to an
+older one (the deployment's own redirect rule claims that host). The pinned
+deployment still 308s visitors to golepu.in, so this is cosmetic — but if the
+redirect ever stops, re-pin manually:
+`npx vercel alias set <latest-prod-deployment> cafeboost.vercel.app`.
+
 Migrations AND edge functions ARE auto-deployed after CI succeeds on `main`
 (`.github/workflows/deploy.yml` → `supabase db push` + `supabase functions
 deploy`). Frontend deploys via Vercel Git Integration. To deploy functions
