@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { placeOrder } from "@/services/orderService";
@@ -78,6 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [cart, cafe]);
 
   const add = (item: MenuItem) => {
+    track("add_to_cart", { cafeId: cafe?.id ?? null, props: { item: item.name, price: item.price } });
     setCart(p => {
       const existing = p.find(c => c.id === item.id);
       if (existing) return p.map(c => c.id === item.id ? { ...c, qty: c.qty + 1 } : c);

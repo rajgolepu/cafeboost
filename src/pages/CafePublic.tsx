@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -33,6 +34,16 @@ export default function CafePublic() {
   const [tableState, setTableState] = useState<TableSessionState | null>(null);
   const [joinCode, setJoinCode] = useState("");
   const [joining, setJoining] = useState(false);
+
+  // Funnel: cafe_view (QR scan / directory entry). Includes the table and
+  // the campaign slug from the hash query (?c=…) when present.
+  useEffect(() => {
+    if (!cafeData) return;
+    const hashQuery = window.location.hash.split("?")[1] ?? "";
+    const campaign = new URLSearchParams(hashQuery).get("c") ?? undefined;
+    track("cafe_view", { cafeId: cafeData.id, props: { table: tableNo ?? null, campaign } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cafeData?.id]);
 
   useEffect(() => {
     if (!slug) return;

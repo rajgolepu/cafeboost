@@ -330,6 +330,7 @@ declare
   _hash text;
   _n    int;
   _id   uuid;
+  _budget int;
 begin
   if not public.otp_service_only() then
     return jsonb_build_object('error', 'Not available from this client');
@@ -351,12 +352,17 @@ begin
   -- customer auth path), so a scripted blast must be capped in aggregate,
   -- not just per phone/device. Budget-hit raises an ops alert (deduped per
   -- hour) so the platform operator knows auth is under attack.
+  -- Platform budget (default 150/hour; override per-session via
+  -- app.settings.otp_hourly_budget — the integration suite exercises the
+  -- refusal path with a tiny budget on its own connection instead of
+  -- seeding 150 rows into the shared test DB).
+  _budget := coalesce(nullif(current_setting('app.settings.otp_hourly_budget', true), '')::int, 150);
   select count(*) into _n from public.otp_send_log
     where created_at > now() - interval '1 hour';
-  if _n >= 150 then
+  if _n >= _budget then
     insert into public.ops_alerts (kind, severity, message, details)
     select 'otp_budget_exhausted', 'error',
-           'OTP platform budget reached (150 sends/hour) — new OTP sends are refused. Possible SMS-flood attack or SIM exhaustion.',
+           format('OTP platform budget reached (%s sends/hour) — new OTP sends are refused. Possible SMS-flood attack or SIM exhaustion.', _budget),
            jsonb_build_object('sends_last_hour', _n)
     where not exists (
       select 1 from public.ops_alerts

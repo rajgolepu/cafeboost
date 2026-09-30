@@ -1,3 +1,4 @@
+import { trackAsUser } from "@/lib/analytics";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
@@ -84,6 +85,7 @@ export default function CustomerRewards() {
       return;
     }
     const result = data as { id: string; code: string; points_spent: number };
+    if (user) trackAsUser(user.id, "reward_redeemed", { cafeId: cafe?.id ?? null, props: { points: result.points_spent, reward: confirmReward.title } });
     setSuccess({ code: result.code, title: confirmReward.title });
     setConfirmReward(null);
     invalidate();

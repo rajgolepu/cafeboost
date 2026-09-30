@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { fmtMoney } from "@/lib/currency";
 import { useState } from "react";
 import { placeOrder } from "@/services/orderService";
+import { trackAsUser } from "@/lib/analytics";
 import { useCafePaymentOptions } from "@/hooks/useCafePaymentOptions";
 
 /**
@@ -108,6 +109,7 @@ export default function Cart() {
     }
     if (placing) return;
     setPlacing(true);
+    trackAsUser(user.id, "checkout_started", { cafeId: cafe.id });
     try {
       const result = await placeOrder({
         cafeId: cafe.id,
@@ -121,6 +123,7 @@ export default function Cart() {
         loginSession,
       });
       if (result) {
+        trackAsUser(user.id, "order_placed", { cafeId: cafe.id, props: { total: result.totalAmount, table: cafe.table ?? null } });
         setPaidOrder({ id: result.id, total: result.totalAmount });
         clear();
         setNotes("");

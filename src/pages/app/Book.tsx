@@ -17,6 +17,7 @@
  *   - Direct onClick on the submit button (works around browser-MCP bug
  *     where type=submit on form didn't fire in some envs)
  */
+import { trackAsUser } from "@/lib/analytics";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -453,6 +454,7 @@ export default function CustomerBook() {
         occasion: occasion || null,
         requests,
       });
+      trackAsUser(user.id, "booking_created", { cafeId: cafe.id, props: { persons, date, time } });
       const { data: cafeRow } = await supabase
         .from("cafes_safe").select("address, slug, name").eq("id", cafe.id).maybeSingle();
       const code = (id as string).slice(-6).toUpperCase();

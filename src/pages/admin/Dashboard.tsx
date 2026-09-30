@@ -6,6 +6,16 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
+type GrowthMonth = {
+  month: string;
+  new_cafes: number;
+  active_subscriptions: number;
+  mrr_inr: number;
+  cancelled: number;
+  gmv_inr: number;
+  new_customers: number;
+};
+
 type Metrics = {
   total_cafes: number;
   onboarded_cafes: number;
@@ -45,6 +55,7 @@ function StatTile({ label, value, sub, icon: Icon, accent, to }: {
 
 export default function AdminDashboard() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [growth, setGrowth] = useState<GrowthMonth[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,10 +66,17 @@ export default function AdminDashboard() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { data, error: err } = await supabase.rpc("get_platform_metrics");
+      const [metricsRes, growthRes] = await Promise.all([
+        supabase.rpc("get_platform_metrics"),
+        supabase.rpc("get_platform_growth"),
+      ]);
       if (cancelled) return;
-      if (err) setError(err.message);
-      else setMetrics(data as Metrics);
+      if (metricsRes.error) setError(metricsRes.error.message);
+      else setMetrics(metricsRes.data as Metrics);
+      if (!growthRes.error) {
+        const g = growthRes.data as { months?: GrowthMonth[] } | null;
+        setGrowth(g?.months ?? []);
+      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -131,6 +149,42 @@ export default function AdminDashboard() {
           <StateChip label="Paused"     value={metrics.paused}    variant="muted" />
         </div>
       </Card>
+
+      {/* Growth trend (6 months) — the "is the platform growing or leaking"
+          view the point-in-time tiles above cannot answer. */}
+      {growth && growth.length > 0 && (
+        <Card className="p-5 mb-4 overflow-x-auto">
+          <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-accent" /> Growth — last {growth.length} months
+          </h2>
+          <table className="w-full text-sm min-w-[560px]" data-testid="growth-table">
+            <thead>
+              <tr className="text-left text-[11px] uppercase tracking-widest text-muted-foreground">
+                <th className="pb-2 pr-3 font-bold">Month</th>
+                <th className="pb-2 pr-3 font-bold">New cafes</th>
+                <th className="pb-2 pr-3 font-bold">Active subs</th>
+                <th className="pb-2 pr-3 font-bold">MRR</th>
+                <th className="pb-2 pr-3 font-bold">Cancelled</th>
+                <th className="pb-2 pr-3 font-bold">GMV</th>
+                <th className="pb-2 font-bold">New customers</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {growth.map((m) => (
+                <tr key={m.month} className="border-t border-border/60">
+                  <td className="py-2 pr-3 font-semibold">{m.month}</td>
+                  <td className="py-2 pr-3">{m.new_cafes}</td>
+                  <td className="py-2 pr-3">{m.active_subscriptions}</td>
+                  <td className="py-2 pr-3">{fmtINR(m.mrr_inr)}</td>
+                  <td className="py-2 pr-3">{m.cancelled}</td>
+                  <td className="py-2 pr-3">{fmtINR(m.gmv_inr)}</td>
+                  <td className="py-2">{m.new_customers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
 
       {/* Quick actions */}
       <Card className="p-5">

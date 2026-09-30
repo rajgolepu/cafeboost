@@ -244,26 +244,38 @@ describe('20260930000005 — OTP platform budget (E)', () => {
   it('refuses sends past the aggregate hourly budget and raises an ops alert', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB');
 
-    // Simulate an exhausted hour: 150 logged sends in the last 30 minutes.
-    await pool.query(
-      `insert into public.otp_send_log (phone, created_at)
-       select '+919999' || lpad(g::text, 6, '0'), now() - interval '30 minutes'
-       from generate_series(1, 150) g`,
-    );
-    const res = await rpcAsService<{ r: { error?: string } }>(
-      "select public.otp_create_request('+919999000999', null) as r",
-      [],
-    );
-    expect(res.r.error).toMatch(/busy/i);
+    // Simulate an exhausted hour WITHOUT seeding 150 rows into the shared
+    // test DB (that would trip the same global budget for the parallel
+    // phone-otp suite): shrink the budget on THIS connection only via the
+    // app.settings GUC the RPC reads, then send from a couple of phones.
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query('set role service_role');
+      await c.query(
+        "select set_config('request.jwt.claims', '{\"role\":\"service_role\",\"sub\":\"00000000-0000-0000-0000-000000000001\"}', false)",
+      );
+      await c.query("select set_config('app.settings.otp_hourly_budget', '2', false)");
 
-    const alert = await pool.query(
-      "select count(*)::int as n from public.ops_alerts where kind = 'otp_budget_exhausted' and created_at > now() - interval '1 hour'",
-    );
-    expect(alert.rows[0].n, 'budget exhaustion must raise a deduped ops alert').toBeGreaterThan(0);
+      await c.query(
+        "insert into public.otp_send_log (phone, created_at) values ('+919999000701', now() - interval '30 minutes'), ('+919999000702', now() - interval '20 minutes')",
+      );
+      const refused = await c.query(
+        "select public.otp_create_request('+919999000999', null) as r",
+      );
+      expect((refused.rows[0].r as { error?: string }).error).toMatch(/busy/i);
 
-    // Self-cleanup: the seeded send-log rows would trip the same budget for
-    // every other suite running within the hour (phone-otp tests included).
-    await pool.query("delete from public.otp_send_log where phone like '+919999%'");
-    await pool.query("delete from public.ops_alerts where kind = 'otp_budget_exhausted'");
+      const alert = await c.query(
+        "select count(*)::int as n from public.ops_alerts where kind = 'otp_budget_exhausted' and created_at > now() - interval '1 hour'",
+      );
+      expect(alert.rows[0].n, 'budget exhaustion must raise a deduped ops alert').toBeGreaterThan(0);
+
+      await c.query('rollback');
+    } finally {
+      try { await c.query("select set_config('request.jwt.claims', '', false)"); await c.query('reset role'); } catch { /* ignore */ }
+      c.release();
+    }
+    // The rolled-back transaction leaves the two seeded rows gone and the
+    // alert gone with it — no cross-suite contamination.
   });
 });

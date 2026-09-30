@@ -73,6 +73,39 @@ export type Database = {
           },
         ]
       }
+      analytics_events: {
+        Row: {
+          anon_id: string | null
+          cafe_id: string | null
+          created_at: string
+          event_name: string
+          id: number
+          props: Json
+          session_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          anon_id?: string | null
+          cafe_id?: string | null
+          created_at?: string
+          event_name: string
+          id?: never
+          props?: Json
+          session_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          anon_id?: string | null
+          cafe_id?: string | null
+          created_at?: string
+          event_name?: string
+          id?: never
+          props?: Json
+          session_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       billing_events: {
         Row: {
           amount_inr: number | null
@@ -2903,6 +2936,7 @@ export type Database = {
         Args: { _cafe_id: string; _end: string; _start: string }
         Returns: Json
       }
+      get_platform_growth: { Args: never; Returns: Json }
       get_platform_metrics: { Args: never; Returns: Json }
       get_public_platform_stats: { Args: never; Returns: Json }
       get_site_url: { Args: never; Returns: string }
@@ -3300,6 +3334,7 @@ export type Database = {
       set_staff_break: { Args: { _on_break: boolean }; Returns: undefined }
       start_break: { Args: never; Returns: Json }
       sweep_subscription_lifecycle: { Args: never; Returns: number }
+      track_events: { Args: { p_events: Json }; Returns: Json }
       update_table_status: {
         Args: {
           _booking_id?: string

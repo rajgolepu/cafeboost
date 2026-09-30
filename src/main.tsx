@@ -9,6 +9,7 @@ import "./index.css";
 import { preloadAllCustomerChunks } from "./lib/prefetchers";
 import { scrubSentryEvent } from "./lib/sentry-scrub";
 import { installAuthLockNoiseFilter } from "./lib/auth-lock-noise";
+import { captureAttribution } from "./lib/analytics";
 
 // Installed BEFORE Sentry.init so the filtered event never reaches the
 // error-tracking vendor — it is expected tab contention, not a fault.
@@ -71,6 +72,10 @@ if ("serviceWorker" in navigator && window.location.protocol === "https:") {
     60 * 60 * 1000,
   );
 }
+
+// Acquisition attribution (UTM/QR campaign) must be read before the
+// HashRouter owns the URL — one-shot, first visit only (lib/analytics).
+captureAttribution();
 
 createRoot(document.getElementById("root")!).render(<App />);
 

@@ -31,10 +31,14 @@ export function origin(): string {
   throw new Error("Missing VITE_PUBLIC_SITE_URL for QR generation.");
 }
 
-export function qrUrl(slug: string, _kind: QrKind = "main"): string {
-  return `${origin()}/#/cafe/${slug}`;
+export function qrUrl(slug: string, _kind: QrKind = "main", campaign?: string): string {
+  // Campaign slug lands in the HASH query (?c=…) so CafePublic can read it
+  // at scan time and stamp it into analytics_events (attribution + funnel).
+  const c = campaign?.trim();
+  return `${origin()}/#/cafe/${slug}${c ? `?c=${encodeURIComponent(c)}` : ""}`;
 }
 
-export function qrPath(slug: string, _kind: QrKind = "main"): string {
-  return `/#/cafe/${slug}`;
+export function qrPath(slug: string, _kind: QrKind = "main", campaign?: string): string {
+  const c = campaign?.trim();
+  return `/#/cafe/${slug}${c ? `?c=${encodeURIComponent(c)}` : ""}`;
 }

@@ -45,8 +45,13 @@ export default function OwnerQR() {
   });
   const [isCreating, setIsCreating] = useState(false);
   const slug = cafe?.slug ?? "your-cafe";
-  const url = qrUrl(slug, "main");
-  const tableUrl = tableNo ? `${url}/table/${encodeURIComponent(tableNo)}` : "";
+  // Optional campaign slug (e.g. "instagram-bio", "flyer-jan"): appended to
+  // the hash query and stamped into analytics_events at scan time, so the
+  // business can answer "which poster/table campaign drives orders".
+  const [campaign, setCampaign] = useState("");
+  const campaignQ = campaign.trim() ? `?c=${encodeURIComponent(campaign.trim())}` : "";
+  const url = `${qrUrl(slug, "main")}${campaignQ}`;
+  const tableUrl = tableNo ? `${qrUrl(slug, "main")}/table/${encodeURIComponent(tableNo)}${campaignQ}` : "";
 
   const fetchTables = useCallback(async () => {
     if (!cafe?.id) return;
@@ -171,7 +176,7 @@ export default function OwnerQR() {
   };
 
   const getTableQRUrl = (table: Table) => {
-    return `${qrUrl(slug, "main")}/table/${encodeURIComponent(table.table_number)}`;
+    return `${qrUrl(slug, "main")}/table/${encodeURIComponent(table.table_number)}${campaignQ}`;
   };
 
   const downloadTableQR = async (table: Table) => {
@@ -235,7 +240,21 @@ export default function OwnerQR() {
           </div>
           <h3 className="text-2xl font-bold mt-6">{cafe?.name ?? "Your Cafe"}</h3>
           <p className="text-sm text-muted-foreground mt-1.5">Menu · Book · Rewards · Orders — all in one scan</p>
-          <p className="text-xs text-muted-foreground mt-4 font-mono break-all bg-muted/60 px-3 py-2 rounded-lg inline-block max-w-full">{qrPath(slug, "main")}</p>
+          <p className="text-xs text-muted-foreground mt-4 font-mono break-all bg-muted/60 px-3 py-2 rounded-lg inline-block max-w-full">{url}</p>
+          <div className="mt-3 max-w-sm">
+            <label htmlFor="qr-campaign" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              Campaign tag <span className="font-normal normal-case">(optional)</span>
+            </label>
+            <Input
+              id="qr-campaign"
+              value={campaign}
+              onChange={(e) => setCampaign(e.target.value)}
+              placeholder="e.g. instagram-bio, flyer-jan"
+              maxLength={40}
+              className="mt-1.5"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">Scans of QRs with this tag are attributed to it in analytics — print a different tag per poster or channel.</p>
+          </div>
           <div className="grid grid-cols-3 gap-2 mt-6">
             <Button variant="hero" size="sm" onClick={() => downloadPNG(url, "qr")}><Download className="w-3.5 h-3.5 mr-1" /> PNG</Button>
             <Button variant="outline" size="sm" onClick={() => printPoster(url, "Cafe QR")}><Printer className="w-3.5 h-3.5 mr-1" /> Poster</Button>
