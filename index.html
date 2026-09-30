@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+    <!-- Pinch-zoom allowed (accessibility audit): ui/Input already renders
+         16px on mobile, so iOS no longer auto-zooms fields on focus. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CafeBoost</title>
     <meta name="description" content="CafeBoost helps cafes manage QR ordering, bookings, loyalty rewards, staff workflows, and customer relationships.">
     <meta name="author" content="CafeBoost" />

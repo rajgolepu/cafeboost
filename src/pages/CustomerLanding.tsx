@@ -30,6 +30,7 @@ import {
 import { TextReveal } from "@/components/TextReveal";
 import { HeroParallax } from "@/components/HeroParallax";
 import { ScrollToSection } from "@/components/ScrollToSection";
+import { DrawLine, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
@@ -120,6 +121,7 @@ export default function CustomerLanding() {
   const { isOwnerHere } = useOwnerDashboardEntry();
   const { user } = useAuth();
   const liveStats = useLiveStats();
+  const scrolled = useScrolled();
 
   useEffect(() => {
     document.title = "CafeBoost — Find cafes, earn rewards, skip the queue";
@@ -127,8 +129,13 @@ export default function CustomerLanding() {
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
+      <ScrollProgress />
       {/* ==================== HEADER ==================== */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/40">
+      <header
+        className={`sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b transition-all duration-300 ${
+          scrolled ? "border-border/60 shadow-soft" : "border-transparent"
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
@@ -288,14 +295,17 @@ export default function CustomerLanding() {
           </StaggerList>
 
           {/* Right: phone mockup — 7 cols (matches owner's 7-col dashboard for parity).
-              On mobile: stacks BELOW the text so users can see it. */}
-          <motion.div
-            className="lg:col-span-7 relative z-10 mt-12 lg:mt-0 flex justify-center"
-            initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
-            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
-            transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
-            style={{ transformPerspective: 1200 }}
-          >
+              On mobile: stacks BELOW the text so users can see it.
+              HeroScrub adds the scroll-recede choreography around the
+              spring entrance. */}
+          <HeroScrub className="lg:col-span-7 relative z-10 mt-12 lg:mt-0">
+            <motion.div
+              className="relative flex justify-center"
+              initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+              transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
+              style={{ transformPerspective: 1200 }}
+            >
             {/* Glowing underlay — STATIC gradient (was infinite framer-motion
                 opacity loop, removed for scroll lag fix). */}
             <div
@@ -375,7 +385,8 @@ export default function CustomerLanding() {
                 </SurfaceCard>
               </div>
             </motion.div>
-          </motion.div>
+            </motion.div>
+          </HeroScrub>
         </div>
 
         {/* Scroll indicator — LAG FIX: CSS bounce (GPU) instead of framer-motion loop. */}
@@ -390,17 +401,19 @@ export default function CustomerLanding() {
       {/* ==================== PERKS ==================== */}
       <section id="perks" className="py-20 md:py-28 bg-background" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealOnScroll>
-            <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">App Benefits</p>
-              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-                Everything coffee lovers want
-              </h2>
-              <p className="mt-4 text-base text-muted-foreground font-medium">
-                From discovery to your first free drink — all in one gorgeous place.
-              </p>
-            </div>
-          </RevealOnScroll>
+          <Parallax speed={0.1}>
+            <RevealOnScroll>
+              <div className="text-center max-w-2xl mx-auto">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">App Benefits</p>
+                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                  Everything coffee lovers want
+                </h2>
+                <p className="mt-4 text-base text-muted-foreground font-medium">
+                  From discovery to your first free drink — all in one gorgeous place.
+                </p>
+              </div>
+            </RevealOnScroll>
+          </Parallax>
           {/* TiltCard + FadeInOnView — same pattern as owner landing's bento features */}
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
             {perks.map((p, i) => (
@@ -442,13 +455,17 @@ export default function CustomerLanding() {
               </p>
             </div>
           </RevealOnScroll>
-          <div className="grid md:grid-cols-3 gap-6 mt-16">
+          <div className="relative">
+            {/* Connector draws itself between the step badges as the section
+                scrolls in. Painted under the badges (badges carry z-10). */}
+            <DrawLine className="absolute left-0 right-0 top-16 h-20 hidden md:block" />
+            <div className="grid md:grid-cols-3 gap-6 mt-16">
             {steps.map((s, i) => (
               <FadeInOnView key={s.step} delay={i * 0.12} y={32}>
                 <div className="text-center group">
                   <div className="relative inline-block">
                     <motion.div
-                      className="w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-bold grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
+                      className="relative z-10 w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-bold grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
                       whileHover={{ scale: 1.1, rotate: 6 }}
                       transition={{ type: "spring", stiffness: 300, damping: 20 }}
                     >
@@ -461,6 +478,7 @@ export default function CustomerLanding() {
                 </div>
               </FadeInOnView>
             ))}
+            </div>
           </div>
           <FadeInOnView delay={0.4} y={16}>
             <div className="mt-14 text-center">
@@ -481,21 +499,23 @@ export default function CustomerLanding() {
       {/* ==================== CAFE STRIP (matches #cafes anchor) ==================== */}
       <section id="cafes" className="py-20 md:py-28 bg-background border-b border-border/40" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealOnScroll>
-            <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
-              <div>
-                <p className="text-xs font-bold text-accent uppercase tracking-widest">Featured spots</p>
-                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-                  Cafes near you
-                </h2>
+          <Parallax speed={0.1}>
+            <RevealOnScroll>
+              <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
+                <div>
+                  <p className="text-xs font-bold text-accent uppercase tracking-widest">Featured spots</p>
+                  <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                    Cafes near you
+                  </h2>
+                </div>
+                {/* min-h-11 = 44px: a bare text link measured ~16px tall, below
+                    the touch-target minimum on a phone (mobile audit 2026-09-12). */}
+                <Link to="/discover" className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider text-accent hover:underline">
+                  View all cafes →
+                </Link>
               </div>
-              {/* min-h-11 = 44px: a bare text link measured ~16px tall, below
-                  the touch-target minimum on a phone (mobile audit 2026-09-12). */}
-              <Link to="/discover" className="inline-flex items-center min-h-11 text-xs font-bold uppercase tracking-wider text-accent hover:underline">
-                View all cafes →
-              </Link>
-            </div>
-          </RevealOnScroll>
+            </RevealOnScroll>
+          </Parallax>
           {cafes.length > 0 ? (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {cafes.map((c, i) => (
@@ -555,7 +575,10 @@ export default function CustomerLanding() {
           Container width, card style, label margin, counter props all
           match Landing.tsx (#stats) byte-for-byte. */}
       <section className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40" data-cv="1">
-        <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        {/* Accent wash drifts slower than the section content (parallax) */}
+        <Parallax speed={0.3} className="absolute inset-0">
+          <div className="absolute -inset-8 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        </Parallax>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
             <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
@@ -607,21 +630,23 @@ export default function CustomerLanding() {
       {/* ==================== TESTIMONIALS ==================== */}
       <section className="py-20 md:py-28 bg-background" data-cv="1">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealOnScroll>
-            <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">Customer love</p>
-              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-                Loved by regulars
-              </h2>
-              <p className="mt-4 text-base text-muted-foreground font-medium">
-                {liveStats.completedOrders > 0 ? (
-                  <>{fmtInt(liveStats.completedOrders)} orders completed · {liveStats.liveCafes} live cafes across {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</>
-                ) : (
-                  <>Real orders from real cafe regulars</>
-                )}
-              </p>
-            </div>
-          </RevealOnScroll>
+          <Parallax speed={0.1}>
+            <RevealOnScroll>
+              <div className="text-center max-w-2xl mx-auto">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">Customer love</p>
+                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                  Loved by regulars
+                </h2>
+                <p className="mt-4 text-base text-muted-foreground font-medium">
+                  {liveStats.completedOrders > 0 ? (
+                    <>{fmtInt(liveStats.completedOrders)} orders completed · {liveStats.liveCafes} live cafes across {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</>
+                  ) : (
+                    <>Real orders from real cafe regulars</>
+                  )}
+                </p>
+              </div>
+            </RevealOnScroll>
+          </Parallax>
           {/* Mirrors Landing.tsx testimonials — gap-6 + text-sm italic quote + font-bold name */}
           <div className="grid md:grid-cols-3 gap-6 mt-14">
             {testimonials.map((t, i) => (

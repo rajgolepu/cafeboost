@@ -19,6 +19,7 @@ import {
   RevealOnScroll,
 } from "@/components/design-system/AnimatedPrimitives";
 import { TextReveal } from "@/components/TextReveal";
+import { HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star,
@@ -228,6 +229,7 @@ export default function Landing() {
   const { isOwnerHere, hasAdoptableOperatorSlot, openDashboard } = useOwnerDashboardEntry();
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
   const liveStats = useLiveStats();
+  const scrolled = useScrolled();
   const { cafes } = useLiveCafes(1);
   // 2026-09 audit fix (P0.2): pricing used to be hardcoded here and
   // contradicted what /owner/billing actually charges from subscription_plans
@@ -295,8 +297,14 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
-      {/* Header — matches CustomerLanding header treatment for cross-page parity */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/40">
+      <ScrollProgress />
+      {/* Header — matches CustomerLanding header treatment for cross-page parity.
+          Condenses (border + shadow) once the page scrolls. */}
+      <header
+        className={`sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b transition-all duration-300 ${
+          scrolled ? "border-border/60 shadow-soft" : "border-transparent"
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
           <Logo />
           <nav className="hidden md:flex items-center gap-8 text-xs font-bold text-muted-foreground tracking-wide uppercase">
@@ -430,14 +438,16 @@ export default function Landing() {
           </StaggerList>
 
           {/* Right: console mockup — 7 cols, spring entrance + tilt + floating cards.
-              Same composition as CustomerLanding's phone column. */}
-          <motion.div
-            className="lg:col-span-7 relative z-10"
-            initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
-            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
-            transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
-            style={{ transformPerspective: 1200 }}
-          >
+              Same composition as CustomerLanding's phone column. HeroScrub
+              adds the scroll-recede choreography around the entrance. */}
+          <HeroScrub className="lg:col-span-7 relative z-10">
+            <motion.div
+              className="relative"
+              initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+              transition={{ type: "spring", stiffness: 80, damping: 20, delay: 0.3, mass: 1.2 }}
+              style={{ transformPerspective: 1200 }}
+            >
             {/* Glowing underlay — static (matches CustomerLanding; infinite
                 framer loops here were a documented scroll-lag source) */}
             <div
@@ -505,7 +515,8 @@ export default function Landing() {
                 </SurfaceCard>
               </div>
             </motion.div>
-          </motion.div>
+            </motion.div>
+          </HeroScrub>
         </div>
 
         {/* Scroll indicator — CSS bounce (GPU) */}
@@ -524,17 +535,19 @@ export default function Landing() {
           <MeshGradient colors={["#FFE4D2", "#FFD0AC", "#F5B889"]} />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealOnScroll>
-            <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">Product</p>
-              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-                Everything a modern cafe runs on
-              </h2>
-              <p className="mt-4 text-base text-muted-foreground font-medium">
-                Ordering, bookings, loyalty, and analytics that work together — not five disconnected tools.
-              </p>
-            </div>
-          </RevealOnScroll>
+          <Parallax speed={0.1}>
+            <RevealOnScroll>
+              <div className="text-center max-w-2xl mx-auto">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">Product</p>
+                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                  Everything a modern cafe runs on
+                </h2>
+                <p className="mt-4 text-base text-muted-foreground font-medium">
+                  Ordering, bookings, loyalty, and analytics that work together — not five disconnected tools.
+                </p>
+              </div>
+            </RevealOnScroll>
+          </Parallax>
 
           {/* TiltCard + FadeInOnView — same pattern as CustomerLanding perks */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-14">
@@ -563,15 +576,17 @@ export default function Landing() {
       {/* ==================== PRICING ==================== */}
       <section id="pricing" className="bg-secondary/10 py-20 md:py-28 border-b border-border/40" data-cv="1">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mx-auto text-center mb-10">
-            <p className="text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
-            <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-              Simple plans that scale with your cafe
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
-              Every package comes with a 14-day trial period, zero lock-ins, and free QR template assets.
-            </p>
-          </div>
+          <Parallax speed={0.1}>
+            <div className="max-w-2xl mx-auto text-center mb-10">
+              <p className="text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
+              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                Simple plans that scale with your cafe
+              </h2>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-3 leading-relaxed">
+                Every package comes with a 14-day trial period, zero lock-ins, and free QR template assets.
+              </p>
+            </div>
+          </Parallax>
 
           {/* Billing period toggle */}
           <div className="flex justify-center mb-10">
@@ -658,7 +673,10 @@ export default function Landing() {
       {/* Theme-aware stats island — matches CustomerLanding's #stats section
           (muted band, accent radial wash, big counters, uppercase labels). */}
       <section id="stats" className="py-20 md:py-28 bg-muted/40 text-foreground relative overflow-hidden border-y border-border/40" data-cv="1">
-        <div className="absolute inset-0 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        {/* Accent wash drifts slower than the section content (parallax) */}
+        <Parallax speed={0.3} className="absolute inset-0">
+          <div className="absolute -inset-8 opacity-20" style={{ background: "radial-gradient(ellipse at center, var(--accent), transparent 60%)" }} />
+        </Parallax>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
             <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
@@ -705,14 +723,16 @@ export default function Landing() {
       {/* ==================== TESTIMONIALS ==================== */}
       <section id="testimonials" className="py-20 md:py-28 bg-background border-b border-border/40" data-cv="1">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealOnScroll>
-            <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">Cafe reviews</p>
-              <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
-                Loved by independent owners
-              </h2>
-            </div>
-          </RevealOnScroll>
+          <Parallax speed={0.1}>
+            <RevealOnScroll>
+              <div className="text-center max-w-2xl mx-auto">
+                <p className="text-xs font-bold text-accent uppercase tracking-widest">Cafe reviews</p>
+                <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
+                  Loved by independent owners
+                </h2>
+              </div>
+            </RevealOnScroll>
+          </Parallax>
           <div className="grid md:grid-cols-3 gap-6 mt-14">
             {testimonials.map((t, i) => (
               <FadeInOnView key={t.name} delay={i * 0.1} y={24}>

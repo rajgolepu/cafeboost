@@ -40,52 +40,57 @@
 
 @layer base {
   :root {
-    /* Warm neutral scale with a refined burnt-orange brand accent */
-    --background: 30 12% 98%;
-    --foreground: 24 9% 12%;
+    /* Warm neutral scale with a refined burnt-orange brand accent.
+       Design-v2 retune: brighter paper background, deeper ink, hairline
+       borders, soft status washes for badges. */
+    --background: 40 20% 99%;
+    --foreground: 26 12% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 24 9% 12%;
+    --card-foreground: 26 12% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 24 9% 12%;
+    --popover-foreground: 26 12% 10%;
 
-    --primary: 24 9% 12%;
-    --primary-foreground: 30 20% 98%;
+    --primary: 24 10% 12%;
+    --primary-foreground: 40 20% 98%;
     --primary-glow: 24 9% 24%;
 
-    --secondary: 30 10% 94%;
-    --secondary-foreground: 24 9% 12%;
+    --secondary: 36 14% 95%;
+    --secondary-foreground: 26 12% 10%;
 
-    --muted: 30 10% 94%;
-    --muted-foreground: 24 5% 42%;
+    --muted: 36 14% 95%;
+    --muted-foreground: 26 8% 42%;
 
     --accent: 16 82% 46%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 18 60% 95%;
+    --accent-soft: 18 70% 95%;
 
     --destructive: 0 68% 48%;
     --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 80% 96%;
 
     --success: 152 55% 34%;
     --success-foreground: 0 0% 100%;
+    --success-soft: 152 45% 94%;
 
     --warning: 36 88% 46%;
     --warning-foreground: 0 0% 100%;
+    --warning-soft: 40 90% 94%;
 
-    --border: 26 9% 88%;
-    --input: 26 9% 88%;
+    --border: 30 12% 90%;
+    --input: 30 12% 90%;
     --ring: 16 82% 46%;
 
-    --radius: 0.625rem;
+    --radius: 0.75rem;
 
-    --sidebar-background: 24 10% 10%;
+    --sidebar-background: 24 9% 9%;
     --sidebar-foreground: 26 8% 88%;
     --sidebar-primary: 18 84% 58%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 24 8% 16%;
+    --sidebar-accent: 24 9% 14%;
     --sidebar-accent-foreground: 26 8% 92%;
-    --sidebar-border: 24 8% 18%;
+    --sidebar-border: 24 8% 17%;
     --sidebar-ring: 18 84% 58%;
 
     /* Follow the theme for UA chrome: scrollbars, form controls,
@@ -94,30 +99,33 @@
   }
 
   .dark {
-    /* Warm charcoal dark palette */
-    --background: 24 7% 8%;
-    --foreground: 26 8% 92%;
-    --card: 24 7% 11%;
-    --card-foreground: 26 8% 92%;
-    --popover: 24 7% 11%;
-    --popover-foreground: 26 8% 92%;
+    /* Warm charcoal dark palette — true dark with distinct card lift */
+    --background: 24 8% 7%;
+    --foreground: 30 10% 93%;
+    --card: 24 7% 10%;
+    --card-foreground: 30 10% 93%;
+    --popover: 24 7% 10%;
+    --popover-foreground: 30 10% 93%;
     --primary: 18 84% 56%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 24 6% 14%;
-    --secondary-foreground: 26 8% 92%;
-    --muted: 24 6% 13%;
-    --muted-foreground: 26 5% 58%;
+    --secondary: 24 7% 15%;
+    --secondary-foreground: 30 10% 93%;
+    --muted: 24 7% 14%;
+    --muted-foreground: 26 6% 60%;
     --accent: 18 84% 56%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 16 40% 16%;
+    --accent-soft: 16 45% 15%;
     --destructive: 0 60% 52%;
     --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 0 40% 16%;
     --success: 152 50% 42%;
     --success-foreground: 0 0% 100%;
+    --success-soft: 152 30% 14%;
     --warning: 38 85% 52%;
     --warning-foreground: 0 0% 100%;
-    --border: 24 6% 16%;
-    --input: 24 6% 16%;
+    --warning-soft: 35 45% 15%;
+    --border: 24 7% 17%;
+    --input: 24 7% 17%;
     --ring: 18 84% 56%;
 
     color-scheme: dark;
@@ -156,6 +164,13 @@
   .overlay-layer { z-index: 10; }
   .transient-layer { z-index: 50; }
 
+  /* Safe-area insets — notched/home-bar phones (viewport-fit=cover is on).
+     Use on fixed chrome: header (pt), floating dock (pb/px). */
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .px-safe { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .bottom-safe { bottom: max(1rem, env(safe-area-inset-bottom)); }
+
   /* Grid Patterns — used sparingly for section backgrounds */
   .bg-grid-warm {
     background-size: 24px 24px;
@@ -179,19 +194,24 @@
   .bg-gradient-card { background: hsl(var(--card)); }
   .dark .bg-gradient-card { background: hsl(var(--card)); }
 
-  /* Elevation: two quiet tiers + a focus ring. No glows. */
+  /* Elevation: two quiet tiers + a focus ring. Layered, tight-radius,
+     low-opacity — the modern hairline look. No glows. */
   .shadow-soft {
-    box-shadow: 0 1px 2px 0 hsl(24 9% 12% / 0.05);
+    box-shadow: 0 1px 2px 0 hsl(24 12% 10% / 0.06);
   }
   .dark .shadow-soft {
-    box-shadow: 0 1px 3px 0 hsl(0 0% 0% / 0.3);
+    box-shadow: 0 1px 2px 0 hsl(0 0% 0% / 0.4);
   }
 
   .shadow-elegant {
-    box-shadow: 0 4px 16px -4px hsl(24 9% 12% / 0.08), 0 1px 2px 0 hsl(24 9% 12% / 0.04);
+    box-shadow:
+      0 1px 2px 0 hsl(24 12% 10% / 0.05),
+      0 8px 24px -8px hsl(24 12% 10% / 0.1);
   }
   .dark .shadow-elegant {
-    box-shadow: 0 8px 24px -6px hsl(0 0% 0% / 0.45), 0 2px 6px -2px hsl(0 0% 0% / 0.3);
+    box-shadow:
+      0 1px 2px 0 hsl(0 0% 0% / 0.35),
+      0 12px 32px -12px hsl(0 0% 0% / 0.5);
   }
 
   .shadow-glow {

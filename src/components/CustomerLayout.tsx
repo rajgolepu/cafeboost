@@ -52,7 +52,7 @@ export function CustomerLayout() {
 
       {/* Top Header — FIXED at top, fully opaque. Content can scroll behind
           but the opaque bg-card hides it. */}
-      <header className="fixed top-0 left-0 right-0 z-30 bg-background border-b border-border/40">
+      <header className="fixed top-0 left-0 right-0 z-30 bg-background border-b border-border/40 pt-safe h-[calc(64px+env(safe-area-inset-top))]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <NavLink to="/app" className="transition-transform active:scale-95 duration-100 shrink-0">
@@ -121,7 +121,7 @@ export function CustomerLayout() {
           bottom nav, floating cart) stays mounted through every
           navigation. With idle-preload of customer chunks, the
           skeleton rarely shows. */}
-      <main className="pt-16 pb-32 min-h-[100dvh]">
+      <main className="pb-32 min-h-[100dvh] pt-[calc(64px+env(safe-area-inset-top))]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
           {/* Layout-level boundary: a crash in one customer page degrades
               only this content area — header, bottom nav, and floating cart
@@ -155,7 +155,7 @@ export function CustomerLayout() {
           items "disappear gradually by going blurry" — first they fade
           into the background, then the frosted glass blurs whatever
           remains visible behind the dock. */}
-      <nav className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl transition-shadow duration-300">
+      <nav className="fixed bottom-safe left-4 right-4 z-40 max-w-md mx-auto bg-card/80 backdrop-blur-2xl border border-border/60 shadow-elegant rounded-2xl transition-shadow duration-300 px-safe">
         <div className="grid grid-cols-6 px-1.5 py-1">
           {nav.map(({ to, label, icon: Icon, end, prefetchKey }) => {
             const isActive = end
