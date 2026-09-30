@@ -85,7 +85,7 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
             <p className="text-xs text-accent-foreground/70">{etaMinutes} minute{etaMinutes !== 1 ? 's' : ''}</p>
           </div>
         </div>
-        <p className="text-xs text-accent-foreground/50">Updated {updatedAt ? new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</p>
+        <p className="text-xs text-accent-foreground/50">Updated {updatedAt ? new Date(updatedAt).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}</p>
       </div>
     </div>
   );
@@ -108,7 +108,7 @@ function LiveETABox({ orderId, etaMinutes, updatedAt }: { orderId: string; etaMi
         </div>
         {updatedAt && (
           <p className={`text-xs ${isUrgent ? 'text-warning-foreground/60' : 'text-accent-foreground/50'}`}>
-            Set {new Date(updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            Set {new Date(updatedAt).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit', hour12: true })}
           </p>
         )}
       </div>
@@ -398,11 +398,11 @@ export default function CustomerOrders() {
           const isPaid = o.payment_status === "paid";
 
           return (
-            <SurfaceCard key={o.id} elevation="interactive" className="p-4 overflow-hidden">
+            <SurfaceCard key={o.id} elevation="interactive" data-testid="order-card" className="p-4 overflow-hidden">
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-bold">Order #{o.id.slice(0, 6).toUpperCase()}</p>
+                    <p className="text-sm font-bold" data-testid="order-short-id">Order #{o.id.slice(0, 6).toUpperCase()}</p>
                     {o.table_no && <span className="text-xs bg-muted px-2 py-1 rounded-full font-medium">Table {o.table_no}</span>}
                     {o.priority && o.priority !== 'normal' && (
                       <span className={`text-xs px-2 py-1 rounded-full font-medium flex items-center gap-1 ${getPriorityBadge(o.priority).bg} ${getPriorityBadge(o.priority).text}`}>

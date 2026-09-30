@@ -1,3 +1,4 @@
+import { fmtDateTime } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, Loader2, History as HistoryIcon } from "lucide-react";
@@ -83,7 +84,7 @@ export default function StaffHistory() {
             <Card key={r.id} className="p-4 flex items-center justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{r.customer_name} {r.table_no && <span className="text-xs text-muted-foreground">· Table {r.table_no}</span>}</p>
-                <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()} · {myRoles(r)}</p>
+                <p className="text-xs text-muted-foreground">{fmtDateTime(r.created_at)} · {myRoles(r)}</p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-xs px-2 py-1 rounded-full bg-muted">{r.status}</span>

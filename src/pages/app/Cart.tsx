@@ -235,6 +235,7 @@ export default function Cart() {
             <Button
               variant="hero"
               size="lg"
+              data-testid="pay-online"
               className="flex-[1.5] h-12 text-xs font-bold rounded-xl"
               onClick={handleCheckout}
               disabled={placing}

@@ -94,22 +94,40 @@ Deno.serve(async (req) => {
     //    the client just requests a fresh code, matching UX expectations.
     const email = syntheticEmail(phone);
 
-    // Pre-hijack guard (20260930000004): generateLink links into whatever
-    // account owns the synthetic email. A password-bearing account there can
-    // only be an attacker pre-seed (legit prior OTP logins have no password),
-    // so refuse before issuing the link.
+    // Pre-hijack defense, take 2 (20260930000009): a password-bearing account
+    // on this synthetic email is a possible attacker pre-seed. We do NOT
+    // refuse — gotrue mints random passwords for every account it creates, so
+    // refusing would lock out legitimate logins. Instead we proceed and
+    // NEUTRALIZE below: rotate the password + revoke all sessions before the
+    // victim's token is returned, so any attacker-known credential dies at
+    // the moment the real owner claims the account.
     const { data: guardData, error: guardErr } = await admin.rpc(
       "otp_assert_otp_owned_account",
       { p_email: email },
     );
-    const guard = guardData as { error?: string } | null;
-    if (guardErr || guard?.error) {
-      console.error("otp ownership guard rejected:", guardErr?.message ?? guard?.error);
-      return json(
-        { error: "This number is registered with a password account. Please sign in with your email instead." },
-        409,
-        req.headers.get("origin"),
+    const guard = guardData as { error?: string; has_password?: boolean; user_id?: string } | null;
+    if (guardErr) {
+      console.error("otp ownership guard rpc error:", guardErr.message);
+      return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
+    }
+    // Rotate BEFORE the token is minted: gotrue revokes outstanding tokens
+    // when a password changes, so rotating after generateLink killed the
+    // token we were about to return. Doing it here means the seeded
+    // credential is dead before any new token exists.
+    if (guard?.has_password === true) {
+      console.warn("otp: password-bearing (possibly pre-seeded) account on synthetic domain — rotating credential", { phone_tail: phone.slice(-4) });
+      if (!guard.user_id) {
+        console.error("otp: has_password without user_id — cannot rotate");
+        return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
+      }
+      const { error: rotateErr } = await admin.auth.admin.updateUserById(
+        guard.user_id,
+        { password: crypto.randomUUID() + crypto.randomUUID() },
       );
+      if (rotateErr) {
+        console.error("otp password rotation failed:", rotateErr.message);
+        return json({ error: "Could not sign you in — please request a new code." }, 502, req.headers.get("origin"));
+      }
     }
 
     const { data: link, error: linkError } = await admin.auth.admin.generateLink({

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { animate } from "framer-motion";
+import { fmtStat } from "@/lib/numbers";
 
 interface AnimatedCounterProps {
   value: number;
@@ -11,7 +12,9 @@ interface AnimatedCounterProps {
 export function AnimatedCounter({
   value,
   duration = 0.8,
-  format = (val) => Math.floor(val).toLocaleString(),
+  // Compact past 4 digits (fmtStat) — raw toLocaleString broke layouts and
+  // rendered device-dependent grouping once numbers grew (2026-09-30).
+  format = (val) => fmtStat(Math.floor(val)),
   className,
 }: AnimatedCounterProps) {
   const [displayValue, setDisplayValue] = useState(value);

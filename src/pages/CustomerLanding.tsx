@@ -6,6 +6,7 @@
  * Sections: Hero w/ phone mockup of the REAL app, marquee, perks,
  * how-it-works, live stats, testimonials, for-owners CTA, 4-col footer.
  */
+import { fmtInt, fmtStat } from "@/lib/numbers";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -268,7 +269,7 @@ export default function CustomerLanding() {
                         </motion.div>
                       ))}
                     </div>
-                    <span className="font-bold text-foreground ml-1">{liveStats.completedOrders.toLocaleString()}</span>
+                    <span className="font-bold text-foreground ml-1">{fmtInt(liveStats.completedOrders)}</span>
                     <span>orders completed on platform</span>
                   </div>
                 )}
@@ -577,8 +578,10 @@ export default function CustomerLanding() {
               // on mobile 2x2 grid. Uses \u00A0 (nbsp) so it doesn't
               // collapse + tabular-nums for equal digit width.
               const targetWidth = Math.max(2, String(s.value).length);
+              // fmtStat: identical below 10K, compacts (1.2K/3.4M) above —
+              // raw digits used to break the tile past 5-6 digits.
               const pad = (n: number) =>
-                String(Math.floor(n)).padStart(targetWidth, "\u00A0");
+                fmtStat(Math.floor(n)).padStart(Math.min(targetWidth, 5), "\u00A0");
               return (
                 <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">
@@ -612,7 +615,7 @@ export default function CustomerLanding() {
               </h2>
               <p className="mt-4 text-base text-muted-foreground font-medium">
                 {liveStats.completedOrders > 0 ? (
-                  <>{liveStats.completedOrders.toLocaleString()} orders completed · {liveStats.liveCafes} live cafes across {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</>
+                  <>{fmtInt(liveStats.completedOrders)} orders completed · {liveStats.liveCafes} live cafes across {liveStats.distinctCities} {liveStats.distinctCities === 1 ? "city" : "cities"}</>
                 ) : (
                   <>Real orders from real cafe regulars</>
                 )}

@@ -1,3 +1,4 @@
+import { fmtStat } from "@/lib/numbers";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
@@ -675,8 +676,9 @@ export default function Landing() {
               // Pad 1-digit values to 2-digit width with \u00A0 (nbsp) so the
               // 1-vs-2 digit asymmetry on mobile 2x2 grid is fixed.
               const targetWidth = Math.max(2, String(s.value).length);
+              // fmtStat: identical below 10K, compacts (1.2K/3.4M) above.
               const pad = (n: number) =>
-                String(Math.round(n)).padStart(targetWidth, "\u00A0");
+                fmtStat(Math.round(n)).padStart(Math.min(targetWidth, 5), "\u00A0");
               return (
                 <FadeInOnView key={s.label} delay={i * 0.1} y={24}>
                   <div className="text-center p-6 rounded-2xl bg-card/80 backdrop-blur-sm border border-border/60 shadow-soft">

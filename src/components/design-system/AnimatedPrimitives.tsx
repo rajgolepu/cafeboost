@@ -2,6 +2,7 @@
  * Animated UI primitives — reusable motion components for smooth modern UX.
  * Use these instead of raw framer-motion in page code.
  */
+import { fmtStat } from "@/lib/numbers";
 import {
   motion,
   useInView,
@@ -291,7 +292,7 @@ interface AnimatedNumberProps {
 export function AnimatedNumber({
   value,
   duration = 0.8,
-  format = (n) => Math.round(n).toLocaleString(),
+  format = (n) => fmtStat(Math.round(n)),
   className,
 }: AnimatedNumberProps) {
   const [display, setDisplay] = useState(value);

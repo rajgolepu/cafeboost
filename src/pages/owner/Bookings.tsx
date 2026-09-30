@@ -363,7 +363,7 @@ function BookingRow({ b, tables, assignOpenFor, setAssignOpenFor, doAssignTable,
             )}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {new Date(`${b.booking_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {b.booking_time} · {b.persons} {b.persons === 1 ? "person" : "people"}
+            {new Date(`${b.booking_date}T00:00:00`).toLocaleDateString("en-IN", { weekday: 'short', day: 'numeric', month: 'short' })} · {b.booking_time} · {b.persons} {b.persons === 1 ? "person" : "people"}
           </p>
           {b.customer_phone && (
             <p className="text-xs text-muted-foreground inline-flex items-center gap-1 mt-1"><Phone className="w-3 h-3" /> {b.customer_phone}</p>

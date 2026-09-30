@@ -136,12 +136,16 @@ test.describe('Online Payment (Razorpay test mode)', () => {
     await cafeCard.locator('button:has-text("Visit")').click();
     await page.waitForURL(/.*app/, { timeout: 20000 });
     await page.goto('/#/app/menu', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Add', exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
-    await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+    // data-testid contract (2026-09-30 redesign prep): labels may change in
+    // the UI redesign, testids may not.
+    await page.getByTestId('menu-add').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByTestId('menu-add').first().click();
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: /View cart/i }).click();
+    await page.getByTestId('view-cart').click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: /^Pay ₹/ }).click();
+    // was: /^Pay ₹/ label regex — currency symbol in a label is exactly the
+    // brittleness the testid contract removes.
+    await page.getByTestId('pay-online').click();
     await page.waitForTimeout(1000);
     await page.getByRole('button', { name: /Pay with UPI/i }).click();
     // edge function creates the order, then the Razorpay modal mounts

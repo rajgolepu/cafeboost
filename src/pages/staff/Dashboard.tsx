@@ -150,7 +150,7 @@ export default function StaffDashboard() {
             {o.table_no && <span className="text-xs bg-muted px-2 py-1 rounded-full">Table {o.table_no}</span>}
             <EtaBadge minutes={o.wait_eta_minutes} etaUpdatedAt={o.eta_updated_at} status={o.status} />
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">{new Date(o.created_at).toLocaleTimeString()}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{new Date(o.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}</p>
           {o.notes && <p className="text-xs text-muted-foreground mt-1 font-medium bg-muted/50 p-1.5 rounded border border-border/50">📝 {o.notes}</p>}
         <div className="flex flex-col items-end gap-1">
           <p className="text-sm font-bold">{fmtMoney(o.total_amount as number, cafe?.currency)}</p>

@@ -126,24 +126,24 @@ test.describe('Live Order Lifecycle', () => {
     await customerPage.waitForURL(/.*app/, { timeout: 20000 });
     await customerPage.goto('/#/app/menu');
     await customerPage.waitForSelector('button:has-text("Add")', { timeout: 20000 });
-    await customerPage.locator('button:has-text("Add")').first().click();
+    await customerPage.locator('[data-testid="menu-add"]').first().click();
 
     console.log('🚀 Customer: Proceeding to checkout...');
     // Redesigned FloatingCart: collapsed bar says "View cart" (the "X item"
     // text lives in the expanded sheet, not on the collapsed button).
-    await customerPage.getByRole('button', { name: /View cart/i }).click();
-    await customerPage.locator('button:has-text("Pay")').click();
+    await customerPage.getByTestId('view-cart').click();
+    await customerPage.getByTestId('pay-online').click();
 
     console.log('🚀 Customer: Selecting Cash payment...');
     // 2026-09-10 payment gating: Brew & Bite has no cafe Razorpay account
     // configured, so the customer sees "Pay at Counter" only (no UPI).
     await customerPage.waitForSelector('button:has-text("Pay at Counter")', { timeout: 15000 });
-    await customerPage.locator('button:has-text("Pay at Counter")').click();
+    await customerPage.getByTestId('pay-counter').click();
 
     await customerPage.waitForURL(/.*app\/orders/, { timeout: 20000 });
 
     // Capture the Order ID from the tracking page
-    const orderIdElement = customerPage.locator('p:has-text("Order #")').first();
+    const orderIdElement = customerPage.getByTestId('order-short-id').first();
     await expect(orderIdElement).toBeVisible({ timeout: 15000 });
     const orderText = await orderIdElement.innerText();
     const orderShortId = orderText.replace('Order #', '').trim();
@@ -161,7 +161,7 @@ test.describe('Live Order Lifecycle', () => {
 
     // Find the specific order card using the Short ID
     console.log(`🚀 Owner: Looking for order #${orderShortId}...`);
-    const orderCard = ownerPage.locator('.card, .border').filter({ hasText: orderShortId }).first();
+    const orderCard = ownerPage.getByTestId('owner-order-card').filter({ hasText: orderShortId }).first();
 
     // Retry logic for owner board with shorter intervals
     let found = false;
@@ -181,18 +181,18 @@ test.describe('Live Order Lifecycle', () => {
 
     // Flow: Accept -> Start preparing -> Mark ready
     const workflowSteps = [
-      { action: 'Accept', nextAction: 'Start preparing', customerStatus: 'ACCEPTED' },
-      { action: 'Start preparing', nextAction: 'Mark ready', customerStatus: 'PREPARING' },
-      { action: 'Mark ready', nextAction: 'Complete', customerStatus: 'READY' }
+      { action: 'Accept', testid: 'wf-accepted', nextTestid: 'wf-preparing', nextAction: 'Start preparing', customerStatus: 'ACCEPTED' },
+      { action: 'Start preparing', testid: 'wf-preparing', nextTestid: 'wf-ready', nextAction: 'Mark ready', customerStatus: 'PREPARING' },
+      { action: 'Mark ready', testid: 'wf-ready', nextTestid: 'wf-completed', nextAction: 'Complete', customerStatus: 'READY' }
     ];
 
     for (const step of workflowSteps) {
       console.log(`🚀 Owner: Clicking "${step.action}"...`);
-      const btn = orderCard.getByRole('button', { name: step.action, exact: true });
+      const btn = orderCard.getByTestId(step.testid);
       await btn.click();
 
       // Wait for the next button to appear on Owner side
-      await expect(orderCard.getByRole('button', { name: step.nextAction, exact: true })).toBeVisible({ timeout: 10000 });
+      await expect(orderCard.getByTestId(step.nextTestid)).toBeVisible({ timeout: 10000 });
 
       // Verify Customer side reflects the status (without reload if possible, but reload is safer)
       console.log(`🚀 Verification: Checking customer status is "${step.customerStatus}"...`);
@@ -215,7 +215,7 @@ test.describe('Live Order Lifecycle', () => {
     }
 
     // Verify "Complete" is now enabled (it was disabled if payment was pending)
-    const completeBtn = orderCard.getByRole('button', { name: 'Complete', exact: true });
+    const completeBtn = orderCard.getByTestId('wf-completed');
     await expect(completeBtn).toBeEnabled({ timeout: 5000 });
 
     console.log('🚀 Owner: Finalizing order (Complete)...');

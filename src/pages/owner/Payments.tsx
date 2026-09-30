@@ -410,7 +410,7 @@ export default function OwnerPayments() {
                 {filteredHistory.map((h) => (
                   <tr key={h.id} className="border-b border-border/40 last:border-0 hover:bg-muted/30 transition-smooth">
                     <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">
-                      {fmtDate(h.created_at)} <span className="text-muted-foreground/60">{new Date(h.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                      {fmtDate(h.created_at)} <span className="text-muted-foreground/60">{new Date(h.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })}</span>
                     </td>
                     <td className="px-3 py-2.5">
                       <p className="font-semibold truncate max-w-36">{h.customer_name}</p>

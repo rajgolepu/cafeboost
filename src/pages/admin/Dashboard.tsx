@@ -1,3 +1,4 @@
+import { fmtInt } from "@/lib/numbers";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Building2, CreditCard, TrendingUp, Users, AlertCircle, Loader2, ShoppingBag, Wallet, Sparkles } from "lucide-react";
@@ -130,7 +131,7 @@ export default function AdminDashboard() {
         <StatTile
           label="GMV (30d)"
           value={fmtINR(metrics.gmv_30d_inr)}
-          sub={`${metrics.orders_30d.toLocaleString()} paid orders`}
+          sub={`${fmtInt(metrics.orders_30d)} paid orders`}
           icon={ShoppingBag}
           accent="bg-accent/10 text-accent"
         />

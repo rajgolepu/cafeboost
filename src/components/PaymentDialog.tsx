@@ -307,6 +307,7 @@ export function PaymentDialog({
                     {onlinePayments && (
                       <Button
                         onClick={payUpi}
+                        data-testid="pay-upi"
                         variant="hero"
                         size="lg"
                         className="w-full gap-2 h-14"
@@ -322,6 +323,7 @@ export function PaymentDialog({
 
                     <Button
                       onClick={chooseCash}
+                      data-testid="pay-counter"
                       variant={onlinePayments ? "outline" : "hero"}
                       size="lg"
                       className="w-full gap-2 h-14"

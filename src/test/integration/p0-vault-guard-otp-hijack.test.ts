@@ -15,10 +15,13 @@
  *      return an export payload for an authenticated caller and
  *      "Not signed in" for anon.
  *
- *   C. Phone-OTP pre-hijack — password-bearing auth.users rows on the
- *      synthetic OTP domain (<phone>@otp.cafeboost.app) are rejected by
- *      trigger, and otp_assert_otp_owned_account() (the otp-verify
- *      pre-link check) refuses accounts that already carry a password.
+ *   C. Phone-OTP pre-hijack — 20260930000009 superseded the INSERT-time
+ *      trigger (verified: gotrue mints random passwords on EVERY admin
+ *      creation, so a password-bearing INSERT is what a legitimate first
+ *      OTP login looks like). Defense is now verify-time: otp-verify
+ *      rotates the password + revokes all sessions on login. The UPDATE
+ *      trigger (no email moves onto the domain) and the guard RPC's
+ *      has_password signal remain asserted here.
  *
  * Talks to a REAL local Supabase DB. Skips loudly (ctx.skip) when no DB
  * is reachable — never a silent pass.  Run it first: npm run supabase:start
@@ -164,8 +167,8 @@ describe('20260930000004 — DPDP export un-broken (B)', () => {
   });
 });
 
-describe('20260930000004 — OTP pre-hijack closed (C)', () => {
-  it('trigger refuses password-bearing auth.users rows on the synthetic domain', async (ctx) => {
+describe('20260930000009 — OTP pre-hijack, verify-time defense (C)', () => {
+  it('INSERT of a gotrue-minted (password-bearing) OTP account is allowed — the INSERT trigger was dropped', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const c = await pool.connect();
     try {
@@ -179,28 +182,42 @@ describe('20260930000004 — OTP pre-hijack closed (C)', () => {
         .then(() => null)
         .catch((e: Error) => e.message);
       await c.query('rollback');
-      expect(threw, 'insert with password on the OTP domain must be rejected').toMatch(/Password signups on this email domain are not allowed/);
+      expect(threw, 'gotrue mints passwords on generateLink/createUser — INSERT must NOT be blocked (take-2 design)').toBeNull();
     } finally {
       c.release();
     }
   });
 
-  it('trigger still allows password-less OTP accounts on the synthetic domain', async (ctx) => {
+  it('password-only UPDATE on an account already on the domain is allowed (rotation works), email MOVE onto the domain stays blocked', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
     const c = await pool.connect();
     try {
       await c.query('begin');
-      const threw: string | null = await c
-        .query(
-          `insert into auth.users (id, email, aud, role, email_confirmed_at)
-           values ($1, $2, 'authenticated', 'authenticated', now())`,
-          [SEED_USER_ID, SEED_EMAIL],
-        )
+      await c.query('set session_replication_role = replica');
+      await c.query(
+        `insert into auth.users (id, email, encrypted_password, aud, role, email_confirmed_at)
+         values ($1, $2, 'old', 'authenticated', 'authenticated', now())
+         on conflict (id) do update set encrypted_password = 'old'`,
+        [SEED_USER_ID, SEED_EMAIL],
+      );
+      await c.query('set session_replication_role = origin');
+
+      // Rotation (password-only write): must pass — this IS the defense.
+      const rotated: string | null = await c
+        .query('update auth.users set encrypted_password = $2 where id = $1', [SEED_USER_ID, 'rotated'])
         .then(() => null)
         .catch((e: Error) => e.message);
-      await c.query('rollback');
-      expect(threw, 'a password-less synthetic account (legit first-OTP shape) must be allowed').toBeNull();
+      expect(rotated, 'verify-time password rotation must be allowed').toBeNull();
+
+      // Email move onto the domain: must stay blocked.
+      const moved: string | null = await c
+        .query('update auth.users set email = $2 where id = $1', [SEED_USER_ID, 'moved-in' + OTP_DOMAIN])
+        .then(() => null)
+        .catch((e: Error) => e.message);
+      expect(moved, 'email change onto the OTP domain must still be rejected')
+        .toMatch(/Password signups on this email domain are not allowed/);
     } finally {
+      await c.query('rollback');
       c.release();
     }
   });
@@ -228,7 +245,7 @@ describe('20260930000004 — OTP pre-hijack closed (C)', () => {
     }
   });
 
-  it('otp_assert_otp_owned_account: service ok for clean email, refuses existing password seeds, refuses browser roles', async (ctx) => {
+  it('otp_assert_otp_owned_account: signals has_password (never refuses service callers), refuses browser roles', async (ctx) => {
     if (!reachable) return ctx.skip('no local Supabase DB — run npm run supabase:start');
 
     // Existing-seed simulation: create a password account on the domain with
@@ -251,13 +268,19 @@ describe('20260930000004 — OTP pre-hijack closed (C)', () => {
       // Same-connection assertions: the seed is only visible inside this
       // open transaction, so the role switches are LOCAL to it too.
       await c.query("select set_config('role', 'service_role', true)");
-      const blocked = await c.query('select public.otp_assert_otp_owned_account($1) as r', [SEED_EMAIL]);
-      expect((blocked.rows[0].r as { error?: string }).error).toBeTruthy();
+      const seeded = await c.query('select public.otp_assert_otp_owned_account($1) as r', [SEED_EMAIL]);
+      const seededOut = seeded.rows[0].r as { ok?: boolean; has_password?: boolean; user_id?: string };
+      expect(seededOut.ok, 'service callers are never refused — the signal drives rotation').toBe(true);
+      expect(seededOut.has_password, 'a password-bearing account must be flagged').toBe(true);
+      expect(seededOut.user_id, 'the user id is returned so otp-verify can rotate BEFORE the token is minted').toBe(SEED_USER_ID);
 
       const clean = await c.query('select public.otp_assert_otp_owned_account($1) as r', [
         '919999000002' + OTP_DOMAIN,
       ]);
-      expect((clean.rows[0].r as { ok?: boolean }).ok).toBe(true);
+      const cleanOut = clean.rows[0].r as { ok?: boolean; has_password?: boolean; user_id?: string };
+      expect(cleanOut.ok).toBe(true);
+      expect(cleanOut.has_password).toBe(false);
+      expect(cleanOut.user_id ?? null).toBeNull();
 
       await c.query("select set_config('role', 'anon', true)");
       const refused = await c.query('select public.otp_assert_otp_owned_account($1) as r', [SEED_EMAIL]);

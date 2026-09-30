@@ -239,6 +239,7 @@ export default function CustomerMenu() {
                         <Button
                           size="sm"
                           variant="outline"
+                          data-testid="menu-add"
                           onClick={() => handleAdd(item)}
                           disabled={!item.available}
                           className="h-8 px-3 text-[11px] font-bold rounded-lg uppercase tracking-wider border-border/80 hover:bg-accent hover:text-accent-foreground hover:border-accent active:scale-95 transition-transform shrink-0"

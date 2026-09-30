@@ -219,7 +219,7 @@ export function FloatingCart() {
       {/* Collapsed bar - elegant pill, width-aligned to the bottom dock */}
       {!expanded && (
         <div className="fixed bottom-24 left-4 right-4 z-30 pointer-events-none flex items-center max-w-md mx-auto">
-          <button
+          <button data-testid="view-cart"
             onClick={() => setExpanded(true)}
             className={`pointer-events-auto w-full flex items-center justify-between h-14 px-4 rounded-2xl shadow-2xl transition-all duration-200 bg-card/95 backdrop-blur-xl border border-border/60 hover:scale-[1.01] ${
               justAdded ? "animate-[wiggle_0.6s_ease-in-out] ring-2 ring-accent/40" : ""
@@ -404,7 +404,7 @@ export function FloatingCart() {
                   + Add More
                 </Button>
                 {count > 0 && (
-                  <Button
+                  <Button data-testid="pay-online"
                     variant="default"
                     size="sm"
                     className="flex-[1.5] h-11 text-xs font-bold rounded-xl bg-gradient-to-r bg-accent text-accent-foreground hover:from-accent/90 hover:to-amber-500/90 shadow-glow active:scale-[0.98] transition-all"

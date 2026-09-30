@@ -257,7 +257,7 @@ export default function OwnerOrders() {
 
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
+        <Input data-testid="orders-search"
           placeholder="Search by order #, customer name, phone, or table..."
           value={searchInput}
           onChange={(e) => {
@@ -275,7 +275,7 @@ export default function OwnerOrders() {
           filteredOrders.map((o: Record<string, unknown>) => {
             const next = FLOW.find(f => f.from.includes(o.status));
             return (
-              <Card key={o.id} className={`p-4 ${o.stuck_reason ? "border-destructive ring-1 ring-destructive/20" : ""}`}>
+              <Card key={o.id} data-testid="owner-order-card" className={`p-4 ${o.stuck_reason ? "border-destructive ring-1 ring-destructive/20" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -385,6 +385,7 @@ export default function OwnerOrders() {
                     <Button
                       variant={next.variant}
                       size="sm"
+                      data-testid={`wf-${next.to}`}
                       onClick={() => updateStatus(o.id, next.to)}
                       disabled={(next.to === "completed" && o.payment_status !== "paid") || o.id in advancing}
                     >

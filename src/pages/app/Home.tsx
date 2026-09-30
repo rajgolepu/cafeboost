@@ -302,7 +302,7 @@ export default function CustomerHome() {
                   ? "Yesterday"
                   : diffDays < 7
                   ? `${diffDays} days ago`
-                  : orderDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                  : orderDate.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
                 return (
                   <Link to="/app/orders" key={r.id} className="block">
                     <SurfaceCard elevation="interactive" className="p-3.5 flex items-center justify-between border-border/60 hover:border-accent/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft">

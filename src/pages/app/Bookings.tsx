@@ -230,7 +230,7 @@ export default function CustomerBookings() {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <div className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {new Date(`${b.booking_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+                      <div className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {new Date(`${b.booking_date}T00:00:00`).toLocaleDateString("en-IN", { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                       <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {b.booking_time} <span className="text-xs">· {timePeriod(b.booking_time)}</span></div>
                       <div className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {b.persons} {b.persons === 1 ? "person" : "people"}</div>
                       <div className="flex items-center gap-1.5 font-mono text-xs tracking-wider">#{code}</div>

@@ -137,9 +137,10 @@ export default function OwnerAuth() {
             return;
           }
           // Reserved domain: phone-OTP accounts are synthesized on
-          // @otp.cafeboost.app (otp-verify). A password account there would
-          // hijack that phone's future OTP logins — the DB trigger
-          // (20260930000004) rejects it server-side; refuse it here too.
+          // @otp.cafeboost.app (otp-verify). A password account there could
+          // pre-hijack that phone's future OTP logins — the owner of the
+          // number is protected at verify-time (credential rotation,
+          // 20260930000009) and this form simply refuses the domain.
           if (/@otp\.cafeboost\.app$/i.test(email.trim())) {
             setError("This email domain is reserved. Please use your work email.");
             setLoading(false);
