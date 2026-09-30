@@ -261,7 +261,7 @@ export default function Landing() {
   const monthlyPrice = fmtInr(plan?.price_monthly_inr ?? 499);
   const yearlyPerMonth = fmtInr(plan?.price_yearly_inr ? Math.round(plan.price_yearly_inr / 12) : 416);
   const yearlyTotal = fmtInr(plan?.price_yearly_inr ?? 4999);
-  const features = plan?.features?.length
+  const planFeatures = plan?.features?.length
     ? plan.features
     : ["QR ordering + customer PWA", "Kitchen display (KDS)", "Bookings & table management", "Loyalty & rewards", "GST invoices & 80mm printing", "Analytics & growth tools"];
   const pricing = [
@@ -271,7 +271,7 @@ export default function Landing() {
       period: "/mo",
       yearlyNote: billingPeriod === "yearly" ? `${yearlyTotal} billed yearly — 2 months free` : null,
       desc: "Everything CafeBoost offers. One cafe, one simple price.",
-      features,
+      features: planFeatures,
       cta: "Start 1-Month Free Trial",
     },
   ];
@@ -633,7 +633,7 @@ export default function Landing() {
                     </Link>
 
                     <ul className="mt-8 space-y-3.5 border-t border-border/40 pt-6">
-                      {p.features.map((feat) => (
+                      {p.features.map((feat: string) => (
                         <li key={feat} className="flex items-start gap-2.5 text-xs text-muted-foreground font-semibold leading-relaxed">
                           <Check className="w-4 h-4 text-success mt-0.5 shrink-0" />
                           <span>{feat}</span>
