@@ -5,6 +5,7 @@ import { OwnerLayout } from "@/components/OwnerLayout";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { PushEnablePrompt } from "@/components/PushEnablePrompt";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
+import { DayReportDialog } from "@/components/DayReportDialog";
 import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { MetricTile } from "@/components/design-system/MetricTile";
 import { BentoGrid, BentoItem } from "@/components/design-system/BentoGrid";
@@ -296,6 +297,9 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
+        {cafe && (
+          <DayReportDialog cafeId={cafe.id} cafeName={cafe.name} currency={cafe.currency} />
+        )}
       </div>
 
       {/* KPI tiles — with period-over-period deltas */}

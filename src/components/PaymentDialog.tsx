@@ -24,6 +24,8 @@ type Props = {
   /** Whether this cafe accepts ONLINE payment (own Razorpay account configured).
    *  When false the customer sees Pay-at-Counter only. */
   onlinePayments?: boolean;
+  /** Cafe's typical prep time — shown once payment is resolved. */
+  prepMinutes?: number | null;
   onPaid?: () => void;
 };
 
@@ -42,12 +44,13 @@ type Props = {
  */
 export function PaymentDialog({
   open, onOpenChange, orderId, cafeId, cafeName, amount, customerName, customerPhone, runnerMode,
-  onlinePayments = false, onPaid,
+  onlinePayments = false, prepMinutes, onPaid,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [waitingUpi, setWaitingUpi] = useState(false);
   const [paid, setPaid] = useState(false);
   const [cashToken, setCashToken] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   // The order total is GST-inclusive while the cart showed the pre-tax
   // subtotal — surface the split so ₹240 → ₹252 doesn't look like an
   // overcharge (found walking the checkout flow 2026-09-24).
@@ -99,6 +102,23 @@ export function PaymentDialog({
     setCashToken(true);
     onPaid?.();
   };
+
+  // Customer walks away before choosing a method: REQUEST cancellation (the
+  // cafe confirms it — no auto-cancel anywhere). Keeps the dialog from being
+  // a dead end; the order only truly dies once staff/owner cancels it.
+  const cancelOrder = async () => {
+    setCancelling(true);
+    const { error } = await supabase.rpc("cancel_order_by_customer", { _order_id: orderId });
+    setCancelling(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Cancellation requested — the cafe will confirm it.");
+    onOpenChange(false);
+  };
+
+  const prepLine = (cls = "text-xs text-muted-foreground mt-1") =>
+    prepMinutes ? (
+      <p className={cls}>Typically ready in ~{prepMinutes} min after the cafe accepts.</p>
+    ) : null;
 
   // For RUNNERS only — confirms cash was physically collected
   const confirmCashCollected = async () => {
@@ -216,6 +236,7 @@ export function PaymentDialog({
           <div className="text-center py-8">
             <CheckCircle2 className="w-14 h-14 text-success mx-auto mb-2" />
             <p className="text-xl font-bold">Payment received</p>
+            {prepLine()}
           </div>
         ) : cashToken ? (
           <div className="text-center py-6 space-y-4">
@@ -239,6 +260,7 @@ export function PaymentDialog({
                   : <>Your order is on its way — hand over cash at the <b>counter</b> or to a <b>runner</b> when you collect.</>}
               </p>
             </div>
+            {prepLine()}
             <div className="flex flex-col gap-2">
               {onlinePayments && (
                 <Button variant="hero" className="w-full h-12" onClick={() => { setCashToken(false); setWaitingUpi(false); }}>
@@ -335,6 +357,18 @@ export function PaymentDialog({
                         <p className="text-[11px] opacity-80 font-normal">Order is sent now — pay when you collect</p>
                       </div>
                     </Button>
+
+                    {!runnerMode && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-destructive/80 hover:text-destructive"
+                        disabled={busy || cancelling}
+                        onClick={cancelOrder}
+                      >
+                        {cancelling ? "Cancelling…" : "Cancel this order"}
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

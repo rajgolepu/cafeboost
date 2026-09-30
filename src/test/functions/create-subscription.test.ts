@@ -27,7 +27,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 const cafeRow = { id: '22222222-2222-4222-8222-222222222222', name: "Brew & Bite", owner_user_id: 'owner_123' };
 const planRow: {
   id: string; code: string; name: string; price_monthly_inr: number; razorpay_plan_id: string | null;
-} = { id: '11111111-1111-4111-8111-111111111111', code: 'growth', name: 'Growth', price_monthly_inr: 2499, razorpay_plan_id: null };
+} = { id: '11111111-1111-4111-8111-111111111111', code: 'growth', name: 'Growth', price_monthly_inr: 2499, price_yearly_inr: 29988, razorpay_plan_id: null };
 const existingSub: { razorpay_subscription_id: string | null; status: string } | null = null;
 
 const tables: Record<string, unknown> = {};
@@ -113,12 +113,13 @@ describe('Razorpay Create Subscription Edge Function', () => {
     expect(urls[0]).toBe('https://api.razorpay.com/v1/plans');
     expect(urls[1]).toBe('https://api.razorpay.com/v1/subscriptions');
     // The subscription mandate notes carry the plan + agreed price for the
-    // activation webhook to restore.
+    // activation webhook to restore (billing_period defaults to monthly).
     const subCall = fetchMock.mock.calls[1];
     expect(JSON.parse(String(subCall[1]?.body)).notes).toEqual({
       cafe_id: '22222222-2222-4222-8222-222222222222',
       internal_plan_id: '11111111-1111-4111-8111-111111111111',
-      agreed_price_monthly_inr: 2499,
+      billing_period: 'monthly',
+      agreed_price_inr: 2499,
     });
     // cafe_subscriptions update stores ONLY razorpay_subscription_id —
     // plan_id is promoted by the activated webhook, not here.
@@ -151,6 +152,30 @@ describe('Razorpay Create Subscription Edge Function', () => {
     // Only the GET happened — no new subscription was minted.
     const posts = fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST');
     expect(posts.length).toBe(0);
+  });
+
+  it('mints a yearly Razorpay plan + subscription when billing_period=yearly', async () => {
+    const res = await call({ plan_id: '11111111-1111-4111-8111-111111111111', billing_period: 'yearly' });
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.subscription_id).toBe('sub_rzp_1');
+
+    const planCall = fetchMock.mock.calls.find((c) => c[0] === 'https://api.razorpay.com/v1/plans');
+    const planBody = JSON.parse(String(planCall![1]?.body));
+    expect(planBody.period).toBe('yearly');
+    expect(planBody.item.amount).toBe(2998800); // price_yearly_inr in paise
+
+    const subCall = fetchMock.mock.calls.find((c) => c[0] === 'https://api.razorpay.com/v1/subscriptions');
+    const subBody = JSON.parse(String(subCall![1]?.body));
+    expect(subBody.total_count).toBe(5);
+    expect(subBody.notes.billing_period).toBe('yearly');
+    expect(subBody.notes.agreed_price_inr).toBe(29988);
+
+    // Minted id lands in the YEARLY column, monthly column untouched.
+    const updateArgs = from.mock.results
+      .map((r) => (r.value.update as ReturnType<typeof vi.fn>).mock.calls)
+      .flat(2);
+    expect(updateArgs).toContainEqual({ razorpay_yearly_plan_id: 'plan_rzp_1' });
   });
 
   it('returns 401 when not signed in', async () => {

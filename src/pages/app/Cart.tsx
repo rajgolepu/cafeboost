@@ -223,6 +223,11 @@ export default function Cart() {
               {fmtMoney(total, cafe.currency)}
             </span>
           </div>
+          {cafe.prepMinutes != null && (
+            <p className="text-[11px] text-muted-foreground mb-2 text-center">
+              Typically ready in ~{cafe.prepMinutes} min after {cafe.name} accepts
+            </p>
+          )}
           <div className="flex gap-2">
             <Button
               variant="outline"
@@ -258,6 +263,7 @@ export default function Cart() {
             customerName={ticketName(profile?.full_name, profile?.phone)}
             customerPhone={profile?.phone}
             onlinePayments={onlinePayments}
+            prepMinutes={cafe.prepMinutes}
             onPaid={() => { setPaidOrder(null); navigate("/app/orders"); }}
           />
         )}

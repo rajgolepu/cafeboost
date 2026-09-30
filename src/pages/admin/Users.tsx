@@ -22,6 +22,7 @@ interface AdminUser {
   created_at: string;
   cafes_owned: number;
   previously_deleted: boolean;
+  banned?: boolean;
 }
 
 export default function AdminUsers() {
@@ -31,6 +32,27 @@ export default function AdminUsers() {
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [banBusy, setBanBusy] = useState<string | null>(null);
+
+  // Tier-1 admin: ban/unban via the admin-user-control edge function
+  // (GoTrue banned_until; super_admin-guarded server-side, audited).
+  // Ban = reversible lockout for abuse; delete (below) stays the erasure path.
+  const setBan = async (u: AdminUser, action: "ban" | "unban") => {
+    setBanBusy(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-user-control", {
+        body: { user_id: u.id, action },
+      });
+      const resp = data as { error?: string } | null;
+      if (error || resp?.error) throw new Error(resp?.error ?? error?.message ?? "Ban failed");
+      toast.success(action === "ban" ? "User banned" : "User unbanned");
+      setRows((rs) => rs.map((r) => (r.id === u.id ? { ...r, banned: action === "ban" } : r)));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Ban failed");
+    } finally {
+      setBanBusy(null);
+    }
+  };
 
   const qRef = useRef("");
   const load = useCallback(async (needle: string) => {
@@ -112,6 +134,9 @@ export default function AdminUsers() {
                   <td className="px-4 py-3">{u.cafes_owned}</td>
                   <td className="px-4 py-3 text-muted-foreground">{fmtDate(u.created_at)}</td>
                   <td className="px-4 py-3">
+                    {u.banned && (
+                      <span className="text-[11px] rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold mr-1">banned</span>
+                    )}
                     {u.previously_deleted && (
                       <span className="text-[11px] rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold">
                         prior deletion — no trial
@@ -119,6 +144,15 @@ export default function AdminUsers() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mr-2"
+                      disabled={banBusy === u.id}
+                      onClick={() => void setBan(u, u.banned ? "unban" : "ban")}
+                    >
+                      {banBusy === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : u.banned ? "Unban" : "Ban"}
+                    </Button>
                     <Button variant="destructive" size="sm" onClick={() => setConfirmUser(u)}>
                       Delete account
                     </Button>

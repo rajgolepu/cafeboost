@@ -31,7 +31,7 @@ import { useScroll, useSpring, useTransform } from "framer-motion";
 import { TextReveal } from "@/components/TextReveal";
 import { HeroParallax } from "@/components/HeroParallax";
 import { ScrollToSection } from "@/components/ScrollToSection";
-import { CursorParallax, DrawLine, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
+import { CursorParallax, DrawLine, HeroScrub, Parallax, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
@@ -134,7 +134,6 @@ export default function CustomerLanding() {
           container, which silently BREAKS position:sticky — the header used
           to scroll away. `clip` clips the same way without creating a
           scrollport, so the sticky top bar stays pinned. */}
-      <ScrollProgress />
       {/* ==================== HEADER ==================== */}
       <header
         className={`sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b transition-all duration-300 ${

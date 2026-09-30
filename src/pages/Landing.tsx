@@ -19,7 +19,7 @@ import {
   RevealOnScroll,
 } from "@/components/design-system/AnimatedPrimitives";
 import { TextReveal } from "@/components/TextReveal";
-import { CursorParallax, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
+import { CursorParallax, HeroScrub, Parallax, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star,
@@ -254,44 +254,25 @@ export default function Landing() {
 
   const fmtInr = (n: number) => `₹${new Intl.NumberFormat("en-IN").format(n)}`;
 
-  const planByCode = (code: string): PlanRow | undefined => (plans ?? []).find((p) => p.code === code);
-  const planPrice = (code: string, fallbackMonthly: number, fallbackYearlyMonthly: number) => {
-    const plan = planByCode(code);
-    if (!plan) return billingPeriod === "monthly" ? fmtInr(fallbackMonthly) : fmtInr(fallbackYearlyMonthly);
-    if (billingPeriod === "monthly") return fmtInr(plan.price_monthly_inr);
-    // Yearly = the DB's annual price expressed per month. When the plan has
-    // no yearly price, the monthly price is the same either way.
-    const yearlyMonthly = plan.price_yearly_inr ? Math.round(plan.price_yearly_inr / 12) : plan.price_monthly_inr;
-    return fmtInr(yearlyMonthly);
-  };
-
+  // Model A (owner decision 2026-10-01): ONE plan, everything included.
+  // Live-priced from subscription_plans with a fixed fallback so the section
+  // never renders an embarrassing ₹1 or an empty card.
+  const plan = (plans ?? [])[0];
+  const monthlyPrice = fmtInr(plan?.price_monthly_inr ?? 499);
+  const yearlyPerMonth = fmtInr(plan?.price_yearly_inr ? Math.round(plan.price_yearly_inr / 12) : 416);
+  const yearlyTotal = fmtInr(plan?.price_yearly_inr ?? 4999);
+  const features = plan?.features?.length
+    ? plan.features
+    : ["QR ordering + customer PWA", "Kitchen display (KDS)", "Bookings & table management", "Loyalty & rewards", "GST invoices & 80mm printing", "Analytics & growth tools"];
   const pricing = [
     {
-      name: "Starter",
-      price: planPrice("starter", 999, 833),
+      name: plan?.name ?? "CafeBoost Pro",
+      price: billingPeriod === "monthly" ? monthlyPrice : yearlyPerMonth,
       period: "/mo",
-      desc: "For new cafes finding their first regulars.",
-      features: (planByCode("starter")?.features?.length ? planByCode("starter")!.features : ["Up to 500 customers", "Loyalty rewards program", "Basic reservation bookings", "Email support within 24h"]),
-      cta: "Start Free Trial",
-      featured: false,
-    },
-    {
-      name: "Growth",
-      price: planPrice("growth", 2499, 2083),
-      period: "/mo",
-      desc: "Most popular for busy neighborhood spots.",
-      features: (planByCode("growth")?.features?.length ? planByCode("growth")!.features : ["Unlimited customers", "Full QR ordering at tables", "Staff management & role-based access", "Advanced live analytics dashboard", "Priority 24/7 chat support"]),
-      cta: "Start Free Trial",
-      featured: true,
-    },
-    {
-      name: "Roastery",
-      price: planPrice("roastery", 4999, 4166),
-      period: "/mo",
-      desc: "For multi-location cafes & coffee roasters.",
-      features: (planByCode("roastery")?.features?.length ? planByCode("roastery")!.features : ["Up to 5 locations included", "Custom white-label branding", "API access & POS integrations", "Dedicated account success manager"]),
-      cta: "Book Demo",
-      featured: false,
+      yearlyNote: billingPeriod === "yearly" ? `${yearlyTotal} billed yearly — 2 months free` : null,
+      desc: "Everything CafeBoost offers. One cafe, one simple price.",
+      features,
+      cta: "Start 1-Month Free Trial",
     },
   ];
 
@@ -299,7 +280,6 @@ export default function Landing() {
     <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-clip">
       {/* overflow-x-clip (not hidden): keeps the header position:sticky —
           `hidden` would turn this div into a scroll container and unpin it. */}
-      <ScrollProgress />
       {/* Header — matches CustomerLanding header treatment for cross-page parity.
           Condenses (border + shadow) once the page scrolls. */}
       <header
@@ -621,21 +601,15 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
-            {pricing.map((p, i) => (
-              <FadeInOnView key={p.name} delay={i * 0.08} y={24}>
-                <div
-                  className={`p-8 relative flex flex-col justify-between h-full text-left rounded-2xl border bg-card transition-all duration-300 hover:-translate-y-1 ${
-                    p.featured
-                      ? "border-accent/50 shadow-elegant ring-1 ring-accent/20"
-                      : "border-border/70 hover:border-border hover:shadow-soft"
-                  }`}
-                >
-                  {p.featured && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-accent text-accent-foreground text-[10px] font-bold uppercase tracking-wider shadow-soft">
-                      Most popular
-                    </div>
-                  )}
+          {/* Single plan, centred — Model A (2026-10-01). The grid kept a
+              3-col skeleton with one card before; this is the honest shape. */}
+          <div className="max-w-md mx-auto">
+            {pricing.map((p) => (
+              <FadeInOnView key={p.name} y={24}>
+                <div className="p-8 relative flex flex-col text-left rounded-2xl border border-accent/50 shadow-elegant ring-1 ring-accent/20 bg-card transition-all duration-300 hover:-translate-y-1">
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-gradient-accent text-accent-foreground text-[10px] font-bold uppercase tracking-wider shadow-soft">
+                    Everything included
+                  </div>
                   <div>
                     <h3 className="text-2xl font-bold tracking-tight text-foreground">{p.name}</h3>
                     <p className="text-xs text-muted-foreground mt-1 font-medium leading-relaxed">{p.desc}</p>
@@ -645,14 +619,15 @@ export default function Landing() {
                       <span className="text-xs font-bold text-muted-foreground">{p.period}</span>
                     </div>
 
-                    {p.cta === "Start Free Trial" && (
-                      <p className="text-[11px] text-success font-bold mt-1.5 uppercase tracking-wider flex items-center gap-1">
-                        <Zap className="w-3 h-3" /> 14-day free trial · Cancel anytime
-                      </p>
+                    <p className="text-[11px] text-success font-bold mt-1.5 uppercase tracking-wider flex items-center gap-1">
+                      <Zap className="w-3 h-3" /> 1-month free trial · Cancel anytime
+                    </p>
+                    {p.yearlyNote && (
+                      <p className="text-[11px] text-muted-foreground font-semibold mt-1">{p.yearlyNote}</p>
                     )}
 
                     <Link to="/for-cafes/auth" className="block mt-6">
-                      <Button variant={p.featured ? "hero" : "outline"} className="w-full font-bold text-xs h-10 rounded-xl">
+                      <Button variant="hero" className="w-full font-bold text-xs h-10 rounded-xl">
                         {p.cta}
                       </Button>
                     </Link>

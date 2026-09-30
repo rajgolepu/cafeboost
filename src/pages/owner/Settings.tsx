@@ -31,7 +31,7 @@ const makePairingCode = () => {
 
 export default function OwnerSettings() {
   const { cafe, loading, refresh } = useOwnerCafe();
-  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; state: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; booking_duration_minutes: number; points_per_rupee: number; }>({
+  const [form, setForm] = useState<{ name: string; email: string; phone: string; address: string; city: string; state: string; description: string; accept_online_orders: boolean; accept_reservations: boolean; loyalty_enabled: boolean; table_ordering_enabled: boolean; sound_alerts_enabled: boolean; staff_runner_enabled: boolean; kds_enabled: boolean; stuck_unaccepted_minutes: number; stuck_kitchen_minutes: number; stuck_ready_minutes: number; eta_presets: string; gstin: string; tax_rate: number; booking_duration_minutes: number; prep_minutes: number; points_per_rupee: number; }>({
     name: "", email: "", phone: "", address: "", city: "", state: "", description: "",
     accept_online_orders: true, accept_reservations: true, loyalty_enabled: true,
     table_ordering_enabled: false, sound_alerts_enabled: true,
@@ -41,6 +41,7 @@ export default function OwnerSettings() {
     gstin: "",
     tax_rate: 0,
     booking_duration_minutes: 90,
+    prep_minutes: 15,
     points_per_rupee: 10,
   });
   const [saving, setSaving] = useState(false);
@@ -75,6 +76,7 @@ export default function OwnerSettings() {
       gstin: cafe.gstin ?? "",
       tax_rate: cafe.tax_rate ?? 0,
       booking_duration_minutes: (cafe as Record<string, unknown>).booking_duration_minutes as number ?? 90,
+      prep_minutes: (cafe as Record<string, unknown>).prep_minutes as number ?? 15,
       points_per_rupee: cafe.points_per_currency ? Math.round(1 / Number(cafe.points_per_currency)) : 10,
     });
     setPairingCode(cafe.kds_pairing_code ?? null);
@@ -271,6 +273,7 @@ export default function OwnerSettings() {
       gstin: form.gstin.trim() || null,
       tax_rate: Number(form.tax_rate),
       booking_duration_minutes: form.booking_duration_minutes,
+      prep_minutes: Math.max(1, Math.min(240, Math.round(Number(form.prep_minutes) || 15))),
       points_per_currency: form.points_per_rupee > 0 ? 1 / form.points_per_rupee : 0.1,
     }).eq("id", cafe.id);
     setSaving(false);
@@ -430,7 +433,10 @@ export default function OwnerSettings() {
           <div className="flex items-center justify-between"><div><Label>Accept online orders</Label><p className="text-xs text-muted-foreground">Customers can place orders from the menu.</p></div><Switch checked={form.accept_online_orders} onCheckedChange={v => setForm(f => ({ ...f, accept_online_orders: v }))} /></div>
           <div className="flex items-center justify-between"><div><Label>Accept reservations</Label><p className="text-xs text-muted-foreground">Allow table bookings via the customer app.</p></div><Switch checked={form.accept_reservations} onCheckedChange={v => setForm(f => ({ ...f, accept_reservations: v }))} /></div>
           {form.accept_reservations && (
-            <div className="flex items-center justify-between pl-4 border-l-2 border-accent/20"><div><Label>Booking duration (minutes)</Label><p className="text-xs text-muted-foreground">How long each table reservation lasts.</p></div><Input type="number" min={30} max={240} step={15} value={form.booking_duration_minutes} onChange={e => setForm(f => ({ ...f, booking_duration_minutes: parseInt(e.target.value) || 90 }))} className="w-20 text-center" /></div>
+            <>
+              <div className="flex items-center justify-between pl-4 border-l-2 border-accent/20"><div><Label>Booking duration (minutes)</Label><p className="text-xs text-muted-foreground">How long each table reservation lasts.</p></div><Input type="number" min={30} max={240} step={15} value={form.booking_duration_minutes} onChange={e => setForm(f => ({ ...f, booking_duration_minutes: parseInt(e.target.value) || 90 }))} className="w-20 text-center" /></div>
+              <div className="flex items-center justify-between pl-4 border-l-2 border-accent/20"><div><Label>Typical prep time (minutes)</Label><p className="text-xs text-muted-foreground">Shown to customers as "ready in ~X min" at checkout.</p></div><Input type="number" min={1} max={240} value={form.prep_minutes} onChange={e => setForm(f => ({ ...f, prep_minutes: parseInt(e.target.value) || 15 }))} className="w-20 text-center" /></div>
+            </>
           )}
           <div className="flex items-center justify-between"><div><Label>Loyalty program enabled</Label><p className="text-xs text-muted-foreground">Earn points, rewards and birthday perks.</p></div><Switch checked={form.loyalty_enabled} onCheckedChange={v => setForm(f => ({ ...f, loyalty_enabled: v }))} /></div>
           {form.loyalty_enabled && (

@@ -94,22 +94,53 @@ export function useOwnerOrders(cafeId: string | undefined, tab: "live" | "comple
   });
 }
 
+/**
+ * Orders the customer placed but never confirmed — no payment method chosen
+ * (online abandoned or counter not tapped). Deliberately EXCLUDED from the
+ * live board and KDS so ghosts don't fire new-order notifications; they live
+ * here until a human cancels them (no auto-cancel by design).
+ */
+export function useUnconfirmedOrders(cafeId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["owner-orders-unconfirmed", cafeId],
+    queryFn: async () => {
+      if (!cafeId) return [];
+      const { data, error } = await supabase.from("orders").select(SELECT)
+        .eq("cafe_id", cafeId)
+        .in("status", ["placed", "accepted"])
+        .eq("payment_status", "pending")
+        .is("payment_method", null)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return (data as unknown as OrderRow[]) ?? [];
+    },
+    enabled: !!cafeId && enabled,
+    staleTime: 1000 * 15,
+    refetchInterval: 20_000,
+  });
+}
+
 export function useOwnerOrderCounts(cafeId: string | undefined) {
   return useQuery({
     queryKey: ["owner-order-counts", cafeId],
     queryFn: async () => {
-      if (!cafeId) return { live: 0, completed: 0, cancelled: 0 };
+      if (!cafeId) return { live: 0, completed: 0, cancelled: 0, unconfirmed: 0 };
 
       const [
         { count: liveCount, error: liveError },
         { count: completedCount, error: completedError },
-        { count: cancelledCount, error: cancelledError }
+        { count: cancelledCount, error: cancelledError },
+        { count: unconfirmedCount, error: unconfirmedError }
       ] = await Promise.all([
         supabase
           .from("orders")
           .select("*", { count: "exact", head: true })
           .eq("cafe_id", cafeId)
-          .in("status", ["placed", "accepted", "preparing", "ready", "served"]),
+          .in("status", ["placed", "accepted", "preparing", "ready", "served"])
+          // Must match get_live_ops_board's payment-resolved filter: an order
+          // whose customer never chose a method is NOT live work.
+          .or("payment_status.neq.pending,payment_method.not.is.null"),
         supabase
           .from("orders")
           .select("*", { count: "exact", head: true })
@@ -120,16 +151,25 @@ export function useOwnerOrderCounts(cafeId: string | undefined) {
           .select("*", { count: "exact", head: true })
           .eq("cafe_id", cafeId)
           .eq("status", "cancelled"),
+        supabase
+          .from("orders")
+          .select("*", { count: "exact", head: true })
+          .eq("cafe_id", cafeId)
+          .in("status", ["placed", "accepted"])
+          .eq("payment_status", "pending")
+          .is("payment_method", null),
       ]);
 
       if (liveError) throw liveError;
       if (completedError) throw completedError;
       if (cancelledError) throw cancelledError;
+      if (unconfirmedError) throw unconfirmedError;
 
       return {
         live: liveCount || 0,
         completed: completedCount || 0,
         cancelled: cancelledCount || 0,
+        unconfirmed: unconfirmedCount || 0,
       };
     },
     enabled: !!cafeId,

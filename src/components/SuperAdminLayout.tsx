@@ -51,7 +51,7 @@ export function SuperAdminLayout({
     <SidebarShell
       navGroups={navGroups}
       homePath="/admin"
-      signOutTo="/"
+      signOutTo="/for-cafes/auth"
       badge={
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full">
           <Shield className="w-3 h-3" /> Admin
