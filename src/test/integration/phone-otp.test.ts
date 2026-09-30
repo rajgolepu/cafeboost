@@ -73,6 +73,11 @@ describe('Phone-OTP login (integration)', () => {
     // Isolate: wipe any earlier OTP rows for our test numbers.
     await pool.query('delete from public.otp_requests where phone like $1', ['+91970000%']);
     await pool.query('delete from public.otp_send_log where phone like $1', ['+91970000%']);
+    // The platform-wide hourly budget (20260930000005) counts ALL send-log
+    // rows — accumulated sends from repeated local suite runs or the E2E
+    // specs in the same hour would legitimately refuse these tests. This is
+    // a test-env-only purge; production keeps its rolling history.
+    await pool.query('delete from public.otp_send_log where created_at > now() - interval \'1 hour\'');
   });
 
   afterAll(async () => {

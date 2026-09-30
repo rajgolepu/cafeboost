@@ -51,7 +51,7 @@ Three tiers (configurable via `subscription_plans` table):
 | Plan | Price | Highlights |
 |------|-------|------------|
 | **Starter** | ₹999 / mo | Up to 500 customers, loyalty, basic bookings, email support |
-| **Growth** | ₹2,499 / mo | Unlimited customers, QR ordering, SMS marketing, advanced analytics, priority support |
+| **Growth** | ₹2,499 / mo | Unlimited customers, QR ordering, email + push notifications, advanced analytics, priority support |
 | **Roastery** | ₹4,999 / mo | Up to 5 locations, custom branding, API access, dedicated manager |
 
 Trial: **14-day free trial** auto-applied on signup. No card required.

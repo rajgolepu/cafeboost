@@ -91,3 +91,39 @@ npx supabase functions deploy --use-api   # all functions, linked project
   then re-submit, if the golepu.in origin is wanted later.
 - 67 pre-existing strict-mode type errors (ratcheted, no known runtime
   impact); CI money-path E2E is the behavioral safety net.
+
+## Ops maintenance (2026-09-30 readiness round)
+
+Background jobs run through the **maintenance-tick** edge function — pg_cron's
+worker is disabled on hosted Supabase, so nothing in the DB self-schedules:
+
+- `.github/workflows/ops-cron.yml` POSTs it every 30 minutes.
+- Per tick: subscription lifecycle sweep (dunning/trial expiry), data
+  retention purge (payment_attempts 180d, activity_logs/notifications 90d,
+  kds_pairing_attempts 30d, security_audit_log 365d), webhook dead-man's
+  switch (online-paid cafe with zero webhook events in 48h → ops_alert),
+  stale refund-claim reconciliation (release-or-record), landing-stats
+  snapshot refresh, ops-alert digest email.
+
+**Secrets it needs (set in BOTH places):**
+- `MAINTENANCE_SECRET` function secret ←→ `SUPABASE_MAINTENANCE_SECRET`
+  GitHub repo secret (they must match; the smoke/ops-cron workflows fail
+  loudly if either is missing).
+- `OPS_ALERT_EMAIL` (function secret) — where ops alerts + digests go.
+- `RESEND_API_KEY` (already configured for send-email).
+
+**Alert surfaces:** money-path failures (auto-refund failed, refund record
+failed), webhook silence, OTP budget exhaustion — written to `ops_alerts`
+(super-admin readable) AND emailed immediately at error severity. Check
+`ops_alerts` in Studio if a customer reports a money problem.
+
+**Backup:** `scripts/backup-dump.sh` dumps the full cluster (auth schema
+included, via the postgres:17 docker image — host pg_dump is v16) and
+REHEARSES the restore into a scratch DB, comparing row counts. Run it before
+major releases; copy `backups/*.dump` off-site. Managed PITR (paid plan) is
+the second layer, not the only one.
+
+**Load verified:** 50 concurrent order placements on one cafe complete in
+~0.6s with a gapless GST invoice sequence (`lunch-rush-load.test.ts`).
+Realtime concurrent-client ceiling and beyond-500-tab behavior remain
+untested — load-test before any growth campaign.

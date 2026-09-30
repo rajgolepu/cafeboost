@@ -98,3 +98,4 @@ gui-test-screenshots/
 
 # vite-plugin-pwa dev build output (service worker + workbox bundle).
 dev-dist/
+backups/

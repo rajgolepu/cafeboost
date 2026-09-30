@@ -24,7 +24,7 @@ migrations) `[V]` and `platform_settings` `[V]`.
 | Plan | Monthly (₹) | Yearly (₹) | What the plan row says |
 |---|---|---|---|
 | Starter | 999 | 9,990 | ≤500 customers, loyalty, basic bookings, email support, 1 location |
-| Growth (default) | 2,499 | 24,990 | unlimited customers, QR ordering, SMS marketing, advanced analytics, priority support, 1 location |
+| Growth (default) | 2,499 | 24,990 | unlimited customers, QR ordering, email + push notifications, advanced analytics, priority support, 1 location |
 | Roastery | 4,999 | 49,990 | ≤5 locations, custom branding, API access, dedicated manager |
 
 Platform mechanics `[V]`: 14-day free trial with full Growth features
@@ -54,6 +54,8 @@ trial = Growth.
   feature exists in the product yet — either build it, support it via
   push (which exists), or soften the claim before charging customers.
   **This is a real product-integrity gap [V — feature list vs code].**
+  RESOLVED 2026-09-30: the plan table now advertises "email + push
+  notifications" (both real). SMS remains OTP-only (single-SIM rig).
 
 ## 2. Unit economics — mostly ESTIMATES, inputs unknown
 

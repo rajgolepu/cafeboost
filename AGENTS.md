@@ -33,6 +33,7 @@ npm run typecheck        # ratchet gate — fix errors, don't raise the count
 npm run lint && npm run build
 npx supabase start       # local stack (DB + auth + edge functions)
 npx supabase functions deploy --use-api   # deploy ALL functions to cloud (manual step)
+scripts/backup-dump.sh   # full-cluster dump + restore rehearsal (dockerized pg_dump 17)
 ```
 
 E2E notes: `RUN_RZP_E2E=1` arms the online-payment spec (needs local stack
@@ -67,6 +68,15 @@ cache, NEVER authorization. Public directory reads go through the
 `cafes` RLS deliberately; that view must never gain write grants).
 
 ## Non-negotiable gotchas
+- **Background jobs go through `maintenance-tick`** (edge function, invoked by
+  `ops-cron.yml` every 30min) — pg_cron is DEAD on hosted Supabase. Anything
+  that must run on a schedule joins maintenance-tick, never a pg_cron job.
+- **Outbound fetches in edge functions need `timeoutSignal()`**
+  (`_shared/http.ts`) — a hung Razorpay/Resend connection otherwise leaks
+  refund reservations or holds webhooks open.
+- **Alert money-path failures via `_shared/opsAlert.ts`** (`alertOps`) —
+  console.error is invisible in production. ops_alerts + email are the
+  on-call surface.
 
 - **Thick DB**: money/order mutations go through guarded RPCs with
   `FOR UPDATE` locks; money tables are SELECT-only for humans. Subscription
@@ -90,6 +100,9 @@ cache, NEVER authorization. Public directory reads go through the
 - **Plan price changes**: null `subscription_plans.razorpay_plan_id` when
   changing `price_monthly_inr`, or create-subscription reuses the old
   minted plan at the old amount.
+- **Never key UI text into analytics or copy**: user-facing numbers render
+  through `lib/numbers` (fmtCompact/fmtInt/fmtStat) and money through
+  `lib/currency` — raw `toLocaleString()` is device-locale-dependent.
 - **OTP**: customer auth is phone-OTP only; codes never appear in responses
   or the UI (tests mint via `public.otp_create_request` with service role).
 - **types.ts is generated** — regenerate after schema changes, never edit.
@@ -97,6 +110,11 @@ cache, NEVER authorization. Public directory reads go through the
   applied via Supabase.
 - **Test hygiene**: unit/integration suites wipe parts of the local DB
   (e.g. `cafe_payment_accounts`) — specs that need it re-seed their own.
+- **E2E binds to `data-testid`, not labels** (menu-add, view-cart,
+  pay-online, pay-counter, wf-* on owner workflow buttons, order-card,
+  owner-order-card, order-short-id…). The UI redesign may change any
+  visible string; these testids are the contract — change them only with
+  the specs in the same commit.
 
 ## Quality gates (pre-commit via lefthook, full set in CI)
 
