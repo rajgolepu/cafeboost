@@ -48,21 +48,34 @@ jobs:
 
       - name: Webhook rejects unsigned garbage (signature path alive)
         run: |
-          # The probe's body references no known order, so the function
-          # 400s as "unprocessable" before the HMAC check — this only proves
-          # the handler is LIVE, not that any cafe's webhook config works.
-          # "Is the webhook actually configured/rotated correctly" is the
-          # dead-man's-switch job (check_webhook_silence → ops_alerts, run by
-          # maintenance-tick) — do NOT treat 500 as healthy here: a 500 to a
-          # structurally-invalid request means the function itself crashed.
+          # The probe's body references a payment id that matches no order, so
+          # the hardened function (razorpay-webhook) fails CLOSED with its own
+          # 500 "webhook secret not configured" before the HMAC check — this
+          # only proves the handler is LIVE, not that any cafe's webhook
+          # config works. "Is the webhook actually configured/rotated
+          # correctly" is the dead-man's-switch job (check_webhook_silence →
+          # ops_alerts, run by maintenance-tick).
+          #
+          # That fail-closed 500 is BY DESIGN (Razorpay retries non-2xx). A
+          # CRASH also surfaces as 500 — so the distinction is the BODY: the
+          # handler's own text is healthy; anything else (empty, gateway
+          # error page, other message) is a crash or config drift.
           body=$(curl -s -X POST "$FN/razorpay-webhook" -H "Content-Type: application/json" \
             -H "X-Razorpay-Signature: deadbeef" \
             -d '{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_probe"}}}}' \
             --max-time 20 -w "\n%{http_code}")
           code=$(echo "$body" | tail -1)
-          echo "webhook probe: $code"
+          text=$(echo "$body" | head -n -1)
+          echo "webhook probe: $code — $text"
           case "$code" in
             401|400|413) echo "ok: webhook rejects unauthenticated payloads";;
+            500)
+              if [ "$text" = "webhook secret not configured" ]; then
+                echo "ok: webhook fails closed on an unresolvable event (handler alive)"
+              else
+                echo "::error::webhook 500 with unexpected body — function crash or config drift"
+                exit 1
+              fi;;
             200) echo "::error::webhook ACCEPTED an unsigned payload"; exit 1;;
             *) echo "::error::unexpected webhook response ($code) — function crash or config drift"; exit 1;;
           esac
