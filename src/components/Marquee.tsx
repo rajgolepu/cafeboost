@@ -45,6 +45,32 @@ export function Marquee({
       },
     });
 
+    // Velocity-reactive: the strip surges gently while the page is being
+    // scrolled and settles back to base speed — the page "feels alive"
+    // without any new paint (timeScale only changes playback rate).
+    let lastY = window.scrollY;
+    let velocity = 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      velocity = Math.min(Math.abs(y - lastY), 120);
+      lastY = y;
+    };
+    const tick = () => {
+      const tween = tweenRef.current;
+      if (!tween) return;
+      const target = 1 + Math.min(2.5, velocity / 45);
+      tween.timeScale(tween.timeScale() + (target - tween.timeScale()) * 0.08);
+      velocity *= 0.88;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    gsap.ticker.add(tick);
+
+    const cleanup = () => {
+      window.removeEventListener("scroll", onScroll);
+      gsap.ticker.remove(tick);
+      tweenRef.current?.kill();
+    };
+
     if (pauseOnHover) {
       const onEnter = () => tweenRef.current?.pause();
       const onLeave = () => tweenRef.current?.resume();
@@ -53,11 +79,11 @@ export function Marquee({
       return () => {
         ref.current?.removeEventListener("mouseenter", onEnter);
         ref.current?.removeEventListener("mouseleave", onLeave);
-        tweenRef.current?.kill();
+        cleanup();
       };
     }
 
-    return () => tweenRef.current?.kill();
+    return cleanup;
   }, [speed, direction, pauseOnHover]);
 
   return (

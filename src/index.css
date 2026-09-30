@@ -171,6 +171,32 @@
   .px-safe { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
   .bottom-safe { bottom: max(1rem, env(safe-area-inset-bottom)); }
 
+  /* Kicker — section eyebrow with a scroll-driven accent underline.
+     Scroll-driven CSS animation (progressive: browsers without
+     animation-timeline just don't draw the rule). The element must be
+     inline-block so the rule spans the text, not the container. */
+  .kicker { position: relative; }
+  @supports (animation-timeline: view()) {
+    .kicker::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -0.45rem;
+      height: 2px;
+      border-radius: 1px;
+      background: hsl(var(--accent) / 0.45);
+      transform-origin: left;
+      transform: scaleX(0);
+      animation: kicker-wipe linear both;
+      animation-timeline: view();
+      animation-range: entry 15% entry 55%;
+    }
+  }
+  @keyframes kicker-wipe {
+    to { transform: scaleX(1); }
+  }
+
   /* Grid Patterns — used sparingly for section backgrounds */
   .bg-grid-warm {
     background-size: 24px 24px;

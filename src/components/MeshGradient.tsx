@@ -60,10 +60,13 @@ export function MeshGradient({
           key={i}
           className="mesh-blob absolute"
           style={{
-            width: "55%",
-            height: "55%",
-            top: `${20 + i * 25}%`,
-            left: `${(i * 30) % 80}%`,
+            // Perfect circles (aspect-locked), not ovals — owner note: the
+            // squashed ellipses read as a template. closest-side on a square
+            // box = a true round wash.
+            width: "46%",
+            aspectRatio: "1 / 1",
+            top: `${18 + i * 26}%`,
+            left: `${(i * 32) % 72}%`,
             background: `radial-gradient(closest-side, ${c}5C 0%, ${c}2E 45%, transparent 72%)`,
             willChange: "transform",
           }}

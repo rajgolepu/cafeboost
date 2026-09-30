@@ -19,7 +19,7 @@ import {
   RevealOnScroll,
 } from "@/components/design-system/AnimatedPrimitives";
 import { TextReveal } from "@/components/TextReveal";
-import { HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
+import { CursorParallax, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Check, Coffee, Gift, CalendarCheck, Users, QrCode, BarChart3, Star,
@@ -296,7 +296,9 @@ export default function Landing() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-clip">
+      {/* overflow-x-clip (not hidden): keeps the header position:sticky —
+          `hidden` would turn this div into a scroll container and unpin it. */}
       <ScrollProgress />
       {/* Header — matches CustomerLanding header treatment for cross-page parity.
           Condenses (border + shadow) once the page scrolls. */}
@@ -331,7 +333,7 @@ export default function Landing() {
                 the mix that made the owner/customer sides feel "clubbed". */}
             {!isOwnerHere && !hasAdoptableOperatorSlot && (
               <Link to="/for-cafes/auth">
-                <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow whitespace-nowrap">Start free</Button>
+                <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl whitespace-nowrap">Start free</Button>
               </Link>
             )}
           </div>
@@ -340,10 +342,12 @@ export default function Landing() {
 
       {/* ==================== HERO ==================== */}
       <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
-        {/* Mesh gradient + parallax — same composition as CustomerLanding hero */}
-        <div className="absolute inset-0 opacity-70">
+        {/* Mesh gradient + parallax — same composition as CustomerLanding hero.
+            The console mockup keeps its own TiltCard cursor response, so only
+            the wash gets the ambient pointer drift here. */}
+        <CursorParallax strength={22} className="absolute inset-0 opacity-70">
           <MeshGradient colors={["#FFAE7A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
-        </div>
+        </CursorParallax>
         <HeroParallax />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24 w-full">
@@ -393,7 +397,7 @@ export default function Landing() {
                 <Link to="/for-cafes/auth">
                   <MagneticButton
                     strength={0.25}
-                    className="group shadow-glow rounded-xl font-bold h-12 px-6 bg-gradient-accent text-accent-foreground hover:shadow-2xl transition-shadow inline-flex items-center gap-2"
+                    className="group inline-flex items-center gap-2 rounded-xl font-bold h-12 px-6 bg-accent text-accent-foreground shadow-soft hover:bg-accent/90 hover:shadow-elegant transition-all"
                     data-cursor="Start free trial"
                   >
                     Start free trial
@@ -538,7 +542,7 @@ export default function Landing() {
           <Parallax speed={0.1}>
             <RevealOnScroll>
               <div className="text-center max-w-2xl mx-auto">
-                <p className="text-xs font-bold text-accent uppercase tracking-widest">Product</p>
+                <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">Product</p>
                 <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                   Everything a modern cafe runs on
                 </h2>
@@ -549,24 +553,24 @@ export default function Landing() {
             </RevealOnScroll>
           </Parallax>
 
-          {/* TiltCard + FadeInOnView — same pattern as CustomerLanding perks */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-14">
+          {/* Editorial hairline matrix — matches CustomerLanding perks */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 mt-14 border-t border-l border-border/60">
             {features.map((f, i) => (
-              <FadeInOnView key={f.title} delay={i * 0.08} y={28}>
-                <TiltCard maxTilt={3} className="h-full">
-                  <SurfaceCard
-                    elevation="interactive"
-                    className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
-                  >
-                    <div>
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
-                        <f.icon className="w-6 h-6" />
-                      </div>
-                      <h3 className="mt-6 text-xl font-bold tracking-tight">{f.title}</h3>
-                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{f.desc}</p>
-                    </div>
-                  </SurfaceCard>
-                </TiltCard>
+              <FadeInOnView key={f.title} delay={i * 0.06} y={18} className="h-full">
+                <div className="group relative h-full border-b border-r border-border/60 p-7 text-left hover:bg-secondary/40 transition-colors duration-300">
+                  <div className="flex items-center justify-between">
+                    <f.icon className="w-5 h-5 text-accent" strokeWidth={1.75} />
+                    <span className="font-mono-numbers text-[11px] font-bold text-muted-foreground/50 tracking-widest">
+                      0{i + 1}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold tracking-tight">{f.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{f.desc}</p>
+                  <span
+                    className="absolute bottom-0 left-0 h-0.5 w-0 bg-accent transition-[width] duration-300 group-hover:w-full"
+                    aria-hidden="true"
+                  />
+                </div>
               </FadeInOnView>
             ))}
           </div>
@@ -578,7 +582,7 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Parallax speed={0.1}>
             <div className="max-w-2xl mx-auto text-center mb-10">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
+              <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">SaaS Plans</p>
               <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                 Simple plans that scale with your cafe
               </h2>
@@ -679,7 +683,7 @@ export default function Landing() {
         </Parallax>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
-            <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
+            <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
             <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
               Trusted by cafés that mean business
             </h2>
@@ -726,7 +730,7 @@ export default function Landing() {
           <Parallax speed={0.1}>
             <RevealOnScroll>
               <div className="text-center max-w-2xl mx-auto">
-                <p className="text-xs font-bold text-accent uppercase tracking-widest">Cafe reviews</p>
+                <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">Cafe reviews</p>
                 <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                   Loved by independent owners
                 </h2>
@@ -777,7 +781,7 @@ export default function Landing() {
                 <MagneticButton
                   strength={0.25}
                   data-cursor="Start free trial"
-                  className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-bold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-soft border border-accent-foreground/20"
+                  className="inline-flex items-center gap-2 font-bold text-sm h-12 px-6 rounded-xl bg-accent text-accent-foreground shadow-soft hover:bg-accent/90 hover:shadow-elegant transition-all"
                 >
                   Start Free Trial
                   <ArrowRight className="w-4 h-4" />

@@ -137,24 +137,27 @@ export default function CustomerHome() {
           </div>
         </div>
 
-        {/* Quick Action Navigation Grid — unified editorial style */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Quick Action Navigation Grid — hairline divided grid (matches the
+            list-row language below it; no per-tile card boxes). */}
+        <div className="grid grid-cols-2 rounded-2xl overflow-hidden border border-border/60 bg-card">
           {[
             { to: "/app/menu", label: "Browse Menu", sub: "Hot coffee & food", icon: UtensilsCrossed },
             { to: "/app/book", label: "Book Table", sub: "Save a cozy spot", icon: CalendarCheck },
             { to: "/app/rewards", label: "Rewards", sub: "Redeem free drinks", icon: Gift },
             { to: "/app/orders", label: "My Orders", sub: "Track live preparation", icon: ShoppingBag },
-          ].map(t => (
-            <Link key={t.to} to={t.to} className="block group">
-              <SurfaceCard elevation="interactive" className="p-4 h-full border border-border/60 hover:border-accent/40 bg-card/80 backdrop-blur-sm flex flex-col justify-between items-start text-left transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-soft">
-                <div className="w-11 h-11 rounded-xl bg-accent-soft border border-accent/15 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                  <t.icon className="w-5 h-5 text-accent" />
-                </div>
-                <div className="mt-4">
-                  <p className="font-bold text-sm text-foreground">{t.label}</p>
-                  <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">{t.sub}</p>
-                </div>
-              </SurfaceCard>
+          ].map((t, i) => (
+            <Link
+              key={t.to}
+              to={t.to}
+              className={`group flex items-start gap-3 p-4 text-left hover:bg-muted/40 transition-colors ${
+                i < 2 ? "border-b border-border/60" : ""
+              } ${i % 2 === 0 ? "border-r border-border/60" : ""}`}
+            >
+              <t.icon className="w-5 h-5 text-accent mt-0.5 shrink-0" strokeWidth={1.75} />
+              <div className="min-w-0">
+                <p className="font-bold text-sm text-foreground leading-tight">{t.label}</p>
+                <p className="text-[11px] text-muted-foreground font-semibold mt-1">{t.sub}</p>
+              </div>
             </Link>
           ))}
         </div>

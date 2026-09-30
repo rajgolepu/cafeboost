@@ -9,7 +9,7 @@ import { SurfaceCard } from "@/components/design-system/SurfaceCard";
 import { MetricTile } from "@/components/design-system/MetricTile";
 import { BentoGrid, BentoItem } from "@/components/design-system/BentoGrid";
 import { Button } from "@/components/ui/button";
-import { IndianRupee, ShoppingBag, TrendingUp, Users, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, RefreshCw, AlertTriangle, CheckCircle2, Info, Lightbulb, Utensils, UserCheck, ChevronDown, ChevronUp, Timer } from "lucide-react";
+import { IndianRupee, ShoppingBag, TrendingUp, Users, Clock, Coffee, Calendar, BarChart3, ChefHat, Loader2, AlertTriangle, CheckCircle2, Info, Lightbulb, Utensils, UserCheck, ChevronDown, ChevronUp, Timer } from "lucide-react";
 import { useOwnerCafe } from "@/hooks/useOwnerCafe";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -151,8 +151,6 @@ export default function Dashboard() {
     return { startDate: format(subDays(end, days), "yyyy-MM-dd"), endDate: format(end, "yyyy-MM-dd") };
   }, [range]);
 
-  const [refreshing, setRefreshing] = useState(false);
-
   const fetchAnalytics = useCallback(async () => {
     if (!cafe) return;
     setLoadingStats(true);
@@ -176,21 +174,11 @@ export default function Dashboard() {
     }
   }, [cafe, startDate, endDate]);
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const { error } = await supabase.rpc("refresh_cafe_analytics");
-      if (error) {
-        toast.error("Failed to refresh analytics");
-        logger.error("dashboard", "error", error);
-      } else {
-        await fetchAnalytics();
-        toast.success("Analytics updated");
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  // NOTE: deliberately no "Sync data" button. The underlying
+  // refresh_cafe_analytics RPC is a no-op for browser callers by design
+  // (matview refresh is service/cron-only — a DoS guard), so the button
+  // looked alive but silently did nothing. Data loads fresh on every mount
+  // and range change; the matview itself is refreshed by maintenance-tick.
 
   useEffect(() => {
     void fetchAnalytics();
@@ -308,16 +296,6 @@ export default function Dashboard() {
             </button>
           ))}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-9 text-xs gap-1.5 font-medium rounded-lg"
-          onClick={handleRefresh}
-          disabled={refreshing}
-        >
-          {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-          Sync data
-        </Button>
       </div>
 
       {/* KPI tiles — with period-over-period deltas */}

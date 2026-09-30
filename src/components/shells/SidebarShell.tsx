@@ -18,6 +18,7 @@ import { Button } from "../ui/button";
 import { signOut, useAuth } from "@/hooks/useAuth";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { useScrolled } from "../design-system/ScrollFX";
+import { preloadOperatorChunks } from "@/lib/prefetchers";
 
 export interface SidebarNavItem {
   to: string;
@@ -63,6 +64,12 @@ export function SidebarShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { profile } = useAuth();
+
+  // Warm the other operator route chunks on idle: the shell must NEVER be
+  // swapped for a skeleton on first navigation — only data may take time.
+  useEffect(() => {
+    preloadOperatorChunks();
+  }, []);
 
   // Sequential shortcuts (G, then the suffix from the nav config). Derived
   // from navGroups so a kbd hint can never disagree with the actual mapping.

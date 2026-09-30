@@ -27,10 +27,11 @@ import {
   TiltCard,
   RevealOnScroll,
 } from "@/components/design-system/AnimatedPrimitives";
+import { useScroll, useSpring, useTransform } from "framer-motion";
 import { TextReveal } from "@/components/TextReveal";
 import { HeroParallax } from "@/components/HeroParallax";
 import { ScrollToSection } from "@/components/ScrollToSection";
-import { DrawLine, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
+import { CursorParallax, DrawLine, HeroScrub, Parallax, ScrollProgress, useScrolled } from "@/components/design-system/ScrollFX";
 import { motion } from "framer-motion";
 import {
   ArrowRight, Coffee, Gift, CalendarCheck, QrCode, Heart, Search,
@@ -128,7 +129,11 @@ export default function CustomerLanding() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground transition-smooth overflow-x-clip">
+      {/* overflow-x-clip (not hidden): `hidden` makes this div a scroll
+          container, which silently BREAKS position:sticky — the header used
+          to scroll away. `clip` clips the same way without creating a
+          scrollport, so the sticky top bar stays pinned. */}
       <ScrollProgress />
       {/* ==================== HEADER ==================== */}
       <header
@@ -176,7 +181,7 @@ export default function CustomerLanding() {
               </Link>
             )}
             <Link to="/discover">
-              <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl shadow-glow">
+              <Button variant="hero" size="sm" className="font-bold text-xs h-9 px-4 rounded-xl">
                 Find a cafe
               </Button>
             </Link>
@@ -186,10 +191,12 @@ export default function CustomerLanding() {
 
       {/* ==================== HERO ==================== */}
       <section className="relative overflow-hidden bg-gradient-hero border-b border-border/40">
-        {/* Mesh gradient + parallax — same composition as Landing.tsx hero */}
-        <div className="absolute inset-0 opacity-70">
+        {/* Mesh gradient + parallax — same composition as Landing.tsx hero.
+            CursorParallax: the wash drifts gently toward the pointer (fine
+            pointers only) — the modern-landing touch, transform-only. */}
+        <CursorParallax strength={22} className="absolute inset-0 opacity-70">
           <MeshGradient colors={["#FFAE7A", "#FF8B47", "#FF6B2C", "#E54A1A"]} />
-        </div>
+        </CursorParallax>
         <HeroParallax />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 lg:gap-16 items-center py-16 md:py-24 w-full">
@@ -243,7 +250,7 @@ export default function CustomerLanding() {
                 <Link to="/discover">
                   <MagneticButton
                     strength={0.25}
-                    className="group shadow-glow rounded-xl font-bold h-12 px-6 bg-gradient-accent text-accent-foreground hover:shadow-2xl transition-shadow inline-flex items-center gap-2"
+                    className="group inline-flex items-center gap-2 rounded-xl font-bold h-12 px-6 bg-accent text-accent-foreground shadow-soft hover:bg-accent/90 hover:shadow-elegant transition-all"
                     data-cursor="Find cafes"
                   >
                     Find cafes near you
@@ -299,6 +306,7 @@ export default function CustomerLanding() {
               HeroScrub adds the scroll-recede choreography around the
               spring entrance. */}
           <HeroScrub className="lg:col-span-7 relative z-10 mt-12 lg:mt-0">
+            <CursorParallax strength={9} reverse>
             <motion.div
               className="relative flex justify-center"
               initial={{ opacity: 0, y: 40, scale: 0.95, rotateX: 8 }}
@@ -386,6 +394,7 @@ export default function CustomerLanding() {
               </div>
             </motion.div>
             </motion.div>
+            </CursorParallax>
           </HeroScrub>
         </div>
 
@@ -404,7 +413,7 @@ export default function CustomerLanding() {
           <Parallax speed={0.1}>
             <RevealOnScroll>
               <div className="text-center max-w-2xl mx-auto">
-                <p className="text-xs font-bold text-accent uppercase tracking-widest">App Benefits</p>
+                <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">App Benefits</p>
                 <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                   Everything coffee lovers want
                 </h2>
@@ -414,24 +423,26 @@ export default function CustomerLanding() {
               </div>
             </RevealOnScroll>
           </Parallax>
-          {/* TiltCard + FadeInOnView — same pattern as owner landing's bento features */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-14">
+          {/* Editorial hairline matrix — no card boxes. Divided grid, index
+              numbers, plain icons: designed typography, not the rounded-card
+              template. The accent baseline grows in on hover. */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 mt-14 border-t border-l border-border/60">
             {perks.map((p, i) => (
-              <FadeInOnView key={p.title} delay={i * 0.08} y={28}>
-                <TiltCard maxTilt={3} className="h-full">
-                  <SurfaceCard
-                    elevation="interactive"
-                    className="p-7 text-left flex flex-col justify-between h-full group hover:border-accent/30 hover:shadow-soft transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
-                  >
-                    <div>
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent/15 to-accent/5 border border-accent/10 grid place-items-center text-accent group-hover:scale-110 group-hover:rotate-3 group-hover:from-accent/25 group-hover:to-accent/10 transition-all duration-300">
-                        <p.icon className="w-6 h-6" />
-                      </div>
-                      <h3 className="mt-6 text-xl font-bold tracking-tight">{p.title}</h3>
-                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
-                    </div>
-                  </SurfaceCard>
-                </TiltCard>
+              <FadeInOnView key={p.title} delay={i * 0.06} y={18} className="h-full">
+                <div className="group relative h-full border-b border-r border-border/60 p-7 text-left hover:bg-secondary/40 transition-colors duration-300">
+                  <div className="flex items-center justify-between">
+                    <p.icon className="w-5 h-5 text-accent" strokeWidth={1.75} />
+                    <span className="font-mono-numbers text-[11px] font-bold text-muted-foreground/50 tracking-widest">
+                      0{i + 1}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold tracking-tight">{p.title}</h3>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed font-medium">{p.desc}</p>
+                  <span
+                    className="absolute bottom-0 left-0 h-0.5 w-0 bg-accent transition-[width] duration-300 group-hover:w-full"
+                    aria-hidden="true"
+                  />
+                </div>
               </FadeInOnView>
             ))}
           </div>
@@ -446,7 +457,7 @@ export default function CustomerLanding() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
             <div className="text-center max-w-2xl mx-auto">
-              <p className="text-xs font-bold text-accent uppercase tracking-widest">Simple flow</p>
+              <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">Simple flow</p>
               <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                 Three taps to coffee
               </h2>
@@ -463,23 +474,8 @@ export default function CustomerLanding() {
                 through and shift the line's reference frame. */}
             <DrawLine className="absolute left-0 right-0 top-10 h-20 hidden md:block" />
             <div className="grid md:grid-cols-3 gap-6">
-            {steps.map((s, i) => (
-              <FadeInOnView key={s.step} delay={i * 0.12} y={32}>
-                <div className="text-center group">
-                  <div className="relative inline-block">
-                    <motion.div
-                      className="relative z-10 w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-bold grid place-items-center text-2xl shadow-glow group-hover:scale-110 group-hover:rotate-6 transition-all duration-300"
-                      whileHover={{ scale: 1.1, rotate: 6 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                    >
-                      {s.step}
-                    </motion.div>
-                    <div className="absolute -inset-2 bg-accent/10 rounded-3xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  </div>
-                  <h3 className="mt-6 text-xl font-bold tracking-tight">{s.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
-                </div>
-              </FadeInOnView>
+            {steps.map((s) => (
+              <HowStep key={s.step} s={s} />
             ))}
             </div>
           </div>
@@ -488,7 +484,7 @@ export default function CustomerLanding() {
               <Link to="/discover">
                 <MagneticButton
                   strength={0.2}
-                  className="gap-2 font-bold text-sm h-12 px-7 rounded-xl shadow-glow bg-gradient-accent text-accent-foreground inline-flex items-center"
+                  className="inline-flex items-center gap-2 font-bold text-sm h-12 px-7 rounded-xl bg-accent text-accent-foreground shadow-soft hover:bg-accent/90 hover:shadow-elegant transition-all"
                   data-cursor="Browse cafes"
                 >
                   <Coffee className="w-4 h-4" /> Browse Cafes Near Me <ArrowRight className="w-4 h-4" />
@@ -506,7 +502,7 @@ export default function CustomerLanding() {
             <RevealOnScroll>
               <div className="flex flex-col md:flex-row items-end justify-between gap-4 mb-10">
                 <div>
-                  <p className="text-xs font-bold text-accent uppercase tracking-widest">Featured spots</p>
+                  <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">Featured spots</p>
                   <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                     Cafes near you
                   </h2>
@@ -584,7 +580,7 @@ export default function CustomerLanding() {
         </Parallax>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <FadeInOnView className="text-center max-w-2xl mx-auto mb-12" y={16}>
-            <p className="text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
+            <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">By the numbers</p>
             <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
               Built for coffee cities
             </h2>
@@ -636,7 +632,7 @@ export default function CustomerLanding() {
           <Parallax speed={0.1}>
             <RevealOnScroll>
               <div className="text-center max-w-2xl mx-auto">
-                <p className="text-xs font-bold text-accent uppercase tracking-widest">Customer love</p>
+                <p className="inline-block kicker text-xs font-bold text-accent uppercase tracking-widest">Customer love</p>
                 <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight">
                   Loved by regulars
                 </h2>
@@ -696,7 +692,7 @@ export default function CustomerLanding() {
             <MagneticButton
               strength={0.25}
               data-cursor="Owner info"
-              className="bg-gradient-accent text-accent-foreground hover:shadow-2xl font-bold text-sm h-12 px-6 rounded-xl inline-flex items-center gap-2 shadow-2xl border border-accent-foreground/20"
+              className="inline-flex items-center gap-2 font-bold text-sm h-12 px-6 rounded-xl bg-accent text-accent-foreground shadow-soft hover:bg-accent/90 hover:shadow-elegant transition-all"
             >
               CafeBoost for Cafes
               <ArrowRight className="w-4 h-4" />
@@ -733,6 +729,37 @@ export default function CustomerLanding() {
         </div>
       </footer>
     </div>
+  );
+}
+
+/* ============================================================ */
+/* HowStep — scrub-choreographed step. As the connector line     */
+/* draws across the section, each badge "charges" (scale +       */
+/* brightness snap to full) and its copy rises in — the scroll   */
+/* position, not a timer, drives the sequence.                   */
+/* ============================================================ */
+function HowStep({ s }: { s: (typeof steps)[number] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.92", "start 0.58"] });
+  const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 22, mass: 0.5 });
+  const badgeScale = useTransform(progress, [0, 1], [0.85, 1]);
+  const badgeOpacity = useTransform(progress, [0, 1], [0.3, 1]);
+  const textOpacity = useTransform(progress, [0, 0.75], [0.2, 1]);
+  const textY = useTransform(progress, [0, 1], [14, 0]);
+
+  return (
+    <motion.div ref={ref} style={{ opacity: textOpacity, y: textY }} className="text-center">
+      <div className="relative inline-block">
+        <motion.div
+          style={{ scale: badgeScale, opacity: badgeOpacity }}
+          className="relative z-10 w-20 h-20 rounded-3xl bg-accent text-accent-foreground font-bold grid place-items-center text-2xl shadow-glow"
+        >
+          {s.step}
+        </motion.div>
+      </div>
+      <h3 className="mt-6 text-xl font-bold tracking-tight">{s.title}</h3>
+      <p className="mt-2 text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mx-auto">{s.desc}</p>
+    </motion.div>
   );
 }
 

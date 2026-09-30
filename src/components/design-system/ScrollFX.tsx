@@ -6,7 +6,7 @@
  * in index.css) and all of it goes static under prefers-reduced-motion.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from "framer-motion";
 import { prefersReducedMotion } from "@/lib/motion";
 
 /** Top-of-page scroll progress hairline. Fixed above the sticky header
@@ -111,6 +111,58 @@ export function DrawLine({ className }: { className?: string }) {
         />
       </svg>
     </div>
+  );
+}
+
+/** Cursor-follow parallax (modern-landing behaviour). Tracks the pointer
+ *  against the viewport center and spring-drifts the children toward it.
+ *  Transform-only motion values — no React re-renders, compositor-friendly.
+ *  `reverse` counter-moves the layer for depth (foreground vs background).
+ *  Springs settle back to center on pointer leave. */
+export function CursorParallax({
+  children,
+  className,
+  strength = 18,
+  reverse = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  strength?: number;
+  reverse?: boolean;
+}) {
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const x = useSpring(mx, { stiffness: 60, damping: 18, mass: 0.6 });
+  const y = useSpring(my, { stiffness: 60, damping: 18, mass: 0.6 });
+  const dir = reverse ? -1 : 1;
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    // Fine pointers only — on touch, pointermove fires during scroll-drag
+    // and would shove the hero around mid-scroll.
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const onMove = (e: PointerEvent) => {
+      mx.set(((e.clientX / window.innerWidth) - 0.5) * 2 * strength * dir);
+      my.set(((e.clientY / window.innerHeight) - 0.5) * 2 * strength * dir);
+    };
+    const onLeave = () => {
+      mx.set(0);
+      my.set(0);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, [mx, my, strength, dir]);
+
+  if (prefersReducedMotion()) return <div className={className}>{children}</div>;
+
+  return (
+    <motion.div className={className} style={{ x, y }}>
+      {children}
+    </motion.div>
   );
 }
 
