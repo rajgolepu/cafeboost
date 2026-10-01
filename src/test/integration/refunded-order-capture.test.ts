@@ -130,7 +130,7 @@ describe('record_payment_capture — refunded orders are settled (P0)', () => {
     );
     const id = rows[0].id as string;
     const out = (await asService((c) =>
-      c.query("select public.record_payment_capture($1,'online','order_OK','pay_OK','sig') as r", [id]),
+      c.query("select public.record_payment_capture($1,'online','order_OK','pay_OK','sig', 30000) as r", [id]),
     )) as { rows: { r: Record<string, unknown> }[] };
     expect(out.rows[0].r.payment_status).toBe('paid');
   });
@@ -146,10 +146,10 @@ describe('record_payment_capture — refunded orders are settled (P0)', () => {
     );
     const id = rows[0].id as string;
     await asService((c) =>
-      c.query("select public.record_payment_capture($1,'online','order_R','pay_R','sig')", [id]),
+      c.query("select public.record_payment_capture($1,'online','order_R','pay_R','sig', 30000)", [id]),
     );
     const replay = (await asService((c) =>
-      c.query("select public.record_payment_capture($1,'online','order_R','pay_R','sig') as r", [id]),
+      c.query("select public.record_payment_capture($1,'online','order_R','pay_R','sig', 30000) as r", [id]),
     )) as { rows: { r: Record<string, unknown> }[] };
     // Same payment id = no money moved, so it must NOT be flagged for refund.
     expect(replay.rows[0].r.already_paid).toBe(true);
